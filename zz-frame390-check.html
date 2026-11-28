@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>390 검증 틀 (임시)</title>
+<meta name="robots" content="noindex">
+<style>
+  html,body{margin:0;padding:0;background:#fff}
+  iframe{display:block;width:390px;height:1680px;border:0;margin:0 auto;background:#fff}
+</style>
+</head>
+<body>
+<iframe id="f" src="./?v=20261129-11" title="390 검증"></iframe>
+<script>
+  /* 예: zz-frame390-check.html#/list → ./?v=20261129-11#/list, ?demo=1 도 지원 */
+  (function () {
+    var f = document.getElementById('f');
+    var h = location.hash || '';
+    var demo = /demo=1/.test(location.search) ? '&demo=1' : '';
+    f.src = './?v=20261129-11' + demo + (h && h.indexOf('demo') < 0 ? h : '');
+  })();
+</script>
+</body>
+</html>
