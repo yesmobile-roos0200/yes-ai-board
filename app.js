@@ -1006,11 +1006,14 @@
      2026-11-29 종훈 님 승인 개편:
      1순위) 상태 `결정필요` 또는 담당 `종훈`인 미완료 글 — 최우선 상단.
      2순위) 나머지 슬롯은 최근 미완료·활성 글로 채우고, 그래도 자리가 남으면 완료 글.
-     `개발·앱`은 5건 중 최대 KEY_DEV_LIMIT(2)건까지만 — 고객예약·사입·택배·업무·세무가 묻히지 않게. */
+     `개발·앱`은 5건 중 최대 KEY_DEV_LIMIT(2)건까지만 — 고객예약·사입·택배·업무·세무가 묻히지 않게.
+     2026-11-29 추가: `고객예약` 말머리 글은 ①에 넣지 않는다(바로 아래 ② 고객·예약 칸과 중복). */
   function pickKeyPosts(posts, byPost) {
     const isRulePost = (p) => p.id === RULE_POST_ID || RULE_TAGS.some((t) => String(p.title).includes(t));
     const isDone = (p) => p.status === '완료' || isDonePost(byPost.get(p.id));
-    const pool = posts.filter((p) => !isRulePost(p) && p.status !== '보류');
+    /* 2026-11-29 종훈 님 요청: `고객예약` 글은 바로 아래 ② 고객·예약 칸에 따로 나오므로 ①에서는 빼 중복 노출을 막는다.
+       (`#/list`·검색·말머리별 목록에는 그대로 나온다.) */
+    const pool = posts.filter((p) => !isRulePost(p) && p.status !== '보류' && p.category !== '고객예약');
     const open = pool.filter((p) => !isDone(p));
 
     const picked = [];
