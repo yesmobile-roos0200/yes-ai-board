@@ -1127,3 +1127,12 @@ body.modal-open{overflow:hidden}
   .demo-bar-long{display:none}
   .demo-bar-short{display:inline}
 }
+
+/* 2026-11-29 목록 메타 — 390px 크기 보정 (아래쪽 공통 규칙보다 뒤에 두어 우선 적용) */
+@media (max-width:720px){
+  .row-meta .flag-status{height:24px;padding:0 10px 0 8px;font-size:12.4px;border-radius:7px}
+  .row-meta .flag-owner,.row-meta .flag-pri,.row-meta .flag-due{height:24px;font-size:12px}
+  .key-meta .flag-status{height:24px;padding:0 10px 0 8px;font-size:12.4px;border-radius:7px}
+  .key-meta .flag-owner,.key-meta .flag-due{height:24px;font-size:12px}
+  .area-meta .flag-status{height:19px;padding:0 7px 0 6px;font-size:11px;border-radius:5px}
+}
