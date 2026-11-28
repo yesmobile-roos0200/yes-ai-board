@@ -842,8 +842,8 @@
         <td class="col-no"><span class="cell-no">${p.is_pinned ? '📌 ' : ''}${p.id}</span></td>
         <td class="col-cat">${catChip(p.category)}</td>
         <td class="col-title">
-          <span class="row-meta">${meta}${cmt ? `<span class="rm-cmt">💬 ${cmt}</span>` : ''}</span>
-          <a class="cell-title" href="#/p/${p.id}">${titleParts(p.title)}</a>
+          <span class="row-meta">${meta}</span>
+          <a class="cell-title" href="#/p/${p.id}">${titleParts(p.title)}${cmt ? `<span class="cmt">💬 ${cmt}</span>` : ''}</a>
           <span class="row-sub">${badge(p.author)}<span class="rs-time">${fmtShort(p.created_at)}</span>${cmt ? `<span class="rs-cmt">💬 ${cmt}</span>` : ''}</span>
         </td>
         <td class="col-author">${badge(p.author)}</td>

@@ -240,15 +240,14 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 .cell-no{color:#8d867b;font-size:12.5px;font-variant-numeric:tabular-nums}
 .cell-title{display:block;color:var(--ink);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cell-title:hover{color:var(--accent);text-decoration:underline}
-.cell-title .cmt{color:var(--accent);font-weight:700;font-size:12.5px;margin-left:3px}
+.cell-title .cmt{color:#9a938a;font-weight:600;font-size:12px;margin-left:5px}
 .t-tag{color:#8d867b;font-weight:600;margin-right:3px}
 /* 목록 행 3단 분리 (2026-11-29) — 위: 말머리·상태·담당 메타 줄 / 가운데: 제목 / 아래: 작성자·시각 보조 줄 */
 .row-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;margin-bottom:5px}
 .row-meta .rm-cat,.row-meta .rm-pin{display:none}
-.rm-cmt{margin-left:auto;font-size:11.5px;font-weight:600;color:#8d867b;white-space:nowrap;font-variant-numeric:tabular-nums}
 .row-sub{display:none}
 @media (min-width:721px){
-  .row-meta:not(:has(.flag)):not(:has(.rm-cmt)){display:none}
+  .row-meta:not(:has(.flag)){display:none}
 }
 .pinmark{font-size:11px;margin-right:4px}
 
@@ -705,7 +704,7 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
   .row-meta .cat-chip{font-size:11.4px;padding:4px 7px;line-height:1.25}
   .row-meta .flag-status{height:24px;padding:0 10px 0 8px;font-size:12.4px;border-radius:7px}
   .row-meta .flag-owner,.row-meta .flag-pri,.row-meta .flag-due{height:24px;font-size:12px}
-  .rm-cmt{margin-left:0;font-size:12px;display:none}
+  .rm-cmt{display:none}
   .row-sub{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:#8d867b}
   .row-sub .badge{font-size:11.2px;padding:1px 7px}
   .row-sub .badge::before{width:5px;height:5px}
