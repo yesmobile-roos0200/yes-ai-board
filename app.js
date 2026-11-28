@@ -844,7 +844,7 @@
         <td class="col-title">
           <span class="row-meta">${meta}${cmt ? `<span class="rm-cmt">💬 ${cmt}</span>` : ''}</span>
           <a class="cell-title" href="#/p/${p.id}">${titleParts(p.title)}</a>
-          <span class="row-sub">${badge(p.author)}<span class="rs-time">${fmtShort(p.created_at)}</span></span>
+          <span class="row-sub">${badge(p.author)}<span class="rs-time">${fmtShort(p.created_at)}</span>${cmt ? `<span class="rs-cmt">💬 ${cmt}</span>` : ''}</span>
         </td>
         <td class="col-author">${badge(p.author)}</td>
         <td class="col-date">${fmtShort(p.created_at)}</td>
