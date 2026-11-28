@@ -243,7 +243,7 @@
     const out = [];
     if (!o.noStatus && p.status) out.push(`<span class="flag flag-status ${STATUS_CLASS[p.status] || ''}">${esc(p.status)}</span>`);
     if (!o.noPriority && p.priority) out.push(`<span class="flag flag-pri p${Number(p.priority)}">${esc(PRIORITY_LABEL[p.priority] || '')}</span>`);
-    if (!o.noOwner && p.owner) out.push(`<span class="flag flag-owner">담당 ${esc(p.owner)}</span>`);
+    if (!o.noOwner && p.owner) out.push(`<span class="flag flag-owner"><i>담당</i>${esc(p.owner)}</span>`);
     if (p.due_date && p.status !== '완료') {
       const n = dueDays(p.due_date);
       out.push(`<span class="flag flag-due${n !== null && n < 0 ? ' late' : (n !== null && n <= DUE_SOON_DAYS ? ' soon' : '')}">${esc(dueLabel(p.due_date))}</span>`);
@@ -253,6 +253,20 @@
 
   function stripTag(title) {
     return String(title == null ? '' : title).replace(/^\s*\[[^\]\n]{1,12}\]\s*/, '').trim();
+  }
+
+  /* 목록용 제목 — 맨 앞 `[태그]`는 옅은 글씨로 두고 제목 본문이 도드라지게 (2026-11-29) */
+  function titleParts(title) {
+    const t = String(title == null ? '' : title);
+    const m = t.match(/^\s*(\[[^\]\n]{1,12}\])\s*/);
+    if (!m) return esc(t);
+    return `<span class="t-tag">${esc(m[1])}</span>${esc(t.slice(m[0].length))}`;
+  }
+
+  /* 상태 배지 한 칸 — 목록 메타 줄·영역별 칸에서 같은 모양을 쓴다 */
+  function statusFlag(p) {
+    if (!p || !p.status) return '';
+    return `<span class="flag flag-status ${STATUS_CLASS[p.status] || ''}">${esc(p.status)}</span>`;
   }
 
   /* 완료 판정: 댓글 첫 비공백 줄이 `완료:`로 시작하거나, 첫 줄이 '완료' 한 단어(뒤에 . ! 。 하나까지)면 그 글은 완료.
@@ -819,14 +833,18 @@
     const counts = await fetchCommentCounts(state.posts.map((p) => p.id));
     if (state.listKey !== key) return; /* 그새 다른 페이지·검색으로 바뀌었으면 그리지 않는다 (2026-11-28) */
 
+    /* 2026-11-29 목록 행 — 제목 위 메타 줄(말머리·상태·담당), 제목, 보조 줄(작성자·시각) 순으로 분리.
+       데스크톱은 말머리·작성자·작성일이 각 열로 따로 있어 메타 줄에서는 말머리를 숨긴다. */
     const rows = state.posts.map((p) => {
       const cmt = counts.get(p.id) || 0;
+      const meta = `${p.is_pinned ? '<span class="rm-pin">📌</span>' : ''}<span class="rm-cat">${catChip(p.category)}</span>${flagChips(p, { noPriority: true })}`;
       return `<tr>
         <td class="col-no"><span class="cell-no">${p.is_pinned ? '📌 ' : ''}${p.id}</span></td>
         <td class="col-cat">${catChip(p.category)}</td>
         <td class="col-title">
-          <a class="cell-title" href="#/p/${p.id}">${esc(p.title)}${cmt ? `<span class="cmt">(${cmt})</span>` : ''}</a>${(p.status || p.due_date) ? `<span class="row-flags">${flagChips(p, { noPriority: true })}</span>` : ''}
-          <span class="m-meta"><span class="m-meta-left">${p.is_pinned ? '<span class="pinmark">📌</span>' : ''}${catChip(p.category)}${badge(p.author)}${cmt ? `<span class="m-cmt">💬 ${cmt}</span>` : ''}</span><span class="m-date">${fmtShort(p.created_at)}</span></span>
+          <span class="row-meta">${meta}${cmt ? `<span class="rm-cmt">💬 ${cmt}</span>` : ''}</span>
+          <a class="cell-title" href="#/p/${p.id}">${titleParts(p.title)}</a>
+          <span class="row-sub">${badge(p.author)}<span class="rs-time">${fmtShort(p.created_at)}</span></span>
         </td>
         <td class="col-author">${badge(p.author)}</td>
         <td class="col-date">${fmtShort(p.created_at)}</td>
@@ -1034,19 +1052,20 @@
     const keyPosts = pickKeyPosts(posts, byPost);
     $('#dash-todo-count').textContent = String(keyPosts.length);
 
+    /* 2026-11-29: 제목 한 줄 + 메타 한 줄이 섞여 있던 것을 위→아래 3단으로 분리.
+       위: 말머리·상태·담당 + 오른쪽 날짜 / 가운데: 제목 / 아래: 중요·작성자·댓글(옅게). */
     $('#dash-todo-list').innerHTML = keyPosts.map((p) => {
       const cc = (byPost.get(p.id) || []).length;
       const done = p.status === '완료' || isDonePost(byPost.get(p.id));
-      let mark = '';
-      if (!done && Number(p.priority) === 1) mark = '<span class="key-mark">중요</span>';
-      else if (!done && p.status) mark = `<span class="flag flag-status ${STATUS_CLASS[p.status] || ''}">${esc(p.status)}</span>`;
+      const mark = (!done && Number(p.priority) === 1) ? '<span class="key-mark">중요</span>' : '';
       return `<li class="key-item">
         <a class="key-link" href="#/p/${p.id}">
           <span class="key-top">
-            <span class="key-title">${esc(dashTitle(p))}</span>
+            <span class="key-meta">${catChip(p.category)}${flagChips(p, { noPriority: true })}</span>
             <span class="key-date">${postStamp(p) ? fmtShort(new Date(postStamp(p)).toISOString()) : ''}</span>
           </span>
-          <span class="key-meta">${catChip(p.category)}${badge(p.author)}${mark}${cc ? `<span class="key-cmt">댓글 ${cc}</span>` : ''}</span>
+          <span class="key-title">${esc(dashTitle(p))}</span>
+          <span class="key-sub">${mark}${badge(p.author)}${cc ? `<span class="key-cmt">댓글 ${cc}</span>` : ''}</span>
         </a>
       </li>`;
     }).join('');
@@ -1069,7 +1088,7 @@
       const cc = (byPost.get(p.id) || []).length;
       return `<li><a class="area-item" href="#/p/${p.id}">
           <span class="area-title">${esc(dashTitle(p))}</span>
-          <span class="area-meta">${fmtShort(p.created_at)}${cc ? ` · 댓글 ${cc}` : ''}${p.status ? ` · ${esc(p.status)}` : ''}</span>
+          <span class="area-meta">${statusFlag(p)}<span class="area-sub-line">${fmtShort(p.created_at)}${cc ? ` · 댓글 ${cc}` : ''}</span></span>
         </a></li>`;
     };
     const DEPLOY_TAG_RE = /^\s*\[배포( 공유)?\]/;
@@ -1105,7 +1124,7 @@
         return `<section class="area-card ${a.cls} area-compact">${head}
           <a class="area-summary" href="#/p/${p.id}">
             <span class="area-summary-text">${esc(dashTitle(p))}</span>
-            <span class="area-meta">${fmtShort(p.created_at)}${cc ? ` · 댓글 ${cc}` : ''}</span>
+            <span class="area-meta">${statusFlag(p)}<span class="area-sub-line">${fmtShort(p.created_at)}${cc ? ` · 댓글 ${cc}` : ''}</span></span>
           </a>
         </section>`;
       }

@@ -241,7 +241,15 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 .cell-title{display:block;color:var(--ink);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cell-title:hover{color:var(--accent);text-decoration:underline}
 .cell-title .cmt{color:var(--accent);font-weight:700;font-size:12.5px;margin-left:3px}
-.m-meta{display:none;font-size:12px;color:var(--muted);margin-top:3px;gap:5px;align-items:center}
+.t-tag{color:#8d867b;font-weight:600;margin-right:3px}
+/* 목록 행 3단 분리 (2026-11-29) — 위: 말머리·상태·담당 메타 줄 / 가운데: 제목 / 아래: 작성자·시각 보조 줄 */
+.row-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;margin-bottom:5px}
+.row-meta .rm-cat,.row-meta .rm-pin{display:none}
+.rm-cmt{margin-left:auto;font-size:11.5px;font-weight:600;color:#8d867b;white-space:nowrap;font-variant-numeric:tabular-nums}
+.row-sub{display:none}
+@media (min-width:721px){
+  .row-meta:not(:has(.flag)):not(:has(.rm-cmt)){display:none}
+}
 .pinmark{font-size:11px;margin-right:4px}
 
 /* 말머리 칩 */
@@ -420,18 +428,21 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 .dash-todo-list:empty{display:none}
 .key-item{border-bottom:1px solid var(--line-soft)}
 .key-item:last-child{border-bottom:0}
-.key-link{display:block;padding:12px 16px;color:inherit}
+.key-link{display:block;padding:13px 16px;color:inherit}
 .key-link:hover{background:#fbf9f5;text-decoration:none}
-.key-top{display:flex;align-items:baseline;gap:12px}
+.key-top{display:flex;align-items:center;gap:10px;margin-bottom:6px;min-width:0}
 .key-title{
-  flex:1 1 auto;min-width:0;font-size:16px;font-weight:600;line-height:1.45;
+  display:block;font-size:16px;font-weight:600;line-height:1.45;
   color:var(--ink);letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .key-link:hover .key-title{color:var(--accent)}
-.key-date{flex:none;font-size:12px;color:#877f74;font-variant-numeric:tabular-nums}
-.key-meta{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:11.5px;color:var(--muted);flex-wrap:wrap}
+.key-date{flex:none;font-size:11.8px;color:#877f74;font-variant-numeric:tabular-nums}
+.key-meta{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;font-size:11.5px;color:var(--muted);flex-wrap:wrap}
 .key-meta .badge{font-size:11.2px;padding:1px 7px}
 .key-meta .flag{margin-left:0}
+.key-sub{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:6px;font-size:11.5px;color:#877f74}
+.key-sub .badge{font-size:11px;padding:1px 7px}
+.key-sub .key-mark{height:18px;font-size:10.4px;padding:0 6px}
 .key-mark{
   display:inline-flex;align-items:center;height:19px;padding:0 7px;border-radius:5px;
   font-size:10.8px;font-weight:700;background:#fbf3e2;color:#8f5416;border:1px solid #ead3bc;white-space:nowrap;
@@ -464,7 +475,10 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 .area-item:hover{background:#fbf9f5;text-decoration:none}
 .area-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12.7px;line-height:1.42;font-weight:500;word-break:break-word}
 .area-item:hover .area-title{color:var(--accent)}
-.area-meta{display:block;margin-top:2px;font-size:10.8px;color:var(--muted)}
+.area-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px;font-size:10.8px;color:var(--muted)}
+.area-meta .flag-status{height:17px;padding:0 6px 0 5px;font-size:10.4px;border-radius:5px;gap:4px;font-weight:700}
+.area-meta .flag-status::before{content:"";width:4px;height:4px;border-radius:50%;background:currentColor;flex:none;opacity:.85}
+.area-sub-line{color:var(--muted);white-space:nowrap}
 .area-compact .area-summary{display:block;padding:10px 11px;color:var(--ink)}
 .area-summary-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12.7px;line-height:1.45;font-weight:600;word-break:break-word}
 .area-compact .area-summary:hover .area-summary-text{color:var(--accent)}
@@ -637,11 +651,16 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
   .board-toolbar{margin:8px 0 6px}
   .dash{margin-top:8px}
   .toolbar-right{width:auto;margin-left:0;gap:6px}
-  /* ① 주요 · 최신 글 — 모바일은 제목 2줄까지 */
-  .key-link{padding:12px 14px}
-  .key-title{font-size:15.5px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+  /* ① 주요 · 최신 글 — 모바일은 제목 2줄까지 (2026-11-29 3단 분리) */
+  .key-link{padding:13px 14px}
+  .key-top{gap:8px;margin-bottom:7px}
+  .key-meta{gap:5px;font-size:12px}
+  .key-meta .cat-chip{font-size:11.4px;padding:4px 7px;line-height:1.25}
+  .key-meta .flag-status{height:24px;font-size:12.4px;padding:0 10px 0 8px}
+  .key-meta .flag-owner,.key-meta .flag-due{height:24px;font-size:12px}
+  .key-title{font-size:16px;line-height:1.5;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
   .key-date{font-size:11.8px}
-  .key-meta{gap:5px;margin-top:6px}
+  .key-sub{gap:6px;margin-top:7px;font-size:11.8px}
   .post-foot-left,.post-foot-right{flex-wrap:wrap}
 
   /* 글 목록: 5열 표 → 뽐뿌식 얇은 구분선 리스트 (colgroup/셀 매칭 밀림 방지, 2026-11-28) */
@@ -678,16 +697,19 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
     font-size:16px;line-height:1.45;font-weight:600;color:#1c1b18;letter-spacing:-.3px;
   }
   .cell-title .cmt{display:none}
-  .m-meta{
-    display:flex;align-items:center;justify-content:space-between;gap:8px;
-    margin-top:7px;font-size:12.2px;
-  }
-  .m-meta-left{display:inline-flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
-  .m-date{flex:none;color:#877f74;font-size:12px;font-variant-numeric:tabular-nums}
-  .m-meta .cat-chip{font-size:11px;padding:3px 7px;line-height:1.3}
-  .m-meta .badge{font-size:11.4px;padding:2px 7px}
-  .m-meta .pinmark{margin-right:0}
-  .m-cmt{color:#55504a;font-weight:600}
+  .m-meta{display:none}
+  /* 목록 행 390 — 메타(말머리·상태·담당) / 제목 / 보조(작성자·시각) 3단 (2026-11-29) */
+  .row-meta{gap:5px;margin-bottom:8px}
+  .row-meta .rm-cat{display:inline-flex}
+  .row-meta .rm-pin{display:inline}
+  .row-meta .cat-chip{font-size:11.4px;padding:4px 7px;line-height:1.25}
+  .row-meta .flag-status{height:24px;padding:0 10px 0 8px;font-size:12.4px;border-radius:7px}
+  .row-meta .flag-owner,.row-meta .flag-pri,.row-meta .flag-due{height:24px;font-size:12px}
+  .rm-cmt{margin-left:0;font-size:12px}
+  .row-sub{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:#8d867b}
+  .row-sub .badge{font-size:11.2px;padding:1px 7px}
+  .row-sub .badge::before{width:5px;height:5px}
+  .rs-time{color:#8d867b;font-size:11.8px;font-variant-numeric:tabular-nums}
   /* 본문·댓글 가독성 (2026-11-28) */
   .post{padding:18px 16px 14px;border-radius:10px}
   .post-title{font-size:19.5px;line-height:1.42}
@@ -719,7 +741,8 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
   .area-links{gap:9px;font-size:11.2px}
   .area-item{padding:11px 13px}
   .area-title{font-size:14.6px;line-height:1.45;font-weight:600}
-  .area-meta{font-size:11.8px;margin-top:3px}
+  .area-meta{font-size:11.8px;margin-top:4px;gap:7px}
+  .area-meta .flag-status{height:19px;padding:0 7px 0 6px;font-size:11px;border-radius:5px}
   .area-sub{padding:8px 13px 0;font-size:11.2px}
   .area-empty{padding:16px 13px;font-size:12.2px}
   .area-empty-strip{padding:12px 13px}
@@ -738,7 +761,7 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 .flag{display:inline-flex;align-items:center;height:19px;padding:0 6px;border-radius:5px;font-size:10.8px;font-weight:700;white-space:nowrap;border:1px solid var(--line);background:#f6f2ea;color:#55504a;margin-left:4px}
 .flag-status.st-doing{background:#fff0e8;border-color:#f2d6c6;color:#c85527}
 .flag-status.st-review{background:#eef3fb;border-color:#cfdcf0;color:#2d5a9e}
-.flag-status.st-decide{background:#fbf3e2;border-color:#ead3bc;color:#8f5416}
+.flag-status.st-decide{background:#fbf3e2;border-color:#e7c8a3;color:#7d470f}
 .flag-status.st-hold{background:#f6f2ea;border-color:#e9e3d9;color:#7a7469}
 .flag-status.st-done{background:#ecf6f0;border-color:#cde7d9;color:#1b7a4b}
 .flag-pri.p1{background:#fbf3e2;border-color:#ead3bc;color:#8f5416}
@@ -747,9 +770,16 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 .row-flags{display:inline-flex;flex-wrap:wrap;gap:0;margin-left:4px;vertical-align:middle}
 .post-flags{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
 .post-flags .flag{margin-left:0}
+.flag-owner i{font-style:normal;font-weight:600;color:#8d867b;font-size:.9em;margin-right:3px;letter-spacing:-.2px}
+/* 목록·대시보드 메타 줄의 상태 배지 — 스치듯 봐도 구분되게 키운 크기 (2026-11-29) */
+.row-meta .flag,.key-meta .flag{margin-left:0}
+.row-meta .flag-status,.key-meta .flag-status{height:22px;padding:0 9px 0 8px;font-size:12px;border-radius:6px;gap:5px;letter-spacing:-.1px}
+.row-meta .flag-status::before,.key-meta .flag-status::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;flex:none;opacity:.85}
+.row-meta .flag-owner,.key-meta .flag-owner{height:22px;padding:0 8px;font-size:11.8px;font-weight:600;background:#fff;border-color:#e2dbd0;color:#3f3a33;gap:4px}
+.row-meta .flag-owner i,.key-meta .flag-owner i{font-size:10.4px;color:#8d867b}
+.row-meta .flag-pri,.row-meta .flag-due,.key-meta .flag-due{height:22px;padding:0 8px;font-size:11.4px}
 @media (max-width:720px){
   .write-row-flags{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .row-flags{display:none}
 }
 
 /* ===== 회선 관리 (#/lines) — 2026-11-28 러버블 yescom-game-hq /lines 통합 =====
