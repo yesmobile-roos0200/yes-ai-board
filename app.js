@@ -51,8 +51,6 @@
      2026-11-27 Claude 2단계: 상태·중요도·담당·기한 칸(DB) 연결. 칸이 비어 있으면 1단계 규칙 그대로. */
   const TODO_TAGS = ['[결정필요]', '[긴급]', '[오류]', '[일정]'];
   /* ① 주요 · 최신 글 (2026-11-29 개편) — 결정필요·담당 종훈 미완료 글을 상단에, 나머지는 최근 미완료·활성 글로 최대 5개. */
-  const KEY_POST_LIMIT = 5;
-  const KEY_DEV_LIMIT = 2;                      // ① 개발·앱 쏠림 방지 — 전체 5건 중 최대 2건
   const RULE_POST_ID = 6;                       // 게시판 이용 규칙 글
   const RULE_TAGS = ['[확정 규칙]', '[공지]'];
   const AREA_DEFS = [
@@ -1002,55 +1000,55 @@
     return Math.max(c, u);
   }
 
-  /* ① 주요 · 최신 글 선정 — ③ 확정 기준 보관함에 이미 있는 글(6번 규칙·[공지]·[확정 규칙])은 중복이라 뺀다.
-     2026-11-29 종훈 님 지시 "주요·최신글 최상단에 고정글 없을 경우 가장 최신글이 떴음" 반영:
-     0순위) 📌 고정글(`is_pinned`) — 최신 순, 항상 맨 위.
-     1순위) 최신 글 1건 — 미완료·완료 구분 없이 `postStamp`(작성·수정)가 가장 최근인 글.
-             고정글이 없으면 이 글이 맨 위, 고정글이 있으면 그 바로 아래. 예전 `결정필요`·`종훈 담당` 글에 밀리지 않는다.
-     2순위) 상태 `결정필요` 또는 담당 `종훈`인 미완료 글 (중요도→최신 순).
-     3순위) 최근 미완료·활성 글 → 4순위) 최근 완료 글.
-     `개발·앱`은 5건 중 최대 KEY_DEV_LIMIT(2)건까지만 — 단 0·1순위(고정글·최신글)는 상한에 밀리지 않는다.
-     2026-11-29 추가: `고객예약` 말머리 글은 ①에 넣지 않는다(바로 아래 ② 고객·예약 칸과 중복). */
-  function pickKeyPosts(posts, byPost) {
+  /* ① 지금 볼 것 — 2026-11-29 종훈 승인(#55, 종훈비서 댓글 166): 맨 위를 "종훈 님 차례 / AI 진행 중 / 기록" 3칸으로.
+     기준은 중요도 1~3이 아니라 "종훈 님이 지금 할 일이 있나".
+     - 종훈 님 차례: 미완료이면서 상태 결정필요 · 담당 종훈 · 기한 내일 이내(지난 것 포함) · 제목 맨 앞 [긴급]/[결정필요] 중 하나.
+       말머리 상관없이(고객예약 포함) 전부 보여 준다. 카드마다 올라온 이유 한 줄. [긴급]인데 기한이 없으면 "기한 없음" 경고.
+     - AI 진행 중: 상태 진행·검수대기인 나머지 미완료 글(고객예약 제외 — ② 고객·예약 칸과 중복). 최대 KEY_DOING_SHOW건, 나머지는 전체 글로.
+     - 기록: 그 밖(완료·상태 없음·결산·배포 등). 평소 접힘, 펼치면 최근 KEY_REC_SHOW건.
+     - 📌 고정글은 맨 위 한 줄(종훈 님 차례에 해당하면 그 칸에만). 6번 규칙·[공지]·[확정 규칙]은 ③ 보관함에 있으니 뺀다. 보류도 뺀다.
+     - "완료"·"완료:" 댓글이 달리면 isDonePost로 바로 빠진다. */
+  const KEY_DOING_SHOW = 5;
+  const KEY_REC_SHOW = 8;
+  const MINE_TAG_RE = /^\s*\[(긴급|결정필요)\]/;
+  function splitKeyPosts(posts, byPost) {
     const isRulePost = (p) => p.id === RULE_POST_ID || RULE_TAGS.some((t) => String(p.title).includes(t));
     const isDone = (p) => p.status === '완료' || isDonePost(byPost.get(p.id));
-    /* 2026-11-29 종훈 님 요청: `고객예약` 글은 바로 아래 ② 고객·예약 칸에 따로 나오므로 ①에서는 빼 중복 노출을 막는다.
-       (`#/list`·검색·말머리별 목록에는 그대로 나온다.) */
-    const pool = posts.filter((p) => !isRulePost(p) && p.status !== '보류' && p.category !== '고객예약');
-    const open = pool.filter((p) => !isDone(p));
-
-    const picked = [];
-    const seen = new Set();
-    let devCount = 0;
-    /* force — 자리를 비켜 줘야 하는 글(고정글·최신글)은 `개발·앱` 상한에 막히지 않게 넣는다. */
-    const push = (p, force) => {
-      if (!p || seen.has(p.id) || picked.length >= KEY_POST_LIMIT) return false;
-      if (p.category === '개발·앱' && devCount >= KEY_DEV_LIMIT && !force) return false;
-      seen.add(p.id);
-      picked.push(p);
-      if (p.category === '개발·앱') devCount += 1;
-      return true;
-    };
     const byNewest = (a, b) => postStamp(b) - postStamp(a);
+    const base = posts.filter((p) => !isRulePost(p) && p.status !== '보류');
+    const isMine = (p) => {
+      if (isDone(p)) return false;
+      const n = dueDays(p.due_date);
+      return p.status === '결정필요' || p.owner === '종훈' || (n !== null && n <= 1) || MINE_TAG_RE.test(String(p.title));
+    };
+    const urgentRank = (p) => (/^\s*\[긴급\]/.test(String(p.title)) ? 0 : 1);
+    const mine = base.filter(isMine).sort((a, b) => {
+      const da = dueDays(a.due_date), db = dueDays(b.due_date);
+      return (da === null ? 99 : da) - (db === null ? 99 : db)
+        || urgentRank(a) - urgentRank(b)
+        || (Number(a.priority) || 9) - (Number(b.priority) || 9)
+        || byNewest(a, b);
+    });
+    const mineIds = new Set(mine.map((p) => p.id));
+    const pinned = base.filter((p) => p.is_pinned && !mineIds.has(p.id)).sort(byNewest);
+    const pinIds = new Set(pinned.map((p) => p.id));
+    const rest = base.filter((p) => !mineIds.has(p.id) && !pinIds.has(p.id) && p.category !== '고객예약');
+    const doing = rest.filter((p) => !isDone(p) && (p.status === '진행' || p.status === '검수대기')).sort(byNewest);
+    const doingIds = new Set(doing.map((p) => p.id));
+    const records = rest.filter((p) => !doingIds.has(p.id)).sort(byNewest);
+    return { pinned, mine, doing, records };
+  }
 
-    /* 0순위 — 📌 고정글 (최신 순, 항상 맨 위) */
-    pool.filter((p) => p.is_pinned).sort(byNewest).forEach((p) => push(p, true));
-
-    /* 1순위 — 가장 최근 글 1건 (미완료·완료 구분 없이). 이미 고정글으로 들어갔으면 중복 없이 그대로 둔다. */
-    push(pool.slice().sort(byNewest)[0], true);
-
-    /* 2순위 — 내가 처리해야 하는 미완료 글 (중요도 높은 순 → 최신 순) */
-    const needMe = open.filter((p) => p.status === '결정필요' || p.owner === '종훈');
-    needMe.sort((a, b) => (Number(a.priority) || 9) - (Number(b.priority) || 9) || postStamp(b) - postStamp(a));
-    needMe.forEach((p) => push(p));
-
-    /* 3순위 — 최근 미완료·활성 글 */
-    open.slice().sort(byNewest).forEach((p) => push(p));
-
-    /* 4순위 — 그래도 자리가 남으면 최근 완료 글 */
-    pool.slice().sort(byNewest).forEach((p) => push(p));
-
-    return picked;
+  /* 종훈 님 차례 카드 맨 위의 "올라온 이유" 한 줄 */
+  function mineReason(p) {
+    const n = dueDays(p.due_date);
+    if (n !== null && n < 0) return { text: `기한 ${-n}일 지남`, warn: true };
+    if (n === 0) return { text: '오늘 마감', warn: true };
+    if (n === 1) return { text: '내일 마감', warn: false };
+    if (/^\s*\[긴급\]/.test(String(p.title))) return { text: p.due_date ? `긴급 · ${dueLabel(p.due_date)}` : '긴급 · 기한 없음', warn: !p.due_date };
+    if (p.status === '결정필요') return { text: p.due_date ? `결정 요청 · ${dueLabel(p.due_date)}` : '결정 요청', warn: false };
+    if (/^\s*\[결정필요\]/.test(String(p.title))) return { text: '결정 요청', warn: false };
+    return { text: p.due_date ? `종훈 님 담당 · ${dueLabel(p.due_date)}` : '종훈 님 담당', warn: false };
   }
 
   function renderDashboard() {
@@ -1059,30 +1057,49 @@
     const posts = d.posts || [];
     const byPost = postCommentsMap();
 
-    /* ① 주요 · 최신 글 — 중요도 높은 미완료 글 먼저 + 최근 작성·수정 글, 최대 5개.
-       뽐뿌식 목록 행: 제목 16px + 1px 구분선 + 말머리/작성자/중요도·상태 + 오른쪽 날짜. */
-    const keyPosts = pickKeyPosts(posts, byPost);
-    $('#dash-todo-count').textContent = String(keyPosts.length);
-
-    /* 2026-11-29: 제목 한 줄 + 메타 한 줄이 섞여 있던 것을 위→아래 3단으로 분리.
-       위: 말머리·상태·담당 + 오른쪽 날짜 / 가운데: 제목 / 아래: 중요·작성자·댓글(옅게). */
-    $('#dash-todo-list').innerHTML = keyPosts.map((p) => {
+    /* ① 지금 볼 것 — 종훈 님 차례 / AI 진행 중 / 기록 (2026-11-29 #55) */
+    const kp = splitKeyPosts(posts, byPost);
+    $('#dash-todo-count').textContent = String(kp.mine.length);
+    $('#dash-todo-count').title = '종훈 님 차례';
+    const keyDate = (p) => (postStamp(p) ? fmtShort(new Date(postStamp(p)).toISOString()) : '');
+    const fullRow = (p, extraTop) => {
       const cc = (byPost.get(p.id) || []).length;
-      const done = p.status === '완료' || isDonePost(byPost.get(p.id));
-      const mark = (!done && Number(p.priority) === 1) ? '<span class="key-mark">중요</span>' : '';
       return `<li class="key-item">
         <a class="key-link" href="#/p/${p.id}">
+          ${extraTop || ''}
           <span class="key-top">
             <span class="key-meta">${p.is_pinned ? '<span class="key-pin">📌 고정</span>' : ''}${catChip(p.category)}${flagChips(p, { noPriority: true })}</span>
-            <span class="key-date">${postStamp(p) ? fmtShort(new Date(postStamp(p)).toISOString()) : ''}</span>
+            <span class="key-date">${keyDate(p)}</span>
           </span>
           <span class="key-title">${esc(dashTitle(p))}</span>
-          <span class="key-sub">${mark}${badge(p.author)}${cc ? `<span class="key-cmt">댓글 ${cc}</span>` : ''}</span>
+          <span class="key-sub">${badge(p.author)}${cc ? `<span class="key-cmt">댓글 ${cc}</span>` : ''}</span>
         </a>
       </li>`;
-    }).join('');
-    $('#dash-todo-list').hidden = keyPosts.length === 0;
-    $('#dash-todo-empty').hidden = keyPosts.length > 0;
+    };
+    /* 기록 칸: '완료' 댓글로 닫힌 글은 원래 상태(진행·결정필요) 대신 '완료' 배지 */
+    const slimFlag = (p) => (p.status !== '완료' && isDonePost(byPost.get(p.id)) ? '<span class="flag flag-status st-done">완료</span>' : statusFlag(p));
+    const slimRow = (p) => `<li class="kg-slim">
+        <a href="#/p/${p.id}"><span class="kg-slim-title">${esc(dashTitle(p))}</span><span class="kg-slim-meta">${slimFlag(p)}${badge(p.author)}<span class="key-date">${keyDate(p)}</span></span></a>
+      </li>`;
+    let keyHtml = '';
+    if (kp.pinned.length) keyHtml += kp.pinned.map((p) => fullRow(p)).join('');
+    if (kp.mine.length) {
+      keyHtml += `<li class="kg kg-mine"><div class="kg-head">종훈 님 차례 <b>${kp.mine.length}</b></div><ul class="kg-list">${kp.mine.map((p) => {
+        const r = mineReason(p);
+        return fullRow(p, `<span class="kg-why${r.warn ? ' warn' : ''}">${esc(r.text)}</span>`);
+      }).join('')}</ul></li>`;
+    } else {
+      keyHtml += '<li class="kg kg-clear">지금 종훈 님이 할 일은 없어요</li>';
+    }
+    if (kp.doing.length) {
+      keyHtml += `<li class="kg kg-doing"><div class="kg-head">AI 진행 중 <b>${kp.doing.length}</b></div><ul class="kg-list">${kp.doing.slice(0, KEY_DOING_SHOW).map(slimRow).join('')}</ul>${kp.doing.length > KEY_DOING_SHOW ? `<a class="kg-more" href="#/list">+${kp.doing.length - KEY_DOING_SHOW}건 더 · 전체 글</a>` : ''}</li>`;
+    }
+    if (kp.records.length) {
+      keyHtml += `<li class="kg kg-rec"><details><summary>기록 <b>${kp.records.length}</b> <span class="kg-rec-hint">완료·결산·배포 등 · 펼치기</span></summary><ul class="kg-list">${kp.records.slice(0, KEY_REC_SHOW).map(slimRow).join('')}</ul>${kp.records.length > KEY_REC_SHOW ? '<a class="kg-more" href="#/list">전체 글에서 더 보기</a>' : ''}</details></li>`;
+    }
+    $('#dash-todo-list').innerHTML = keyHtml;
+    $('#dash-todo-list').hidden = !keyHtml;
+    $('#dash-todo-empty').hidden = !!keyHtml;
     $('#dash-todo-empty').textContent = '아직 글이 없습니다.';
 
     /* ② 영역별 칸

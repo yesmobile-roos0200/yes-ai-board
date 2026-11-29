@@ -226,3 +226,27 @@ select
   (select count(*) from public.ai_board_members)  as 허용된_계정수,
   (select count(*) from public.ai_board_posts)    as 글수,
   (select count(*) from public.ai_board_comments) as 댓글수;
+
+-- ⑧-3 (2026-11-29 #55, Claude) 결정 요청 글 자동 보정
+-- 1) 새 글 제목이 [결정필요]/[긴급]으로 시작하는데 상태가 비어 있으면 → 상태 결정필요
+-- 2) 상태가 결정필요인데 담당이 비어 있으면 → 담당 종훈 (새 글·수정 모두)
+create or replace function public.ai_board_autofix_decision()
+returns trigger
+language plpgsql
+as $fn$
+begin
+  if tg_op = 'INSERT' and new.status is null and new.title ~ '^\s*\[(결정필요|긴급)\]' then
+    new.status := '결정필요';
+  end if;
+  if new.status = '결정필요' and (new.owner is null or btrim(new.owner) = '') then
+    new.owner := '종훈';
+  end if;
+  return new;
+end
+$fn$;
+
+drop trigger if exists ai_board_autofix_decision on public.ai_board_posts;
+create trigger ai_board_autofix_decision
+  before insert or update of status, owner on public.ai_board_posts
+  for each row execute function public.ai_board_autofix_decision();
+
