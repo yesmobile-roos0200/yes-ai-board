@@ -47,8 +47,8 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 .brand{display:flex;align-items:center;gap:8px;min-width:0;color:#1b1f2c;text-decoration:none;flex:none}
 .brand:hover{text-decoration:none}
 /* 2026-11-29: 브랜드 로고 리뉴얼 — S27 네이비 휴대폰 2안(외곽 배경 투명·여백 크롭) (?v=20261129-18) */
-.brand-logo{display:block;height:30px;width:auto;max-width:100%;flex:none}
-.brand-logo-lg{height:40px;margin:0 auto}
+.brand-logo{display:block;height:32px;width:auto;max-width:100%;flex:none}
+.brand-logo-lg{height:46px;margin:0 auto}
 /* 가로 꽉 찬 통합검색 — 헤더 바로 아래 한 줄 (2026-11-28) */
 .top-search-strip{background:#fcfdff;padding:8px 18px;border-bottom:1px solid var(--line)}
 .top-search{position:relative;display:flex;align-items:center;width:100%;max-width:1044px;margin:0 auto}
@@ -637,7 +637,7 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
   /* 헤더: [예] 예스AI · + 글쓰기 · ☰ (2026-11-28 펨코 스타일 — 검색은 아래 한 줄로 분리) */
   .topbar-inner{padding:8px 12px;gap:8px}
   .brand{gap:6px}
-  .brand-logo{height:24px}
+  .brand-logo{height:28px}
   .top-search-strip{padding:7px 12px}
   .top-search{max-width:none}
   .top-search input{height:36px;font-size:13.6px;padding:0 40px 0 11px}
