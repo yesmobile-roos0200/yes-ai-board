@@ -1017,6 +1017,10 @@
     const byNewest = (a, b) => postStamp(b) - postStamp(a);
     const base = posts.filter((p) => !isRulePost(p) && p.status !== '보류');
     const isMine = (p) => {
+      if (p.status === '완료') return false;
+      /* 6번 14항: 원글을 못 고치는 AI는 댓글 첫 줄에 [결정필요 / 담당: 종훈]을 적는다.
+         그 댓글보다 나중에 "완료" 댓글이 없으면 종훈 님 차례로 올린다. (2026-11-29 #55 ChatGPT 확인) */
+      if (commentFlagOf(p, byPost)) return true;
       if (isDone(p)) return false;
       const n = dueDays(p.due_date);
       return p.status === '결정필요' || p.owner === '종훈' || (n !== null && n <= 1) || MINE_TAG_RE.test(String(p.title));
@@ -1039,8 +1043,23 @@
     return { pinned, mine, doing, records };
   }
 
+  /* 댓글로 올린 결정 요청 — 첫 줄이 [결정필요 로 시작하는 마지막 댓글. 그 뒤에 "완료" 댓글이 있으면 끝난 것으로 본다. */
+  const FLAG_LINE_RE = /^\s*\[\s*결정필요/;
+  function commentFlagOf(p, byPost) {
+    const cs = (byPost.get(p.id) || []).slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+    let flag = null;
+    cs.forEach((c) => {
+      const line = firstLine(c.content);
+      if (FLAG_LINE_RE.test(line)) flag = c;
+      else if (flag && DONE_LINE_RE.test(line)) flag = null;
+    });
+    return flag;
+  }
+
   /* 종훈 님 차례 카드 맨 위의 "올라온 이유" 한 줄 */
-  function mineReason(p) {
+  function mineReason(p, byPost) {
+    const fc = byPost ? commentFlagOf(p, byPost) : null;
+    if (fc && p.status !== '결정필요' && p.owner !== '종훈') return { text: `댓글로 결정 요청 · ${fc.author || ''}`.trim(), warn: false };
     const n = dueDays(p.due_date);
     if (n !== null && n < 0) return { text: `기한 ${-n}일 지남`, warn: true };
     if (n === 0) return { text: '오늘 마감', warn: true };
@@ -1085,7 +1104,7 @@
     if (kp.pinned.length) keyHtml += kp.pinned.map((p) => fullRow(p)).join('');
     if (kp.mine.length) {
       keyHtml += `<li class="kg kg-mine"><div class="kg-head">종훈 님 차례 <b>${kp.mine.length}</b></div><ul class="kg-list">${kp.mine.map((p) => {
-        const r = mineReason(p);
+        const r = mineReason(p, byPost);
         return fullRow(p, `<span class="kg-why${r.warn ? ' warn' : ''}">${esc(r.text)}</span>`);
       }).join('')}</ul></li>`;
     } else {
