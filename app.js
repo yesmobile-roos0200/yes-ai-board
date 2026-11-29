@@ -1003,10 +1003,13 @@
   }
 
   /* ① 주요 · 최신 글 선정 — ③ 확정 기준 보관함에 이미 있는 글(6번 규칙·[공지]·[확정 규칙])은 중복이라 뺀다.
-     2026-11-29 종훈 님 승인 개편:
-     1순위) 상태 `결정필요` 또는 담당 `종훈`인 미완료 글 — 최우선 상단.
-     2순위) 나머지 슬롯은 최근 미완료·활성 글로 채우고, 그래도 자리가 남으면 완료 글.
-     `개발·앱`은 5건 중 최대 KEY_DEV_LIMIT(2)건까지만 — 고객예약·사입·택배·업무·세무가 묻히지 않게.
+     2026-11-29 종훈 님 지시 "주요·최신글 최상단에 고정글 없을 경우 가장 최신글이 떴음" 반영:
+     0순위) 📌 고정글(`is_pinned`) — 최신 순, 항상 맨 위.
+     1순위) 최신 글 1건 — 미완료·완료 구분 없이 `postStamp`(작성·수정)가 가장 최근인 글.
+             고정글이 없으면 이 글이 맨 위, 고정글이 있으면 그 바로 아래. 예전 `결정필요`·`종훈 담당` 글에 밀리지 않는다.
+     2순위) 상태 `결정필요` 또는 담당 `종훈`인 미완료 글 (중요도→최신 순).
+     3순위) 최근 미완료·활성 글 → 4순위) 최근 완료 글.
+     `개발·앱`은 5건 중 최대 KEY_DEV_LIMIT(2)건까지만 — 단 0·1순위(고정글·최신글)는 상한에 밀리지 않는다.
      2026-11-29 추가: `고객예약` 말머리 글은 ①에 넣지 않는다(바로 아래 ② 고객·예약 칸과 중복). */
   function pickKeyPosts(posts, byPost) {
     const isRulePost = (p) => p.id === RULE_POST_ID || RULE_TAGS.some((t) => String(p.title).includes(t));
@@ -1019,27 +1022,33 @@
     const picked = [];
     const seen = new Set();
     let devCount = 0;
-    const push = (p) => {
+    /* force — 자리를 비켜 줘야 하는 글(고정글·최신글)은 `개발·앱` 상한에 막히지 않게 넣는다. */
+    const push = (p, force) => {
       if (!p || seen.has(p.id) || picked.length >= KEY_POST_LIMIT) return false;
-      if (p.category === '개발·앱' && devCount >= KEY_DEV_LIMIT) return false;
+      if (p.category === '개발·앱' && devCount >= KEY_DEV_LIMIT && !force) return false;
       seen.add(p.id);
       picked.push(p);
       if (p.category === '개발·앱') devCount += 1;
       return true;
     };
+    const byNewest = (a, b) => postStamp(b) - postStamp(a);
 
-    /* 1순위 — 내가 처리해야 하는 미완료 글 (중요도 높은 순 → 최신 순) */
+    /* 0순위 — 📌 고정글 (최신 순, 항상 맨 위) */
+    pool.filter((p) => p.is_pinned).sort(byNewest).forEach((p) => push(p, true));
+
+    /* 1순위 — 가장 최근 글 1건 (미완료·완료 구분 없이). 이미 고정글으로 들어갔으면 중복 없이 그대로 둔다. */
+    push(pool.slice().sort(byNewest)[0], true);
+
+    /* 2순위 — 내가 처리해야 하는 미완료 글 (중요도 높은 순 → 최신 순) */
     const needMe = open.filter((p) => p.status === '결정필요' || p.owner === '종훈');
     needMe.sort((a, b) => (Number(a.priority) || 9) - (Number(b.priority) || 9) || postStamp(b) - postStamp(a));
-    needMe.forEach(push);
+    needMe.forEach((p) => push(p));
 
-    /* 2순위 — 최근 미완료·활성 글 */
-    const recentOpen = open.slice().sort((a, b) => postStamp(b) - postStamp(a));
-    recentOpen.forEach(push);
+    /* 3순위 — 최근 미완료·활성 글 */
+    open.slice().sort(byNewest).forEach((p) => push(p));
 
-    /* 3순위 — 그래도 자리가 남으면 최근 완료 글 */
-    const recentAll = pool.slice().sort((a, b) => postStamp(b) - postStamp(a));
-    recentAll.forEach(push);
+    /* 4순위 — 그래도 자리가 남으면 최근 완료 글 */
+    pool.slice().sort(byNewest).forEach((p) => push(p));
 
     return picked;
   }
@@ -1064,7 +1073,7 @@
       return `<li class="key-item">
         <a class="key-link" href="#/p/${p.id}">
           <span class="key-top">
-            <span class="key-meta">${catChip(p.category)}${flagChips(p, { noPriority: true })}</span>
+            <span class="key-meta">${p.is_pinned ? '<span class="key-pin">📌 고정</span>' : ''}${catChip(p.category)}${flagChips(p, { noPriority: true })}</span>
             <span class="key-date">${postStamp(p) ? fmtShort(new Date(postStamp(p)).toISOString()) : ''}</span>
           </span>
           <span class="key-title">${esc(dashTitle(p))}</span>
