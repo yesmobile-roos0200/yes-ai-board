@@ -1,15 +1,20 @@
 <!doctype html>
-<html lang="ko"><meta charset="utf-8"><title>390 검증 (임시)</title>
+<html lang="ko"><meta charset="utf-8"><title>뷰포트 검증 (임시)</title>
 <style>
 html,body{margin:0;background:#c9cfdb;font:12px/1.4 -apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif}
 #bar{padding:6px 10px;background:#334378;color:#fff;display:flex;gap:12px;align-items:center;position:fixed;top:0;left:0;right:0;z-index:9}
 #bar b{font-weight:700}
-iframe{display:block;width:390px;height:844px;border:0;background:#fff;margin:36px auto 10px;box-shadow:0 4px 16px rgba(22,29,52,.3)}
+iframe{display:block;border:0;background:#fff;margin:36px auto 10px;box-shadow:0 4px 16px rgba(22,29,52,.3)}
 </style>
-<div id="bar"><b>390px 검증</b><span id="st">loading</span></div>
-<iframe id="f" src="./?v=20261129-18"></iframe>
+<div id="bar"><b id="vw">뷰포트 검증</b><span id="st">loading</span></div>
+<iframe id="f"></iframe>
 <script>
+const q=new URLSearchParams(location.search);
+const WIDTH=+(q.get('w')||390), HEIGHT=+(q.get('h')||844);
 const f=document.getElementById('f'), st=document.getElementById('st');
+f.style.width=WIDTH+'px'; f.style.height=HEIGHT+'px';
+document.getElementById('vw').textContent=WIDTH+'px 검증';
+f.src='./?v=20261129-18'+(q.get('hash')?'#'+q.get('hash'):'');
 window.R={errs:[]};
 f.addEventListener('load',()=>{
   const W=f.contentWindow, D=f.contentDocument;
@@ -35,7 +40,9 @@ f.addEventListener('load',()=>{
     });
     R.worst=worst;
     const img=d.querySelector('header .brand-logo');
-    if(img){const r=img.getBoundingClientRect();R.logo={css:[Math.round(r.width),Math.round(r.height)],nat:[img.naturalWidth,img.naturalHeight],src:img.getAttribute('src')};}
+    if(img){const r=img.getBoundingClientRect();R.logo={css:[Math.round(r.width*10)/10,Math.round(r.height*10)/10],nat:[img.naturalWidth,img.naturalHeight],src:img.getAttribute('src')};}
+    R.headerH=Math.round(d.querySelector('header.topbar').getBoundingClientRect().height*10)/10;
+    R.posts=d.querySelectorAll('a[href^="#/p/"]').length;
     st.textContent='inner '+R.w+' / scroll '+R.sw+' / over '+R.over+' / errs '+R.errs.length;
     return R;
   };
