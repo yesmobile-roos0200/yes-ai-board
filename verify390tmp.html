@@ -7,9 +7,12 @@ html,body{margin:0;background:#c9cfdb;font:12px/1.4 -apple-system,BlinkMacSystem
 iframe{display:block;width:390px;height:844px;border:0;background:#fff;margin:36px auto 10px;box-shadow:0 4px 16px rgba(22,29,52,.3)}
 </style>
 <div id="bar"><b>390px 검증</b><span id="st">loading</span></div>
-<iframe id="f" src="./?v=20261129-19#/"></iframe>
+<iframe id="f"></iframe>
 <script>
+const q=new URLSearchParams(location.search);
+const DEMO=q.get('demo')==='1';
 const f=document.getElementById('f'), st=document.getElementById('st');
+f.src = DEMO ? './?demo=1#/write?author=%EC%A0%90%EC%A3%BC&category=%EC%97%85%EB%AC%B4&pin=1' : './?v=20261129-19#/';
 window.R={errs:[]};
 f.addEventListener('load',()=>{
   const W=f.contentWindow, D=f.contentDocument;
@@ -41,7 +44,6 @@ f.addEventListener('load',()=>{
       date:li.querySelector('.key-date')?.textContent||''
     }));
     R.count=d.querySelector('#dash-todo-count')?.textContent;
-    R.login=!!d.querySelector('#login-form') && !d.querySelector('#login-form').hidden;
     st.textContent='inner '+R.w+' / scroll '+R.sw+' / over '+R.over+' / errs '+R.errs.length+' / key '+R.keys.length;
     return R;
   };
