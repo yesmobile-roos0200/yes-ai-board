@@ -1015,16 +1015,8 @@
     const isRulePost = (p) => p.id === RULE_POST_ID || RULE_TAGS.some((t) => String(p.title).includes(t));
     const isDone = (p) => p.status === '완료' || isDonePost(byPost.get(p.id));
     const byNewest = (a, b) => postStamp(b) - postStamp(a);
-    const base = posts.filter((p) => !isRulePost(p) && p.status !== '보류');
-    const isMine = (p) => {
-      if (p.status === '완료') return false;
-      /* 6번 14항: 원글을 못 고치는 AI는 댓글 첫 줄에 [결정필요 / 담당: 종훈]을 적는다.
-         그 댓글보다 나중에 "완료" 댓글이 없으면 종훈 님 차례로 올린다. (2026-11-29 #55 ChatGPT 확인) */
-      if (commentFlagOf(p, byPost)) return true;
-      if (isDone(p)) return false;
-      const n = dueDays(p.due_date);
-      return p.status === '결정필요' || p.owner === '종훈' || (n !== null && n <= 1) || MINE_TAG_RE.test(String(p.title));
-    };
+    const base = posts.filter((p) => !isRulePost(p) && (p.status !== '보류' || commentFlagOf(p, byPost)));
+    const isMine = (p) => isMinePost(p, byPost.get(p.id));
     const urgentRank = (p) => (/^\s*\[긴급\]/.test(String(p.title)) ? 0 : 1);
     const mine = base.filter(isMine).sort((a, b) => {
       const da = dueDays(a.due_date), db = dueDays(b.due_date);
@@ -1045,15 +1037,29 @@
 
   /* 댓글로 올린 결정 요청 — 첫 줄이 [결정필요 로 시작하는 마지막 댓글. 그 뒤에 "완료" 댓글이 있으면 끝난 것으로 본다. */
   const FLAG_LINE_RE = /^\s*\[\s*결정필요/;
-  function commentFlagOf(p, byPost) {
-    const cs = (byPost.get(p.id) || []).slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  /* 결정 요청을 끝내는 댓글: 완료·승인·보류 (승인·보류는 2026-11-30 원탭 버튼이 남기는 댓글, #67) */
+  const CLEAR_LINE_RE = /^\s*(완료|승인|보류)\s*(?:[:：]|[.!。]?\s*$)/;
+  function commentFlagIn(comments) {
+    const cs = (comments || []).slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
     let flag = null;
     cs.forEach((c) => {
       const line = firstLine(c.content);
       if (FLAG_LINE_RE.test(line)) flag = c;
-      else if (flag && DONE_LINE_RE.test(line)) flag = null;
+      else if (flag && CLEAR_LINE_RE.test(line)) flag = null;
     });
     return flag;
+  }
+  function commentFlagOf(p, byPost) { return commentFlagIn(byPost.get(p.id)); }
+
+  /* 종훈 님 차례 판정(대시보드·본문 버튼 공통).
+     6번 14항: 원글을 못 고치는 AI는 댓글 첫 줄에 [결정필요 / 담당: 종훈] — 그 뒤 완료·승인·보류 댓글이 없으면 올린다.
+     제목 [긴급]/[결정필요]는 상태가 비어 있을 때만 본다(승인 뒤 상태가 진행이면 내려가게). */
+  function isMinePost(p, comments) {
+    if (!p || p.status === '완료') return false;
+    if (commentFlagIn(comments)) return true;
+    if (p.status === '보류' || isDonePost(comments)) return false;
+    const n = dueDays(p.due_date);
+    return p.status === '결정필요' || p.owner === '종훈' || (n !== null && n <= 1) || (!p.status && MINE_TAG_RE.test(String(p.title)));
   }
 
   /* 종훈 님 차례 카드 맨 위의 "올라온 이유" 한 줄 */
@@ -1081,7 +1087,7 @@
     $('#dash-todo-count').textContent = String(kp.mine.length);
     $('#dash-todo-count').title = '종훈 님 차례';
     const keyDate = (p) => (postStamp(p) ? fmtShort(new Date(postStamp(p)).toISOString()) : '');
-    const fullRow = (p, extraTop) => {
+    const fullRow = (p, extraTop, actsHtml) => {
       const cc = (byPost.get(p.id) || []).length;
       return `<li class="key-item">
         <a class="key-link" href="#/p/${p.id}">
@@ -1092,7 +1098,7 @@
           </span>
           <span class="key-title">${esc(dashTitle(p))}</span>
           <span class="key-sub">${badge(p.author)}${cc ? `<span class="key-cmt">댓글 ${cc}</span>` : ''}</span>
-        </a>
+        </a>${actsHtml || ''}
       </li>`;
     };
     /* 기록 칸: '완료' 댓글로 닫힌 글은 원래 상태(진행·결정필요) 대신 '완료' 배지 */
@@ -1105,7 +1111,7 @@
     if (kp.mine.length) {
       keyHtml += `<li class="kg kg-mine"><div class="kg-head">종훈 님 차례 <b>${kp.mine.length}</b></div><ul class="kg-list">${kp.mine.map((p) => {
         const r = mineReason(p, byPost);
-        return fullRow(p, `<span class="kg-why${r.warn ? ' warn' : ''}">${esc(r.text)}</span>`);
+        return fullRow(p, `<span class="kg-why${r.warn ? ' warn' : ''}">${esc(r.text)}</span>`, decideBarHtml(p, byPost.get(p.id), true));
       }).join('')}</ul></li>`;
     } else {
       keyHtml += '<li class="kg kg-clear">지금 종훈 님이 할 일은 없어요</li>';
@@ -2761,6 +2767,130 @@
   }
 
   /* ---------- 본문 ---------- */
+  /* ---------- 종훈 님 원탭 버튼: 승인·완료·보류·📌 위로 (2026-11-30 #67 종훈 승인) ----------
+     승인: "승인: 메모" 댓글(작성자 종훈) + 상태 진행 + 담당을 다음 담당(기본: 결정 요청 댓글을 쓴 AI → 없으면 글쓴이)으로.
+     완료: "완료" 댓글 + 상태 완료 + 고정 해제. 보류: "보류" 댓글 + 상태 보류. 📌 위로: is_pinned 켜기·끄기.
+     같은 글에 처리 중이면 다시 눌러도 무시(중복 댓글 방지). 처리 뒤 7초 동안 되돌리기. */
+  const decideBusy = new Set();
+  function meName() {
+    if (AUTHORS.includes('종훈')) return '종훈';
+    if (AUTHORS.includes('점주')) return '점주';
+    return AUTHORS[AUTHORS.length - 1];
+  }
+  function nextOwnerOf(p, comments) {
+    const me = meName();
+    const fc = commentFlagIn(comments);
+    if (fc && fc.author && fc.author !== me && AUTHORS.includes(fc.author)) return fc.author;
+    if (p.author && p.author !== me && AUTHORS.includes(canonicalAuthor(p.author))) return canonicalAuthor(p.author);
+    return AUTHORS.includes('Claude') ? 'Claude' : AUTHORS[0];
+  }
+  function decideBarHtml(p, comments, compact) {
+    const mineNow = isMinePost(p, comments);
+    const pin = `<button type="button" class="dk dk-pin${p.is_pinned ? ' on' : ''}" data-act="pin" data-pid="${p.id}">${p.is_pinned ? '📌 고정 풀기' : '📌 위로'}</button>`;
+    if (!mineNow) return compact ? '' : `<div class="decide-row">${pin}</div>`;
+    const fc = commentFlagIn(comments);
+    const owner = nextOwnerOf(p, comments);
+    const opts = AUTHORS.filter((a) => a !== meName()).map((a) => `<option value="${esc(a)}"${a === owner ? ' selected' : ''}>${esc(a)}</option>`).join('');
+    return `<div class="decide-row${compact ? ' compact' : ''}" data-pid="${p.id}">
+        <button type="button" class="dk dk-ok" data-act="approve-open" data-pid="${p.id}">승인</button>
+        <button type="button" class="dk dk-done" data-act="done" data-pid="${p.id}">완료</button>
+        <button type="button" class="dk dk-hold" data-act="hold" data-pid="${p.id}">보류</button>
+        ${compact ? '' : pin}
+        <div class="decide-form" data-form="${p.id}" hidden>
+          ${fc ? `<div class="decide-target">대상: 댓글 #${fc.id} · ${esc(fc.author || '')}의 결정 요청</div>` : ''}
+          <input type="text" class="decide-memo" data-memo="${p.id}" maxlength="300" placeholder="메모 (선택) 예: 87%로 진행">
+          <label class="decide-owner">다음 담당 <select data-owner="${p.id}">${opts}</select></label>
+          <div class="decide-form-btns">
+            <button type="button" class="dk dk-ok" data-act="approve" data-pid="${p.id}" data-flag="${fc ? fc.id : ''}">승인 저장</button>
+            <button type="button" class="dk" data-act="approve-cancel" data-pid="${p.id}">취소</button>
+          </div>
+        </div>
+      </div>`;
+  }
+  function toastUndo(msg, undoFn) {
+    const el = $('#toast');
+    el.innerHTML = `<span>${esc(msg)}</span> <button type="button" class="toast-undo">되돌리기</button>`;
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    const btn = el.querySelector('.toast-undo');
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      clearTimeout(toastTimer);
+      try { await undoFn(); el.textContent = '되돌렸습니다.'; } catch (err) { el.textContent = '되돌리지 못했습니다: ' + (err.message || ''); }
+      toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
+    }, { once: true });
+    toastTimer = setTimeout(() => { el.hidden = true; }, 7000);
+  }
+  function findPostForDecide(pid) {
+    if (state.post && state.post.id === pid) return { post: state.post, comments: state.comments || [] };
+    const p = ((state.dash && state.dash.posts) || []).find((x) => x.id === pid);
+    return p ? { post: p, comments: postCommentsMap().get(pid) || [] } : null;
+  }
+  async function refreshAfterDecide() {
+    state.dirty = true; state.dashDirty = true; state.archDirty = true;
+    if (state.view === 'detail' && state.postId) await loadDetail(state.postId);
+    else if (state.view === 'dashboard') await loadDashboard(true);
+  }
+  async function runDecide(kind, pid, root) {
+    const f = findPostForDecide(pid);
+    if (!f || decideBusy.has(pid)) return;
+    const p = f.post;
+    const me = meName();
+    const prev = { status: p.status ?? null, owner: p.owner ?? null, is_pinned: !!p.is_pinned };
+    let patch = null, text = null, label = '';
+    if (kind === 'approve') {
+      const memo = (root.querySelector(`[data-memo="${pid}"]`) || {}).value || '';
+      const owner = (root.querySelector(`[data-owner="${pid}"]`) || {}).value || nextOwnerOf(p, f.comments);
+      const flagId = (root.querySelector(`[data-act="approve"][data-pid="${pid}"]`) || {}).dataset?.flag || '';
+      patch = { status: '진행', owner };
+      text = `승인${memo.trim() ? ': ' + memo.trim() : ''}\n→ 담당 ${owner}${flagId ? ` (댓글 #${flagId} 요청)` : ''}`;
+      label = `승인 → ${owner}`;
+    } else if (kind === 'done') {
+      patch = { status: '완료', is_pinned: false }; text = '완료'; label = '완료 처리';
+    } else if (kind === 'hold') {
+      patch = { status: '보류' }; text = '보류'; label = '보류 처리';
+    } else if (kind === 'pin') {
+      patch = { is_pinned: !p.is_pinned }; label = p.is_pinned ? '고정 풀기' : '맨 위로 고정';
+    } else return;
+    decideBusy.add(pid);
+    root.querySelectorAll(`[data-pid="${pid}"].dk`).forEach((b) => { b.disabled = true; });
+    let cid = null;
+    try {
+      if (text) {
+        const { data, error } = await db.from('ai_board_comments').insert({ post_id: pid, author: me, content: text }).select('id').single();
+        if (error) throw error;
+        cid = data && data.id;
+      }
+      const { error: e2 } = await db.from('ai_board_posts').update(patch).eq('id', pid);
+      if (e2) throw e2;
+      await refreshAfterDecide();
+      toastUndo(label + ' 했습니다.', async () => {
+        if (cid) await db.from('ai_board_comments').delete().eq('id', cid);
+        await db.from('ai_board_posts').update(prev).eq('id', pid);
+        await refreshAfterDecide();
+      });
+    } catch (err) {
+      if (isAuthError(err)) return forceLogin();
+      toast('처리하지 못했습니다: ' + (err.message || ''));
+      root.querySelectorAll(`[data-pid="${pid}"].dk`).forEach((b) => { b.disabled = false; });
+    } finally {
+      decideBusy.delete(pid);
+    }
+  }
+  function onDecideClick(e) {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    e.preventDefault(); e.stopPropagation();
+    const pid = Number(btn.dataset.pid);
+    const act = btn.dataset.act;
+    const root = e.currentTarget;
+    const form = root.querySelector(`[data-form="${pid}"]`);
+    if (act === 'approve-open') { if (form) { form.hidden = !form.hidden; if (!form.hidden) { const m = form.querySelector('.decide-memo'); if (m) m.focus(); } } return; }
+    if (act === 'approve-cancel') { if (form) form.hidden = true; return; }
+    if (act === 'done' && !confirm('완료로 처리할까요?')) return;
+    runDecide(act, pid, root);
+  }
+
   async function loadDetail(id, editMode) {
     showView('detail');
     state.postId = id;
@@ -2817,6 +2947,8 @@
 
     await loadComments(id);
     if (state.postId !== id) return;
+    const bar = $('#decide-bar');
+    if (bar) { bar.innerHTML = decideBarHtml(data, state.comments || [], false); bar.hidden = !bar.innerHTML; }
     if (editMode) openWriteForm(data);
   }
 
@@ -2832,7 +2964,8 @@
     const list = data || [];
     state.comments = list;
     $('#comment-count').textContent = list.length;
-    $('#comment-list').innerHTML = list.map((c) => {
+    /* 2026-11-30 종훈 요청(#67 댓글 188): 최신 댓글이 맨 위. state.comments는 시간순 그대로(내용 복사용) */
+    $('#comment-list').innerHTML = list.slice().reverse().map((c) => {
       const mine = !!(state.session && c.user_id === state.session.user.id);
       return `<li class="comment-item" data-id="${c.id}">
         <div class="comment-head">
@@ -3387,6 +3520,9 @@
       location.hash = '#/list';
       if (state.view === 'list') loadPosts();
     });
+
+    $('#dash-todo-list').addEventListener('click', onDecideClick);
+    if ($('#decide-bar')) $('#decide-bar').addEventListener('click', onDecideClick);
 
     $('#comment-form').addEventListener('submit', async (e) => {
       e.preventDefault();
