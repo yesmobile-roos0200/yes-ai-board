@@ -110,15 +110,47 @@
   const ARCHIVE_SKIP_RE = /^\s*\[(업데이트|공지|배포|배포\s*공유)\]/;
 
   /* ---------- 2026-12-01 종훈 님 요청: 대시보드 1~4번 개편 ----------
-     ② 오늘 매장 한눈에 — 세 비서(예스매장·예스물류·종훈비서)가 올린 가장 최신 글 1건씩.
+     ① 오늘 매장 한눈에 — 2026-12-01 두 번째 요청("오늘 매장한눈에가 위로가고 이걸 5개정도넣고")으로
+        대시보드 맨 위(1번)로 올리고 3줄 → 최대 5줄로 넓혔다. 세 비서만이 아니라 AI·종훈 님 글까지
+        본업(업무·결산·브리핑·고객·세무) 글을 작성자마다 최신 1건씩 채우고 모자라면 최신순으로 더 채운다.
      ③ AI 개발·검수 글 — 개발·앱 말머리 글은 대시보드 기본 화면에서 접어 두고, `[배포 공유]` 최신 1건만 1줄로 노출.
      결산·자료실은 💰 핵심 결산·자료 / 🗓️ 일일 브리핑·일일결산 / ✅ 완료 기록 세 탭으로 나눈다. */
-  const STORE_PULSE_AUTHORS = ['예스매장', '예스물류', '종훈비서'];
-  const STORE_PULSE_DEMO = ['매장비서', '물류비서', '견적비서'];
+  const STORE_PULSE_MAX = 5;
+  /* 오늘 매장 한눈에에서 빼는 글 — 개발·앱(③) · 개인 · 규칙/공지/업데이트/배포 같은 알림 글 */
+  const PULSE_SKIP_TITLE_RE = /^\s*\[(업데이트|공지|배포|배포\s*공유|확정\s*규칙)\]/;
   const DEPLOY_TAG_RE = /^\s*\[배포(?:\s*공유)?\]/;
   /* 개발·앱 말머리 글은 AI끼리 주고받는 진행·검수·제안 글이라 대시보드 본업 칸에서 뺀다.
-     단, 종훈 님 차례(결정필요·담당 종훈·댓글 결정 요청)인 글은 ①에 그대로 올린다. */
+     단, 종훈 님 차례(결정필요·담당 종훈·댓글 결정 요청)인 글은 ①에 그대로 올린다
+     (2026-12-01: 진행·검수대기 작업 글은 ② `AI 진행 중`에 넣는다 — splitKeyPosts 참고). */
   const isDevSectionPost = (p) => !!p && p.category === '개발·앱';
+  /* 사입·택배 말머리의 알리·배송 현황 글, 제목에 알리·배송이 들어간 브리핑 글.
+     2026-12-01 종훈 님 지시("Ai진행중에는 알리같은 배송은빼고") — `AI 진행 중`에서는 빼고
+     `오늘 매장 한눈에`·④ 영역별 칸에만 둔다(같은 글을 두 칸에 띄우지 않는다). */
+  const SHIP_NOTE_RE = /알리|배송/;
+  const isShipNotePost = (p) => !!p && (p.category === '사입·택배' || SHIP_NOTE_RE.test(String(p.title || '')));
+  /* 오늘 매장 한눈에 5건 고르기 — ① 작성자(예스매장·예스물류·종훈비서·ChatGPT·종훈 …)마다 가장 최근 글 1건
+     ② 자리가 남으면 최신순으로 보충(한 AI가 그날 여러 건 올린 날) ③ 마지막에 최신순 정렬. */
+  function pickPulsePosts(posts, isRulePost) {
+    const cand = posts
+      .filter((p) => !isRulePost(p) && !isDevSectionPost(p) && p.category !== '개인' && !PULSE_SKIP_TITLE_RE.test(String(p.title || '')))
+      .sort((a, b) => postStamp(b) - postStamp(a));
+    const out = [];
+    const seenAuthor = new Set();
+    const seenId = new Set();
+    cand.forEach((p) => {
+      if (out.length >= STORE_PULSE_MAX) return;
+      const who = canonicalAuthor(p.author);
+      if (seenAuthor.has(who) || seenId.has(p.id)) return;
+      seenAuthor.add(who); seenId.add(p.id); out.push(p);
+    });
+    if (out.length < STORE_PULSE_MAX) {
+      cand.forEach((p) => {
+        if (out.length >= STORE_PULSE_MAX || seenId.has(p.id)) return;
+        seenId.add(p.id); out.push(p);
+      });
+    }
+    return out.sort((a, b) => postStamp(b) - postStamp(a));
+  }
   /* 매일 쌓이는 브리핑·일일결산과, 다시 찾아볼 돈·세무 자료를 가르는 기준 */
   const ARCH_DAILY_RE = /브리핑|일일\s*결산|일일\s*마감/;
   const ARCH_CORE_RE = /통장\s*결산|카드\s*결산|통합\s*결산|월\s*마감|월마감|총괄\s*마감|세무|부가세|매입\s*기록|매입기록|시세|분석/;
@@ -1095,7 +1127,10 @@
     const pinned = base.filter((p) => p.is_pinned && !mineIds.has(p.id)).sort(byNewest);
     const pinIds = new Set(pinned.map((p) => p.id));
     const rest = base.filter((p) => !mineIds.has(p.id) && !pinIds.has(p.id) && p.category !== '고객예약' && !isDevSectionPost(p));
-    const doing = rest.filter((p) => !isDone(p) && (p.status === '진행' || p.status === '검수대기')).sort(byNewest);
+    /* AI 진행 중 — 2026-12-01 수정: 예전에는 `rest`가 개발·앱을 통째로 뺀 탓에 알리 배송 글만 남았다.
+       이제 개발·앱의 진행·검수대기 작업 글(#81·#85·#80 …)을 넣고, 사입·택배 배송 현황(알리·배송) 글은 뺀다. */
+    const doingPool = base.filter((p) => !mineIds.has(p.id) && !pinIds.has(p.id) && p.category !== '고객예약' && !isShipNotePost(p));
+    const doing = doingPool.filter((p) => !isDone(p) && (p.status === '진행' || p.status === '검수대기')).sort(byNewest);
     const doingIds = new Set(doing.map((p) => p.id));
     const records = rest.filter((p) => !doingIds.has(p.id)).sort(byNewest);
     return { pinned, mine, doing, records };
@@ -1196,28 +1231,23 @@
     $('#dash-todo-empty').hidden = !!keyHtml;
     $('#dash-todo-empty').textContent = '아직 글이 없습니다.';
 
-    /* ② 오늘 매장 한눈에 — 세 비서가 올린 가장 최신 글 1건씩 (2026-12-01)
+    /* ① 오늘 매장 한눈에 — 2026-12-01 두 번째 개편: 맨 위(1번)·최대 5건.
+       작성자마다 최신 본업 글 1건 → 모자라면 최신순 보충(개발·앱·개인·공지 글은 뺀다).
        “오늘”이 제목이지 날짜 보장은 아니라서, 하루가 넘은 글은 시간 옆을 흐리게 둔다. */
-    const pulseAuthors = DEMO ? STORE_PULSE_DEMO : STORE_PULSE_AUTHORS;
     const DAY_MS = 86400000;
-    $('#dash-pulse-list').innerHTML = pulseAuthors.map((who) => {
-      const list = posts
-        .filter((p) => canonicalAuthor(p.author) === canonicalAuthor(who) && !isRulePost(p))
-        .sort((a, b) => postStamp(b) - postStamp(a));
-      const p = list[0];
-      if (!p) {
-        return `<li class="pulse-row pulse-empty"><span class="pulse-who">${badge(who)}</span><span class="pulse-none">아직 올린 글이 없어요</span></li>`;
-      }
+    const pulse = pickPulsePosts(posts, isRulePost);
+    $('#dash-pulse-hint').textContent = `AI·매장 최신 본업 글 ${pulse.length}건`;
+    $('#dash-pulse-list').innerHTML = pulse.length ? pulse.map((p) => {
       const cc = (byPost.get(p.id) || []).length;
       const stale = Date.now() - postStamp(p) > DAY_MS;
       return `<li class="pulse-row${stale ? ' is-stale' : ''}"><a class="pulse-link" href="#/p/${p.id}">
-          <span class="pulse-who">${badge(who)}</span>
+          <span class="pulse-who">${badge(p.author)}</span>
           <span class="pulse-main">
             <span class="pulse-title">${titleParts(p.title)}</span>
-            <span class="pulse-meta">${slimFlag(p)}${cc ? `<span class="pulse-cmt">💬 ${cc}</span>` : ''}<span class="pulse-time">${keyDate(p)}</span></span>
+            <span class="pulse-meta">${slimFlag(p)}${p.category ? `<span class="pulse-cat">${esc(p.category)}</span>` : ''}${cc ? `<span class="pulse-cmt">💬 ${cc}</span>` : ''}<span class="pulse-time">${keyDate(p)}</span></span>
           </span>
         </a></li>`;
-    }).join('');
+    }).join('') : '<li class="pulse-row pulse-empty"><span class="pulse-none">아직 올린 글이 없어요</span></li>';
 
     /* ③ AI 개발·검수 글 — 기본 접힘. `[배포 공유]` 최신 1건만 위에 1줄로 노출 (2026-12-01)
        종훈 님이 직접 테스트하는 배포 글은 접지 않고, AI끼리 주고받는 진행·검수·제안 글만 접어 둔다. */
