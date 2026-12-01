@@ -46,7 +46,7 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 }
 .brand{display:flex;align-items:center;gap:8px;min-width:0;color:#1b1f2c;text-decoration:none;flex:none}
 .brand:hover{text-decoration:none}
-/* 2026-11-29: 브랜드 로고 리뉴얼 — S27 네이비 휴대폰 2안(외곽 배경 투명·여백 크롭) (?v=20261129-18) */
+/* 2026-12-01: 브랜드 로고 리뉴얼 — 세티즌 스타일(오렌지 폴리곤 큐브 + 다크 네이비 '예스AI'), 투명 배경 PNG 418×128 (?v=20261201-3) */
 .brand-logo{display:block;height:32px;width:auto;max-width:100%;flex:none}
 .brand-logo-lg{height:46px;margin:0 auto}
 /* 가로 꽉 찬 통합검색 — 헤더 바로 아래 한 줄 (2026-11-28) */
