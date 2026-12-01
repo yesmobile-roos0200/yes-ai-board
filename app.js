@@ -523,12 +523,16 @@
   }
 
   /* ---------- 2026-12-01 2번: 긴 글은 앞부분 요약 + `상세 내용 펼치기` ----------
-     · 접는 글: 본문 12줄 이상이거나 표가 들어간 글
-     · 접지 않는 글: 짧은 글(12줄 미만), 6번 규칙 글, 종훈 님이 직접 쓴 글(author === '종훈')
+     · 2026-12-01 종훈 님 지시("상세내용펼치기는 개발.앱만 적용")로 **`개발·앱` 말머리 글에만** 접기를 적용한다.
+       나머지 말머리(업무·고객예약·세무·정산·개인·결산·자료·사입·택배)는 길이와 상관없이 본문 전체를 처음부터 펼쳐 보여 준다.
+     · 접는 글: `개발·앱`이면서 본문 12줄 이상이거나 표가 들어간 글
+     · 접지 않는 글: `개발·앱`이 아닌 글, 짧은 글(12줄 미만), 6번 규칙 글, 종훈 님이 직접 쓴 글(author === '종훈')
      · 요약은 앞에서부터 최대 6줄. 소제목·표·구분선이 나오면 그 앞에서 끊고 나머지(표·근거·긴 본문)는 상세로 넘긴다. */
   const SUMMARY_MAX_LINES = 6;
+  const SUMMARY_CATEGORY = '개발·앱';   /* 상세 내용 펼치기를 쓰는 말머리 (2026-12-01) */
   function isLongPost(p, text) {
-    if (!p || p.id === RULE_POST_ID || p.author === '종훈') return false;
+    if (!p || p.category !== SUMMARY_CATEGORY) return false;
+    if (p.id === RULE_POST_ID || p.author === '종훈') return false;
     const lines = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
     if (lines.filter((l) => l.trim() !== '').length >= 12) return true;
     return lines.some((l, i) => isMdTableRow(l) && i + 1 < lines.length && isMdTableSep(lines[i + 1]));
@@ -3117,7 +3121,8 @@
     $('#detail-edited').hidden = !edited;
     $('#detail-edited-dot').hidden = !edited;
     if (edited) $('#detail-edited').textContent = '수정 ' + fmtFull(data.updated_at);
-    /* 2026-12-01 2번: 긴 글은 요약 + 상세 접기. 짧은 글·규칙 글·종훈 님 글은 그대로 펼쳐 보여 준다. */
+    /* 2026-12-01 2번: 긴 글은 요약 + 상세 접기. 단 펼치기는 `개발·앱` 말머리에만 — 다른 말머리는 길어도 전체를 그대로 보여 준다.
+       (짧은 글·규칙 글·종훈 님 글도 그대로 펼침) */
     const bodyPlan = isLongPost(data, data.content) ? splitPostBody(data.content) : null;
     if (bodyPlan) {
       $('#detail-content').innerHTML = `<div class="post-sum">${renderBody(bodyPlan.head)}</div>
