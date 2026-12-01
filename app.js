@@ -109,6 +109,24 @@
   /* 공지·업데이트 글은 제목에 결산·자료 낱말이 있어도 자료로 모으지 않는다(안내문이 자료실을 채우는 것 방지) */
   const ARCHIVE_SKIP_RE = /^\s*\[(업데이트|공지|배포|배포\s*공유)\]/;
 
+  /* ---------- 2026-12-01 종훈 님 요청: 대시보드 1~4번 개편 ----------
+     ② 오늘 매장 한눈에 — 세 비서(예스매장·예스물류·종훈비서)가 올린 가장 최신 글 1건씩.
+     ③ AI 개발·검수 글 — 개발·앱 말머리 글은 대시보드 기본 화면에서 접어 두고, `[배포 공유]` 최신 1건만 1줄로 노출.
+     결산·자료실은 💰 핵심 결산·자료 / 🗓️ 일일 브리핑·일일결산 / ✅ 완료 기록 세 탭으로 나눈다. */
+  const STORE_PULSE_AUTHORS = ['예스매장', '예스물류', '종훈비서'];
+  const STORE_PULSE_DEMO = ['매장비서', '물류비서', '견적비서'];
+  const DEPLOY_TAG_RE = /^\s*\[배포(?:\s*공유)?\]/;
+  /* 개발·앱 말머리 글은 AI끼리 주고받는 진행·검수·제안 글이라 대시보드 본업 칸에서 뺀다.
+     단, 종훈 님 차례(결정필요·담당 종훈·댓글 결정 요청)인 글은 ①에 그대로 올린다. */
+  const isDevSectionPost = (p) => !!p && p.category === '개발·앱';
+  /* 매일 쌓이는 브리핑·일일결산과, 다시 찾아볼 돈·세무 자료를 가르는 기준 */
+  const ARCH_DAILY_RE = /브리핑|일일\s*결산|일일\s*마감/;
+  const ARCH_CORE_RE = /통장\s*결산|카드\s*결산|통합\s*결산|월\s*마감|월마감|총괄\s*마감|세무|부가세|매입\s*기록|매입기록|시세|분석/;
+  function isDailyReportPost(p) {
+    const t = String((p && p.title) || '');
+    return ARCH_DAILY_RE.test(t) && !ARCH_CORE_RE.test(t);
+  }
+
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
@@ -165,6 +183,7 @@
     archDirty: true,
     archFilter: 'all',
     personalOpen: false,
+    devOpen: false,       // 대시보드 ③ AI 개발·검수 글 펼침 여부 (기본 접힘, 2026-12-01)
     lines: null,          // 회선 { lines, addons, at }
     linesDirty: true,
     linesFilter: '전체',
@@ -173,7 +192,7 @@
     issues: null,         // 일정 { list, at }
     issuesDirty: true,
     issuesFilter: '전체',
-    archTab: 'data',      // data = 자료 · 결산 글 · history = 완료 기록 (2026-11-28)
+    archTab: 'core',      // core = 핵심 결산·자료 · daily = 일일 브리핑·일일결산 · history = 완료 기록 (2026-12-01)
     archHistCat: '전체',
     archHistQ: '',
     issueFormId: null     // 수정 중인 일정 id (신규면 null)
@@ -469,6 +488,53 @@
 
     flushAll();
     return out.join('');
+  }
+
+  /* ---------- 2026-12-01 2번: 긴 글은 앞부분 요약 + `상세 내용 펼치기` ----------
+     · 접는 글: 본문 12줄 이상이거나 표가 들어간 글
+     · 접지 않는 글: 짧은 글(12줄 미만), 6번 규칙 글, 종훈 님이 직접 쓴 글(author === '종훈')
+     · 요약은 앞에서부터 최대 6줄. 소제목·표·구분선이 나오면 그 앞에서 끊고 나머지(표·근거·긴 본문)는 상세로 넘긴다. */
+  const SUMMARY_MAX_LINES = 6;
+  function isLongPost(p, text) {
+    if (!p || p.id === RULE_POST_ID || p.author === '종훈') return false;
+    const lines = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
+    if (lines.filter((l) => l.trim() !== '').length >= 12) return true;
+    return lines.some((l, i) => isMdTableRow(l) && i + 1 < lines.length && isMdTableSep(lines[i + 1]));
+  }
+  function splitPostBody(text) {
+    const lines = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
+    let seen = 0;
+    let inFence = false;
+    let cut = lines.length;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const blank = line.trim() === '';
+      if (/^\s*```/.test(line)) {
+        if (inFence) { inFence = false; continue; }
+        if (seen >= 2) { cut = i; break; }
+        inFence = true;
+        seen += 1;
+        continue;
+      }
+      if (inFence) continue;
+      const tableStart = !blank && isMdTableRow(line) && i + 1 < lines.length && isMdTableSep(lines[i + 1]);
+      if (tableStart) {
+        if (seen >= 1) { cut = i; break; }        // 앞에 한 줄이라도 있으면 표는 상세로
+        while (i + 1 < lines.length && isMdTableRow(lines[i + 1]) && !isMdTableSep(lines[i + 1])) i += 1;
+        i += 1;                                    // 구분선까지 요약에 포함
+        seen += 1;
+        continue;
+      }
+      const struct = !blank && (/^\s{0,3}#{1,6}\s+/.test(line) || /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line));
+      if (struct && seen >= 2) { cut = i; break; }
+      if (!blank) seen += 1;
+      if (seen >= SUMMARY_MAX_LINES) { cut = i + 1; break; }
+    }
+    if (cut >= lines.length) return null;
+    const head = lines.slice(0, cut).join('\n').trim();
+    const tail = lines.slice(cut).join('\n').trim();
+    if (!head || !tail) return null;
+    return { head, tail, restLines: tail.split('\n').filter((l) => l.trim() !== '').length };
   }
 
   /* ---------- 복사용 텍스트(다른 AI에 붙여넣기) ---------- */
@@ -1028,7 +1094,7 @@
     const mineIds = new Set(mine.map((p) => p.id));
     const pinned = base.filter((p) => p.is_pinned && !mineIds.has(p.id)).sort(byNewest);
     const pinIds = new Set(pinned.map((p) => p.id));
-    const rest = base.filter((p) => !mineIds.has(p.id) && !pinIds.has(p.id) && p.category !== '고객예약');
+    const rest = base.filter((p) => !mineIds.has(p.id) && !pinIds.has(p.id) && p.category !== '고객예약' && !isDevSectionPost(p));
     const doing = rest.filter((p) => !isDone(p) && (p.status === '진행' || p.status === '검수대기')).sort(byNewest);
     const doingIds = new Set(doing.map((p) => p.id));
     const records = rest.filter((p) => !doingIds.has(p.id)).sort(byNewest);
@@ -1059,13 +1125,13 @@
     if (commentFlagIn(comments)) return true;
     if (p.status === '보류' || isDonePost(comments)) return false;
     const n = dueDays(p.due_date);
-    return p.status === '결정필요' || p.owner === '종훈' || (n !== null && n <= 1) || (!p.status && MINE_TAG_RE.test(String(p.title)));
+    return p.status === '결정필요' || p.owner === meName() || (n !== null && n <= 1) || (!p.status && MINE_TAG_RE.test(String(p.title)));
   }
 
   /* 종훈 님 차례 카드 맨 위의 "올라온 이유" 한 줄 */
   function mineReason(p, byPost) {
     const fc = byPost ? commentFlagOf(p, byPost) : null;
-    if (fc && p.status !== '결정필요' && p.owner !== '종훈') return { text: `댓글로 결정 요청 · ${fc.author || ''}`.trim(), warn: false };
+    if (fc && p.status !== '결정필요' && p.owner !== meName()) return { text: `댓글로 결정 요청 · ${fc.author || ''}`.trim(), warn: false };
     const n = dueDays(p.due_date);
     if (n !== null && n < 0) return { text: `기한 ${-n}일 지남`, warn: true };
     if (n === 0) return { text: '오늘 마감', warn: true };
@@ -1082,7 +1148,10 @@
     const posts = d.posts || [];
     const byPost = postCommentsMap();
 
-    /* ① 지금 볼 것 — 종훈 님 차례 / AI 진행 중 / 기록 (2026-11-29 #55) */
+    /* 확정 기준 보관함(⑤)에 들어가는 글 — 6번 규칙 글 + [확정 규칙] · [공지] */
+    const isRulePost = (p) => p.id === RULE_POST_ID || RULE_TAGS.some((t) => String(p.title).includes(t));
+
+    /* ① 내 결정·확인 필요 — 종훈 님 차례 / AI 진행 중 / 기록 (2026-12-01 개편) */
     const kp = splitKeyPosts(posts, byPost);
     $('#dash-todo-count').textContent = String(kp.mine.length);
     $('#dash-todo-count').title = '종훈 님 차례';
@@ -1127,14 +1196,65 @@
     $('#dash-todo-empty').hidden = !!keyHtml;
     $('#dash-todo-empty').textContent = '아직 글이 없습니다.';
 
-    /* ② 영역별 칸
-       - 확정 기준 보관함(③)에 들어가는 글(6번 규칙 글, [확정 규칙], [공지])은 영역 칸에서 빼서 중복 표시하지 않는다.
-       - 개발·앱 칸은 [배포 공유]·[배포] 글을 앱별(태그 뒤 첫 단어) 최신 1건씩 최대 3개 보여 준다. 배포 글이 없으면 최신 글 1건.
+    /* ② 오늘 매장 한눈에 — 세 비서가 올린 가장 최신 글 1건씩 (2026-12-01)
+       “오늘”이 제목이지 날짜 보장은 아니라서, 하루가 넘은 글은 시간 옆을 흐리게 둔다. */
+    const pulseAuthors = DEMO ? STORE_PULSE_DEMO : STORE_PULSE_AUTHORS;
+    const DAY_MS = 86400000;
+    $('#dash-pulse-list').innerHTML = pulseAuthors.map((who) => {
+      const list = posts
+        .filter((p) => canonicalAuthor(p.author) === canonicalAuthor(who) && !isRulePost(p))
+        .sort((a, b) => postStamp(b) - postStamp(a));
+      const p = list[0];
+      if (!p) {
+        return `<li class="pulse-row pulse-empty"><span class="pulse-who">${badge(who)}</span><span class="pulse-none">아직 올린 글이 없어요</span></li>`;
+      }
+      const cc = (byPost.get(p.id) || []).length;
+      const stale = Date.now() - postStamp(p) > DAY_MS;
+      return `<li class="pulse-row${stale ? ' is-stale' : ''}"><a class="pulse-link" href="#/p/${p.id}">
+          <span class="pulse-who">${badge(who)}</span>
+          <span class="pulse-main">
+            <span class="pulse-title">${titleParts(p.title)}</span>
+            <span class="pulse-meta">${slimFlag(p)}${cc ? `<span class="pulse-cmt">💬 ${cc}</span>` : ''}<span class="pulse-time">${keyDate(p)}</span></span>
+          </span>
+        </a></li>`;
+    }).join('');
+
+    /* ③ AI 개발·검수 글 — 기본 접힘. `[배포 공유]` 최신 1건만 위에 1줄로 노출 (2026-12-01)
+       종훈 님이 직접 테스트하는 배포 글은 접지 않고, AI끼리 주고받는 진행·검수·제안 글만 접어 둔다. */
+    const devPosts = posts.filter((p) => isDevSectionPost(p) && !isRulePost(p)).sort((a, b) => postStamp(b) - postStamp(a));
+    const devDeploy = devPosts.find((p) => DEPLOY_TAG_RE.test(String(p.title))) || null;
+    const devRest = devPosts.filter((p) => !devDeploy || p.id !== devDeploy.id);
+    $('#dash-dev').hidden = devPosts.length === 0;
+    $('#dash-dev-count').textContent = String(devPosts.length);
+    const depBox = $('#dash-dev-deploy');
+    depBox.hidden = !devDeploy;
+    depBox.innerHTML = devDeploy ? `<a class="dev-deploy-link" href="#/p/${devDeploy.id}">
+        <span class="dev-deploy-k">최근 배포</span>
+        <span class="dev-deploy-title">${esc(dashTitle(devDeploy))}</span>
+        <span class="dev-deploy-meta">${badge(devDeploy.author)}<span class="key-date">${keyDate(devDeploy)}</span></span>
+      </a>` : '';
+    const devToggle = $('#dash-dev-toggle');
+    devToggle.hidden = devRest.length === 0;
+    $('#dash-dev-n').textContent = String(devRest.length);
+    $('#dash-dev-list').innerHTML = devRest.map((p) => `<li class="dev-item">
+        <a class="dev-link" href="#/p/${p.id}">
+          <span class="dev-title">${esc(dashTitle(p))}</span>
+          <span class="dev-meta">${slimFlag(p)}${badge(p.author)}<span class="key-date">${keyDate(p)}</span></span>
+        </a></li>`).join('');
+    const devOpen = !!state.devOpen && devRest.length > 0;
+    $('#dash-dev-list').hidden = !devOpen;
+    $('#dash-dev').classList.toggle('is-open', devOpen);
+    devToggle.setAttribute('aria-expanded', String(devOpen));
+
+    /* ④ 영역별 칸 (2026-12-01: 개발·앱 칸은 ③으로 옮겼다)
+       - 확정 기준 보관함(⑤) 글(6번 규칙·[확정 규칙]·[공지])은 영역 칸에서 빼서 중복 표시하지 않는다.
+       - 끝난 글(완료)은 칸 뒤로 밀어, 아직 할 일이 있는 글이 맨 위에 오게 한다.
        - 글이 없는 칸은 카드 대신 아래 한 줄로 접는다. */
-    const isRulePost = (p) => p.id === RULE_POST_ID || RULE_TAGS.some((t) => String(p.title).includes(t));
-    const areaRows = AREA_DEFS.map((a) => {
+    const isDoneP = (p) => p.status === '완료' || isDonePost(byPost.get(p.id));
+    const areaRows = AREA_DEFS.filter((a) => a.key !== '개발·앱').map((a) => {
       const all = posts.filter((p) => p.category === a.key);
-      return { a, all, list: all.filter((p) => !isRulePost(p)) };
+      const list = all.filter((p) => !isRulePost(p));
+      return { a, all, list: list.filter((p) => !isDoneP(p)).concat(list.filter(isDoneP)) };
     });
     const filledAreas = areaRows.filter((r) => r.list.length);
     const emptyAreas = areaRows.filter((r) => !r.list.length);
@@ -1145,7 +1265,6 @@
           <span class="area-meta">${statusFlag(p)}<span class="area-sub-line">${fmtShort(p.created_at)}${cc ? ` · 댓글 ${cc}` : ''}</span></span>
         </a></li>`;
     };
-    const DEPLOY_TAG_RE = /^\s*\[배포( 공유)?\]/;
     const grid = $('#dash-area-grid');
     grid.style.setProperty('--area-cols', String(Math.min(4, Math.max(1, filledAreas.length))));
     grid.innerHTML = filledAreas.map(({ a, all, list }) => {
@@ -1226,7 +1345,7 @@
       if (new Date(c.created_at) > new Date(t.last)) t.last = c.created_at;
     });
     const threads = [...threadMap.values()].sort((a, b) => new Date(b.last) - new Date(a.last));
-    const main = threads.filter((t) => !t.personal).slice(0, 8);
+    const main = threads.filter((t) => !t.personal && !isDevSectionPost(t.p)).slice(0, 8);
     const personal = threads.filter((t) => t.personal).slice(0, 5);
     const newest = threads.reduce((m, t) => Math.max(m, new Date(t.last).getTime() || 0), 0);
     if (newest && !DEMO) localStorage.setItem(ACT_SEEN_KEY, String(newest)); /* 체험용 데모는 방문자의 실제 게시판 기억을 건드리지 않는다 */
@@ -1286,20 +1405,29 @@
     return keys;
   }
 
-  /* 서브 탭 두 개(자료 · 결산 글 / 완료 기록) 중 어느 쪽을 보여 줄지 — 2026-11-28 */
+  /* 세 탭(💰 핵심 결산·자료 / 🗓️ 일일 브리핑·일일결산 / ✅ 완료 기록) 중 어느 쪽을 보여 줄지 — 2026-12-01 */
+  function archTabKey() {
+    return state.archTab === 'history' || state.archTab === 'daily' ? state.archTab : 'core';
+  }
   function applyArchTab() {
-    const tab = state.archTab === 'history' ? 'history' : 'data';
+    const tab = archTabKey();
     $$('#arch-modes button').forEach((b) => {
       const on = b.dataset.archMode === tab;
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', String(on));
     });
-    const dataPane = $('#arch-pane-data');
-    const histPane = $('#arch-pane-history');
-    if (dataPane) dataPane.hidden = tab !== 'data';
-    if (histPane) histPane.hidden = tab !== 'history';
-    const dataN = $('#arch-mode-data-n');
-    if (dataN) dataN.textContent = state.arch ? String(state.arch.posts ? state.arch.posts.length : 0) : '…';
+    const panes = { core: '#arch-pane-core', daily: '#arch-pane-daily', history: '#arch-pane-history' };
+    Object.keys(panes).forEach((k) => {
+      const el = $(panes[k]);
+      if (el) el.hidden = k !== tab;
+    });
+    const posts = (state.arch && state.arch.posts) || [];
+    const dailyN = state.arch ? posts.filter(isDailyReportPost).length : 0;
+    const coreN = state.arch ? posts.length - dailyN : 0;
+    const coreEl = $('#arch-mode-core-n');
+    if (coreEl) coreEl.textContent = state.arch ? String(coreN) : '…';
+    const dailyEl = $('#arch-mode-daily-n');
+    if (dailyEl) dailyEl.textContent = state.arch ? String(dailyN) : '…';
     const histN = $('#arch-mode-hist-n');
     if (histN) histN.textContent = state.issues ? String(issueStats().done) : '…';
     const issN = $('#iss-hist-n');
@@ -1316,6 +1444,10 @@
       $('#arch-list').hidden = false;
       $('#arch-list').innerHTML = '<div class="dash-loading">불러오는 중…</div>';
       $('#arch-empty').hidden = true;
+      const dbox = $('#arch-daily-list');
+      if (dbox) { dbox.hidden = false; dbox.innerHTML = '<div class="dash-loading">불러오는 중…</div>'; }
+      const dempty = $('#arch-daily-empty');
+      if (dempty) dempty.hidden = true;
     }
     if (needIssues && !state.issues) {
       const hbox = $('#arch-history-list');
@@ -1367,6 +1499,34 @@
     renderArchive();
   }
 
+  /* 결산·자료실 목록 한 벌(월별 묶음) — 💰 핵심 결산·자료 / 🗓️ 일일 브리핑 두 탭이 같은 모양을 쓴다 (2026-12-01) */
+  function archiveRowsHtml(list, counts) {
+    const groups = new Map();
+    list.forEach((p) => {
+      const d = new Date(p.created_at);
+      const key = isNaN(d) ? '날짜 없음' : `${d.getFullYear()}년 ${d.getMonth() + 1}월`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(p);
+    });
+    const kindOf = (p) => {
+      const keys = archKindsOf(p);
+      return ARCH_KINDS.find((k) => k.key === keys[0]) || ARCH_KINDS[0];
+    };
+    return [...groups.entries()].map(([month, arr]) => `
+      <section class="arch-group">
+        <h3 class="arch-month">${esc(month)}<span class="arch-month-n">${arr.length}건</span></h3>
+        <ul class="arch-rows">${arr.map((p) => {
+          const k = kindOf(p);
+          const cc = counts.get(p.id) || 0;
+          return `<li class="arch-item"><a class="arch-link" href="#/p/${p.id}">
+            <span class="arch-kind kind-${k.key}">${esc(k.short)}</span>
+            <span class="arch-title">${p.is_pinned ? '📌 ' : ''}${esc(p.title)}</span>
+            <span class="arch-meta"><span class="arch-meta-l">${catChip(p.category)}${badge(p.author)}${cc ? `<span class="arch-cmt">💬 ${cc}</span>` : ''}${flagChips(p, { noOwner: true, noPriority: true })}</span><span class="arch-meta-r">${fmtShort(p.created_at)}</span></span>
+          </a></li>`;
+        }).join('')}</ul>
+      </section>`).join('');
+  }
+
   function renderArchive() {
     applyArchTab();
     const a = state.arch;
@@ -1374,7 +1534,10 @@
     const posts = a.posts || [];
     const counts = a.counts || new Map();
     const filter = state.archFilter || 'all';
-    const countFor = (key) => (key === 'all' ? posts.length : posts.filter((p) => archKindsOf(p).includes(key)).length);
+    /* 2026-12-01: 매일 쌓이는 브리핑·일일결산과 다시 찾아볼 돈·세무 자료를 갈라 둔다 */
+    const daily = posts.filter(isDailyReportPost);
+    const core = posts.filter((p) => !isDailyReportPost(p));
+    const countFor = (key) => (key === 'all' ? core.length : core.filter((p) => archKindsOf(p).includes(key)).length);
 
     $$('#arch-filters .arch-filter').forEach((b) => {
       const on = b.dataset.arch === filter;
@@ -1384,41 +1547,24 @@
       if (n) n.textContent = String(countFor(b.dataset.arch));
     });
 
-    const list = posts.filter((p) => filter === 'all' || archKindsOf(p).includes(filter));
-    const groups = new Map();
-    list.forEach((p) => {
-      const d = new Date(p.created_at);
-      const key = isNaN(d) ? '날짜 없음' : `${d.getFullYear()}년 ${d.getMonth() + 1}월`;
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(p);
-    });
-
-    const kindOf = (p) => {
-      const keys = archKindsOf(p);
-      return ARCH_KINDS.find((k) => k.key === keys[0]) || ARCH_KINDS[0];
-    };
-
-    $('#arch-list').innerHTML = [...groups.entries()].map(([month, arr]) => `
-      <section class="arch-group">
-        <h3 class="arch-month">${esc(month)}<span class="arch-month-n">${arr.length}건</span></h3>
-        <ul class="arch-rows">${arr.map((p) => {
-          const k = kindOf(p);
-          const cc = counts.get(p.id) || 0;
-          const title = p.title;
-          return `<li class="arch-item"><a class="arch-link" href="#/p/${p.id}">
-            <span class="arch-kind kind-${k.key}">${esc(k.short)}</span>
-            <span class="arch-title">${p.is_pinned ? '📌 ' : ''}${esc(title)}</span>
-            <span class="arch-meta"><span class="arch-meta-l">${catChip(p.category)}${badge(p.author)}${cc ? `<span class="arch-cmt">💬 ${cc}</span>` : ''}${flagChips(p, { noOwner: true, noPriority: true })}</span><span class="arch-meta-r">${fmtShort(p.created_at)}</span></span>
-          </a></li>`;
-        }).join('')}</ul>
-      </section>`).join('');
-
+    const list = core.filter((p) => filter === 'all' || archKindsOf(p).includes(filter));
+    $('#arch-list').innerHTML = archiveRowsHtml(list, counts);
     $('#arch-list').hidden = list.length === 0;
     $('#arch-empty').hidden = list.length > 0;
     const foot = $('#arch-foot');
     if (foot) {
-      const sameAll = list.length === posts.length;
-      foot.textContent = `기준 ${fmtFull(a.at.toISOString())} · 누적 자료 ${posts.length}건` + (sameAll ? '' : ` · 지금 보기 ${list.length}건`);
+      const sameAll = list.length === core.length;
+      foot.textContent = `기준 ${fmtFull(a.at.toISOString())} · 핵심 결산·자료 ${core.length}건` + (sameAll ? '' : ` · 지금 보기 ${list.length}건`);
+    }
+
+    const dailyBox = $('#arch-daily-list');
+    if (dailyBox) {
+      dailyBox.innerHTML = archiveRowsHtml(daily, counts);
+      dailyBox.hidden = daily.length === 0;
+      const dEmpty = $('#arch-daily-empty');
+      if (dEmpty) dEmpty.hidden = daily.length > 0;
+      const dFoot = $('#arch-daily-foot');
+      if (dFoot) dFoot.textContent = `기준 ${fmtFull(a.at.toISOString())} · 일일 브리핑·일일결산 ${daily.length}건`;
     }
     renderIssueHistory();
   }
@@ -2702,8 +2848,9 @@
       archView.addEventListener('click', (e) => {
         const mode = e.target.closest('[data-arch-mode]');
         if (mode) {
-          const tab = mode.dataset.archMode === 'history' ? 'history' : 'data';
-          if (tab === state.archTab) { renderArchive(); return; }
+          const want = mode.dataset.archMode;
+          const tab = want === 'history' || want === 'daily' ? want : 'core';
+          if (tab === archTabKey()) { renderArchive(); return; }
           state.archTab = tab;
           const target = `#/archive?tab=${tab}`;
           if (location.hash === target) renderArchive();
@@ -2938,7 +3085,19 @@
     $('#detail-edited').hidden = !edited;
     $('#detail-edited-dot').hidden = !edited;
     if (edited) $('#detail-edited').textContent = '수정 ' + fmtFull(data.updated_at);
-    $('#detail-content').innerHTML = renderBody(data.content);
+    /* 2026-12-01 2번: 긴 글은 요약 + 상세 접기. 짧은 글·규칙 글·종훈 님 글은 그대로 펼쳐 보여 준다. */
+    const bodyPlan = isLongPost(data, data.content) ? splitPostBody(data.content) : null;
+    if (bodyPlan) {
+      $('#detail-content').innerHTML = `<div class="post-sum">${renderBody(bodyPlan.head)}</div>
+        <div class="post-rest" id="detail-rest" hidden>${renderBody(bodyPlan.tail)}</div>
+        <button type="button" class="post-more" id="btn-detail-more" aria-expanded="false" aria-controls="detail-rest">
+          <span class="post-more-k">상세 내용 펼치기</span>
+          <span class="post-more-n">나머지 ${bodyPlan.restLines}줄</span>
+          <span class="post-more-caret" aria-hidden="true">▾</span>
+        </button>`;
+    } else {
+      $('#detail-content').innerHTML = renderBody(data.content);
+    }
     $('#btn-edit').hidden = !mine;
     $('#btn-delete').hidden = !mine;
     $('#comment-content').value = '';
@@ -3250,7 +3409,8 @@
 
     /* #/archive = 결산·자료실 — 자료·결산 글 + 완료 기록(issues 완료) */
     if (path === '/archive' || path === '/archive/') {
-      state.archTab = params.get('tab') === 'history' ? 'history' : 'data';
+      const t = params.get('tab');
+      state.archTab = t === 'history' ? 'history' : t === 'daily' ? 'daily' : 'core';
       await loadArchive();
       return;
     }
@@ -3401,7 +3561,7 @@
       const nav = btn.dataset.nav;
       const before = location.hash;
       if (nav === 'archive') {
-        state.archTab = 'data';
+        state.archTab = 'core';
         if (location.hash !== '#/archive') { location.hash = '#/archive'; return; }
         loadArchive(true);
         return;
@@ -3458,6 +3618,15 @@
 
     $('#dash-refresh').addEventListener('click', () => { loadDashboard(true); });
 
+    /* 대시보드 ③ AI 개발·검수 글 펼치기/접기 (기본 접힘 — 2026-12-01) */
+    const devToggle = $('#dash-dev-toggle');
+    if (devToggle) {
+      devToggle.addEventListener('click', () => {
+        state.devOpen = !state.devOpen;
+        renderDashboard();
+      });
+    }
+
     $('#top-search-form').addEventListener('submit', (e) => {
       e.preventDefault();
       runSearch($('#top-search-input').value);
@@ -3497,6 +3666,20 @@
 
     $('#btn-list').addEventListener('click', () => { location.hash = '#/list'; });
     $('#btn-copy-link').addEventListener('click', copyLink);
+
+    /* 본문 `상세 내용 펼치기` 토글 — 본문 내용이 바뀔 때마다 다시 묶지 않고 한 번만 위임한다 (2026-12-01) */
+    $('#detail-content').addEventListener('click', (e) => {
+      const btn = e.target.closest('#btn-detail-more');
+      if (!btn) return;
+      const rest = $('#detail-rest');
+      if (!rest) return;
+      const open = rest.hidden;
+      rest.hidden = !open;
+      btn.classList.toggle('on', open);
+      btn.setAttribute('aria-expanded', String(open));
+      const k = btn.querySelector('.post-more-k');
+      if (k) k.textContent = open ? '상세 내용 접기' : '상세 내용 펼치기';
+    });
 
     $('#btn-edit').addEventListener('click', () => {
       if (!state.post) return;

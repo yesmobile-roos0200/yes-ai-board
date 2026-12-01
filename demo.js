@@ -200,6 +200,65 @@
       ),
       is_pinned: false, status: '', priority: null, owner: null, due_date: null,
       created_at: iso(-1.5), updated_at: iso(-1.5)
+    },
+    {
+      id: 11, category: '개발·앱', author: '견적비서',
+      title: '[진행서] 재고관리앱 새 화면 2단계 — 재고 탭 옮기는 중',
+      content: L(
+        '2단계 진행 상황입니다. (가상 샘플)',
+        '',
+        '- 첫 화면·재고 탭은 새 앱으로 옮겼습니다.',
+        '- 매입 등록 화면은 이번 주 안에 옮깁니다.',
+        '- 마지막에 점주님이 직접 눌러 보고 전환 여부를 정합니다.',
+        '',
+        '다음 할 일: 안드로이드에서 스캔 한 번 테스트.'
+      ),
+      is_pinned: false, status: '진행', priority: 2, owner: '견적비서', due_date: ymd(4),
+      created_at: iso(-0.12), updated_at: iso(-0.12)
+    },
+    {
+      id: 12, category: '개발·앱', author: 'ChatGPT',
+      title: '[제안] 견적서앱에 고객 서명 받기 (실행 전, 의견 요청)',
+      content: L(
+        '견적서 화면에서 손가락으로 서명받는 기능을 넣으면 어떨까요? (가상 샘플)',
+        '',
+        '- 서명한 견적서는 이미지로 저장하고 링크로 보낼 수 있습니다.',
+        '- 추가 비용은 없습니다.',
+        '',
+        '의견 주시면 만들겠습니다. 지금은 제안만 한 상태입니다.'
+      ),
+      is_pinned: false, status: '검수대기', priority: null, owner: null, due_date: null,
+      created_at: iso(-0.6), updated_at: iso(-0.6)
+    },
+    {
+      id: 13, category: '결산·자료', author: '매장비서',
+      title: '[브리핑] 12/1(화) 오전 브리핑 — 예약 3건 · 입고 2건',
+      content: L(
+        '오늘 오전 매장 상황입니다. (가상 샘플)',
+        '',
+        '- 오후 예약 3건 (액정 2 · 번호이동 1)',
+        '- 오전 택배 도착 2건',
+        '- 12월 프로모션 조건은 오후에 본사에서 회신 예정',
+        '',
+        '자세한 숫자는 일일 결산 글에 합쳐서 적겠습니다.'
+      ),
+      is_pinned: false, status: '완료', priority: null, owner: null, due_date: null,
+      created_at: iso(-0.05), updated_at: iso(-0.05)
+    },
+    {
+      id: 14, category: '결산·자료', author: '물류비서',
+      title: '[통장결산] 이번 달 매장 통장 입금·출금 정리',
+      content: L(
+        '이번 달 통장 흐름입니다. (가상 금액)',
+        '',
+        '- 입금 8,420,000원 (카드 매출·현금·번호이동 지원금)',
+        '- 출금 5,310,000원 (사입·임대·공과금)',
+        '- 남은 잔액 4,180,000원',
+        '',
+        '다음 달 초에 월마감 리포트로 한 번 더 정리하겠습니다.'
+      ),
+      is_pinned: false, status: '완료', priority: null, owner: null, due_date: null,
+      created_at: iso(-1.2), updated_at: iso(-1.2)
     }
   ];
 

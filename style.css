@@ -1210,3 +1210,72 @@ body.modal-open{overflow:hidden}
   .dk{height:38px;padding:0 15px;font-size:14px}
   .kg-mine .decide-row.compact{padding:0 12px 12px 14px}
 }
+
+/* ===== ② 오늘 매장 한눈에 · ③ AI 개발·검수 글 (2026-12-01 1번 개편) ===== */
+.dash-pulse .dash-head{background:linear-gradient(180deg,#f7f9fc,#f2f5fa)}
+.pulse-list{list-style:none;margin:0;padding:0}
+.pulse-row{border-bottom:1px solid var(--line-soft)}
+.pulse-row:last-child{border-bottom:0}
+.pulse-link{display:flex;align-items:flex-start;gap:9px;padding:11px 16px;color:inherit}
+.pulse-link:hover{background:#f3f6fb;text-decoration:none}
+.pulse-who{flex:none;padding-top:1px}
+.pulse-who .badge{font-size:11px;padding:1px 7px}
+.pulse-main{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;gap:4px}
+.pulse-title{font-size:14px;font-weight:600;line-height:1.45;letter-spacing:-.25px;color:var(--ink);word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pulse-link:hover .pulse-title{color:var(--accent)}
+.pulse-meta{display:flex;align-items:center;gap:6px;font-size:11.4px;color:var(--muted);flex-wrap:wrap}
+.pulse-meta .flag{height:18px;font-size:10.6px}
+.pulse-time{font-variant-numeric:tabular-nums}
+.pulse-row.is-stale .pulse-time{color:#a7aebd}
+.pulse-none{font-size:12.6px;color:var(--muted);padding-top:2px}
+.pulse-row.pulse-empty{padding:11px 16px;display:flex;align-items:flex-start;gap:9px}
+
+.dash-dev .dash-head{background:#f7f8fb}
+.dev-deploy{padding:9px 16px;border-bottom:1px solid var(--line-soft);background:#fafbfe}
+.dev-deploy-link{display:flex;align-items:center;gap:7px;min-width:0;color:var(--ink);font-size:12.6px}
+.dev-deploy-link:hover{text-decoration:none}
+.dev-deploy-link:hover .dev-deploy-title{color:var(--accent)}
+.dev-deploy-k{flex:none;font-size:10.4px;font-weight:700;color:#334378;background:#edf1fa;border:1px solid #dde5f4;border-radius:5px;padding:1px 6px}
+.dev-deploy-title{flex:1 1 auto;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dev-deploy-meta{flex:none;display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+.dev-deploy-meta .badge{font-size:10.6px;padding:1px 6px}
+.dev-toggle{display:flex;align-items:center;gap:8px;width:100%;padding:11px 16px;border:0;border-bottom:1px solid var(--line-soft);background:none;font-family:inherit;font-size:13px;font-weight:700;color:#4a5163;text-align:left;cursor:pointer}
+.dev-toggle:hover{background:#f3f6fb}
+.dev-toggle b{color:#334378;font-variant-numeric:tabular-nums}
+.dev-caret{margin-left:auto;color:#8b93a5;font-size:11px;transition:transform .15s}
+.dash-dev.is-open .dev-caret{transform:rotate(180deg)}
+.dash-dev.is-open .dev-toggle{border-bottom-color:var(--line-soft)}
+.dev-item{border-bottom:1px solid var(--line-soft)}
+.dev-item:last-child{border-bottom:0}
+.dev-link{display:flex;align-items:baseline;gap:8px;padding:9px 16px;color:inherit}
+.dev-link:hover{background:#f3f6fb;text-decoration:none}
+.dev-link:hover .dev-title{color:var(--accent)}
+.dev-title{flex:1 1 auto;min-width:0;font-size:13.2px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dev-meta{flex:none;display:flex;align-items:center;gap:6px;font-size:10.8px;color:var(--muted)}
+.dev-meta .badge{font-size:10.4px;padding:1px 6px}
+.dev-meta .flag{height:17px;font-size:10.2px;padding:0 6px}
+
+/* ===== 본문 요약 + 상세 접기 (2026-12-01 2번) ===== */
+.post-sum{margin:0}
+.post-sum::after{content:"";display:block;height:0}
+.post-rest{margin-top:14px;padding-top:14px;border-top:1px dashed #dfe4ee}
+.post-more{display:flex;align-items:center;gap:8px;width:100%;margin-top:14px;padding:11px 14px;border:1px solid #dde4f0;border-radius:10px;background:#f6f8fd;color:#334378;font-family:inherit;font-size:13.2px;font-weight:700;cursor:pointer}
+.post-more:hover{background:#eef2fb}
+.post-more-n{margin-left:auto;font-size:11.6px;font-weight:600;color:#7c8496;font-variant-numeric:tabular-nums}
+.post-more-caret{font-size:11px;color:#8b93a5;transition:transform .15s}
+.post-more.on .post-more-caret{transform:rotate(180deg)}
+
+/* 결산·자료실 3탭 (2026-12-01 3번) */
+.arch-lead{margin:0 2px 12px;font-size:12.4px;line-height:1.6;color:var(--muted)}
+#arch-pane-daily .arch-lead{margin-top:2px}
+@media (max-width:720px){
+  .pulse-link,.pulse-row.pulse-empty{padding:11px 12px;gap:8px}
+  .pulse-title{font-size:13.8px}
+  .dev-deploy,.dev-toggle{padding:10px 12px}
+  .dev-link{padding:9px 12px}
+  .dev-title{font-size:13px}
+  .arch-subtabs{flex-wrap:wrap;gap:0 2px;row-gap:0}
+  .arch-subtabs button{padding:8px 9px;font-size:12.2px;letter-spacing:-.2px}
+  .arch-lead{padding:0 2px;font-size:12px}
+  .post-more{padding:12px 14px;font-size:13.6px}
+}
