@@ -1499,8 +1499,9 @@
     renderArchive();
   }
 
-  /* 결산·자료실 목록 한 벌(월별 묶음) — 💰 핵심 결산·자료 / 🗓️ 일일 브리핑 두 탭이 같은 모양을 쓴다 (2026-12-01) */
-  function archiveRowsHtml(list, counts) {
+  /* 결산·자료실 목록 한 벌(월별 묶음) — 💰 핵심 결산·자료 / 🗓️ 일일 브리핑 두 탭이 같은 모양을 쓴다 (2026-12-01)
+     kindLabel: 글마다 앞의 작은 분류 칩 글자를 바꾸고 싶을 때(일일 탭은 브리핑·일일) */
+  function archiveRowsHtml(list, counts, kindLabel) {
     const groups = new Map();
     list.forEach((p) => {
       const d = new Date(p.created_at);
@@ -1518,8 +1519,9 @@
         <ul class="arch-rows">${arr.map((p) => {
           const k = kindOf(p);
           const cc = counts.get(p.id) || 0;
+          const kindText = (kindLabel && kindLabel(p)) || k.short;
           return `<li class="arch-item"><a class="arch-link" href="#/p/${p.id}">
-            <span class="arch-kind kind-${k.key}">${esc(k.short)}</span>
+            <span class="arch-kind kind-${k.key}">${esc(kindText)}</span>
             <span class="arch-title">${p.is_pinned ? '📌 ' : ''}${esc(p.title)}</span>
             <span class="arch-meta"><span class="arch-meta-l">${catChip(p.category)}${badge(p.author)}${cc ? `<span class="arch-cmt">💬 ${cc}</span>` : ''}${flagChips(p, { noOwner: true, noPriority: true })}</span><span class="arch-meta-r">${fmtShort(p.created_at)}</span></span>
           </a></li>`;
@@ -1559,7 +1561,7 @@
 
     const dailyBox = $('#arch-daily-list');
     if (dailyBox) {
-      dailyBox.innerHTML = archiveRowsHtml(daily, counts);
+      dailyBox.innerHTML = archiveRowsHtml(daily, counts, (p) => (/브리핑/.test(String(p.title)) ? '브리핑' : '일일'));
       dailyBox.hidden = daily.length === 0;
       const dEmpty = $('#arch-daily-empty');
       if (dEmpty) dEmpty.hidden = daily.length > 0;
@@ -3679,6 +3681,8 @@
       btn.setAttribute('aria-expanded', String(open));
       const k = btn.querySelector('.post-more-k');
       if (k) k.textContent = open ? '상세 내용 접기' : '상세 내용 펼치기';
+      const n = btn.querySelector('.post-more-n');
+      if (n) n.hidden = open;   /* 펼친 뒤에는 "나머지 N줄"을 지운다 */
     });
 
     $('#btn-edit').addEventListener('click', () => {
