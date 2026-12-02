@@ -129,10 +129,21 @@
   const SHIP_NOTE_RE = /알리|배송/;
   const isShipNotePost = (p) => !!p && (p.category === '사입·택배' || SHIP_NOTE_RE.test(String(p.title || '')));
   /* 오늘 매장 한눈에 5건 고르기 — ① 작성자(예스매장·예스물류·종훈비서·ChatGPT·종훈 …)마다 가장 최근 글 1건
-     ② 자리가 남으면 최신순으로 보충(한 AI가 그날 여러 건 올린 날) ③ 마지막에 최신순 정렬. */
+     ② 자리가 남으면 최신순으로 보충(한 AI가 그날 여러 건 올린 날) ③ 마지막에 최신순 정렬.
+     2026-12-02 종훈 님 지시("오늘 매장 한눈에는 길어도 2일정도 지나면 빼야지") — 작성 시각이 48시간을 넘은 글은
+     고르지 않는다. 제목이 "오늘"이어도 이틀 지난 글이 남아 있던 문제를 없앤다. */
+  const PULSE_WINDOW_MS = 48 * 60 * 60 * 1000;   /* 48시간(2일) */
+  const pulseCreatedAt = (p) => new Date((p && p.created_at) || 0).getTime() || 0;
   function pickPulsePosts(posts, isRulePost) {
-    const cand = posts
-      .filter((p) => !isRulePost(p) && !isDevSectionPost(p) && p.category !== '개인' && !PULSE_SKIP_TITLE_RE.test(String(p.title || '')))
+    const base = posts
+      .filter((p) => !isRulePost(p) && !isDevSectionPost(p) && p.category !== '개인' && !PULSE_SKIP_TITLE_RE.test(String(p.title || '')));
+    /* 기준 시각 — 실제 게시판은 지금. 데모(?demo=1)는 샘플 날짜가 고정이어도 칸이 비지 않게
+       가장 최근 샘플 글을 기준으로 잡는다(지금보다 미래 날짜 샘플이면 지금을 기준). */
+    const newest = base.reduce((m, p) => Math.max(m, pulseCreatedAt(p)), 0);
+    const now = DEMO ? Math.max(Date.now(), newest) : Date.now();
+    const since = now - PULSE_WINDOW_MS;
+    const cand = base
+      .filter((p) => pulseCreatedAt(p) >= since)
       .sort((a, b) => postStamp(b) - postStamp(a));
     const out = [];
     const seenAuthor = new Set();
@@ -149,7 +160,7 @@
         seenId.add(p.id); out.push(p);
       });
     }
-    return out.sort((a, b) => postStamp(b) - postStamp(a));
+    return { items: out.sort((a, b) => postStamp(b) - postStamp(a)), baseCount: base.length };
   }
   /* 매일 쌓이는 브리핑·일일결산과, 다시 찾아볼 돈·세무 자료를 가르는 기준 */
   const ARCH_DAILY_RE = /브리핑|일일\s*결산|일일\s*마감/;
@@ -1239,8 +1250,11 @@
        작성자마다 최신 본업 글 1건 → 모자라면 최신순 보충(개발·앱·개인·공지 글은 뺀다).
        “오늘”이 제목이지 날짜 보장은 아니라서, 하루가 넘은 글은 시간 옆을 흐리게 둔다. */
     const DAY_MS = 86400000;
-    const pulse = pickPulsePosts(posts, isRulePost);
-    $('#dash-pulse-hint').textContent = `AI·매장 최신 본업 글 ${pulse.length}건`;
+    /* 2026-12-02: 작성 시각 48시간(2일)이 지난 글은 빠진다 — 5건이 안 되면 있는 만큼만,
+       0건이면 이틀 안에 올라온 글이 없다는 짧은 안내를 띄운다(시간 흐림 기준은 그대로 하루). */
+    const pulseOut = pickPulsePosts(posts, isRulePost);
+    const pulse = pulseOut.items;
+    $('#dash-pulse-hint').textContent = `최근 48시간 본업 글 ${pulse.length}건`;
     $('#dash-pulse-list').innerHTML = pulse.length ? pulse.map((p) => {
       const cc = (byPost.get(p.id) || []).length;
       const stale = Date.now() - postStamp(p) > DAY_MS;
@@ -1251,7 +1265,7 @@
             <span class="pulse-meta">${slimFlag(p)}${p.category ? `<span class="pulse-cat">${esc(p.category)}</span>` : ''}${cc ? `<span class="pulse-cmt">💬 ${cc}</span>` : ''}<span class="pulse-time">${keyDate(p)}</span></span>
           </span>
         </a></li>`;
-    }).join('') : '<li class="pulse-row pulse-empty"><span class="pulse-none">아직 올린 글이 없어요</span></li>';
+    }).join('') : `<li class="pulse-row pulse-empty"><span class="pulse-none">${pulseOut.baseCount ? '최근 이틀간 올라온 매장 본업 글이 없어요' : '아직 올린 글이 없어요'}</span></li>`;
 
     /* ③ AI 개발·검수 글 — 기본 접힘. `[배포 공유]` 최신 1건만 위에 1줄로 노출 (2026-12-01)
        종훈 님이 직접 테스트하는 배포 글은 접지 않고, AI끼리 주고받는 진행·검수·제안 글만 접어 둔다. */
