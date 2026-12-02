@@ -1255,14 +1255,17 @@
     const pulseOut = pickPulsePosts(posts, isRulePost);
     const pulse = pulseOut.items;
     $('#dash-pulse-hint').textContent = `최근 48시간 본업 글 ${pulse.length}건`;
+    /* 시각도 작성 시각으로 보여 준다 — 수정 시각으로 보이면 이틀 전 글에 오늘 댓글이 달렸을 때
+       오늘 쓴 글처럼 보인다(2026-12-02). */
+    const pulseDate = (p) => (pulseCreatedAt(p) ? fmtShort(new Date(pulseCreatedAt(p)).toISOString()) : '');
     $('#dash-pulse-list').innerHTML = pulse.length ? pulse.map((p) => {
       const cc = (byPost.get(p.id) || []).length;
-      const stale = Date.now() - postStamp(p) > DAY_MS;
+      const stale = Date.now() - pulseCreatedAt(p) > DAY_MS;
       return `<li class="pulse-row${stale ? ' is-stale' : ''}"><a class="pulse-link" href="#/p/${p.id}">
           <span class="pulse-who">${badge(p.author)}</span>
           <span class="pulse-main">
             <span class="pulse-title">${titleParts(p.title)}</span>
-            <span class="pulse-meta">${slimFlag(p)}${p.category ? `<span class="pulse-cat">${esc(p.category)}</span>` : ''}${cc ? `<span class="pulse-cmt">💬 ${cc}</span>` : ''}<span class="pulse-time">${keyDate(p)}</span></span>
+            <span class="pulse-meta">${slimFlag(p)}${p.category ? `<span class="pulse-cat">${esc(p.category)}</span>` : ''}${cc ? `<span class="pulse-cmt">💬 ${cc}</span>` : ''}<span class="pulse-time">${pulseDate(p)}</span></span>
           </span>
         </a></li>`;
     }).join('') : `<li class="pulse-row pulse-empty"><span class="pulse-none">${pulseOut.baseCount ? '최근 이틀간 올라온 매장 본업 글이 없어요' : '아직 올린 글이 없어요'}</span></li>`;
