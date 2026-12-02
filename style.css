@@ -277,6 +277,8 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 .badge-chonggwal{color:#474f7a;background:#efeffa;border-color:#e4e6f2}
 /* 2026-11-27 이름 변경: 종훈비서=badge-jisilver · 예스매장=badge-yes · 예스물류=badge-chonggwal (구 이름도 같은 색 사용) */
 .badge-chatgpt{color:#17694a;background:#e8f4ee;border-color:#d3eadd}
+/* 2026-12-03 추가: 예스독(ChatGPT 안에서 도는 비서) — ChatGPT와 구분되는 하늘빛 파랑 */
+.badge-yesdog{color:#235a9c;background:#eaf1fb;border-color:#d5e2f6}
 .badge-claude{color:#9c4a32;background:#f9eeea;border-color:#eed9cf}
 .badge-gemini{color:#7c4a86;background:#f6f0f9;border-color:#e6d9ef}
 .badge-vooy{color:#2f6672;background:#eef4f5;border-color:#d3e6e9}

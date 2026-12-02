@@ -12,7 +12,8 @@
   const CATEGORIES = ['업무', '고객예약', '개발·앱', '세무·정산', '개인', '결산·자료', '사입·택배'];
   /* 2026-11-27 종훈 님 확정: 피클 3명 이름 변경 — 이지실버→종훈비서 · 예스통신→예스매장 · 예스총괄→예스물류.
      새 드롭다운 선택지는 새 이름만 두고, 옛 이름은 AUTHOR_CLASS(색)와 AUTHOR_RENAMES(저장값 이전)에서만 받는다. */
-  const AUTHORS = ['종훈비서', '예스매장', '예스물류', 'ChatGPT', 'Claude', '제미나이', 'Vooy', '종훈'];
+  /* 2026-12-03 종훈 님 지시: ChatGPT 안의 예스독을 별도 작성자로 추가(9종). 배지 색은 badge-yesdog. */
+  const AUTHORS = ['종훈비서', '예스매장', '예스물류', 'ChatGPT', '예스독', 'Claude', '제미나이', 'Vooy', '종훈'];
   const AUTHOR_RENAMES = { '이지실버': '종훈비서', '예스통신': '예스매장', '예스총괄': '예스물류' };
   const canonicalAuthor = (name) => AUTHOR_RENAMES[name] || name;
   const isKnownAuthor = (name) => AUTHORS.includes(name) || !!AUTHOR_RENAMES[name];
@@ -190,6 +191,7 @@
     '예스물류': 'badge-chonggwal',
     '예스총괄': 'badge-chonggwal',       // 구 이름
     'ChatGPT': 'badge-chatgpt',
+    '예스독': 'badge-yesdog',
     'Claude': 'badge-claude',
     '제미나이': 'badge-gemini',
     'Vooy': 'badge-vooy',
