@@ -1125,9 +1125,8 @@
       if (error) { onError(error); return; }
       rows = data || [];
       total = count || 0;
-      const counts = await fetchCommentCounts(rows.map((p) => p.id));
+      actMap = await fetchCommentActivity(rows.map((p) => p.id));
       if (state.listKey !== key) return; /* 그새 다른 페이지·검색으로 바뀌었으면 그리지 않는다 (2026-11-28) */
-      counts.forEach((n, id) => actMap.set(id, { count: n, last: null, list: null }));
     }
 
     state.posts = rows;
@@ -1657,11 +1656,14 @@
     box.innerHTML = top.length ? top.map((t) => {
       const isCmt = !!t.latest && t.lastAt > t.created;
       const who = isCmt ? (t.latest.author || '?') : (t.p.author || '?');
+      /* 이 줄은 '새 글 / 새 댓글' 칩이 종류를 말해 주니, N(아직 안 열어 본 글)만 옆에 붙인다 */
+      const nb = readBadge(t.p, t.list);
+      const nbTag = nb && nb.kind === 'new' ? '<span class="nb nb-new" title="아직 열어 보지 않은 글">N</span>' : '';
       return `<li class="fresh-row">
         <a class="fresh-link" href="#/p/${t.p.id}">
           <span class="fresh-kind ${isCmt ? 'is-cmt' : 'is-post'}">${isCmt ? '새 댓글' : '새 글'}</span>
           <span class="fresh-main">
-            <span class="fresh-title">${esc(dashTitle(t.p))}${nbHtml(t.p, t.list)}</span>
+            <span class="fresh-title">${esc(dashTitle(t.p))}${nbTag}</span>
             <span class="fresh-meta">${badge(who)}<span class="fresh-time">${fmtAgo(t.lastAt)}</span>${t.p.category ? `<span class="fresh-cat">${esc(t.p.category)}</span>` : ''}${isCmt ? `<span class="fresh-cmt-n">댓글 ${t.list.length}</span>` : ''}</span>
           </span>
         </a></li>`;
