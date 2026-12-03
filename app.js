@@ -213,6 +213,9 @@
     q: '',
     page: 1,
     listFilter: 'all',   // #/list 빠른 상태·담당 필터 (2026-11-29)
+    listSort: (() => {   // 2026-12-03: 기본은 최근 활동순(글+댓글), 작성순으로 바꿀 수 있다
+      try { return localStorage.getItem('yes_ai_board_list_sort') === 'new' ? 'new' : 'act'; } catch (e) { return 'act'; }
+    })(),
     total: 0,
     posts: [],
     loaded: false,
@@ -266,6 +269,99 @@
     const d = new Date(iso);
     if (isNaN(d)) return '';
     return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  /* ---------- 2026-12-03 종훈 님 요청: 새 글 · 새 댓글 읽음 표시 ----------
+     서버 표는 건드리지 않고 이 브라우저의 localStorage에만 기록한다(사람마다 다르게 보이게).
+     · base — 읽음 표시를 시작한 시각. 이보다 먼저 올라온 글은 배지로 도배하지 않는다.
+     · posts[id] — { r: 마지막으로 연 시각, c: 그때 댓글 수 }
+     체험용 데모(?demo=1)는 방문자의 실제 게시판 기억을 건드리지 않고 이번 화면 안에서만 센다. */
+  const READ_KEY = 'yes-ai-board-read-v1';
+  const READ_DEMO_WINDOW_MS = 24 * 60 * 60 * 1000;   /* 데모는 하루 전부터 새 소식이 있는 것으로 보여 준다 */
+  let readStore = null;
+
+  function msOf(v) {
+    const t = new Date(v || 0).getTime();
+    return Number.isFinite(t) ? t : 0;
+  }
+
+  function getReadStore() {
+    if (readStore) return readStore;
+    readStore = { base: 0, posts: {} };
+    if (!DEMO) {
+      try {
+        const d = JSON.parse(localStorage.getItem(READ_KEY) || 'null');
+        if (d && typeof d === 'object') {
+          readStore.base = Number(d.base) || 0;
+          readStore.posts = (d.posts && typeof d.posts === 'object') ? d.posts : {};
+        }
+      } catch (e) { /* 저장값이 깨졌으면 처음부터 센다 */ }
+    }
+    if (!readStore.base) {
+      /* 실제 게시판은 지금부터 센다 — 처음 열었을 때 지난 글이 전부 N으로 도배되지 않게. */
+      readStore.base = DEMO ? Date.now() - READ_DEMO_WINDOW_MS : Date.now();
+      saveReadStore();
+    }
+    return readStore;
+  }
+
+  function saveReadStore() {
+    if (!readStore || DEMO) return;
+    try { localStorage.setItem(READ_KEY, JSON.stringify(readStore)); } catch (e) { /* 저장 공간이 꽉 차면 넘어간다 */ }
+  }
+
+  /* 이 글에 붙일 배지 — { kind: 'new' } 새 글 · { kind: 'cmt', n } 새 댓글 n개 · null 표시 없음
+     comments(시각이 있는 댓글 배열)가 있으면 시각으로, 없으면 저장해 둔 댓글 수(count)로 센다. */
+  function readBadge(p, comments, count) {
+    const rs = getReadStore();
+    const e = rs.posts[String(p.id)];
+    const list = Array.isArray(comments) ? comments : null;
+    if (!e) {
+      if (msOf(p.created_at) > rs.base) return { kind: 'new' };
+      if (!list) return null;
+      const n = list.filter((c) => msOf(c.created_at) > rs.base).length;
+      return n ? { kind: 'cmt', n: n } : null;
+    }
+    const n = list
+      ? list.filter((c) => msOf(c.created_at) > Number(e.r || 0)).length
+      : Math.max(0, (Number(count) || 0) - (Number(e.c) || 0));
+    return n ? { kind: 'cmt', n: n } : null;
+  }
+
+  function nbHtml(p, comments, count) {
+    const b = readBadge(p, comments, count);
+    if (!b) return '';
+    return b.kind === 'new'
+      ? '<span class="nb nb-new" title="아직 열어 보지 않은 글">N</span>'
+      : `<span class="nb nb-cmt" title="확인한 뒤에 달린 새 댓글">새 댓글 +${b.n > 99 ? '99+' : b.n}</span>`;
+  }
+
+  function markPostRead(id, count) {
+    const rs = getReadStore();
+    rs.posts[String(id)] = { r: Date.now(), c: Number(count) || 0 };
+    saveReadStore();
+  }
+
+  /* 모두 읽음 — 지금까지 올라온 글·댓글을 확인한 것으로 본다 */
+  function markEverythingRead() {
+    const rs = getReadStore();
+    rs.base = Date.now();
+    rs.posts = {};
+    saveReadStore();
+  }
+
+  /* 방금/N분 전 — 새 소식 줄에 쓰는 짧은 시간 말 */
+  function fmtAgo(ms) {
+    if (!ms) return '';
+    const diff = Date.now() - ms;
+    if (diff < 60000) return '방금 전';
+    const min = Math.floor(diff / 60000);
+    if (min < 60) return `${min}분 전`;
+    const hours = Math.floor(min / 60);
+    if (hours < 24) return `${hours}시간 전`;
+    const days = Math.floor(hours / 24);
+    if (days < 7) return `${days}일 전`;
+    return fmtShort(new Date(ms).toISOString());
   }
 
   const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
@@ -896,31 +992,103 @@
     return String(t || '').trim().replace(/[,()*%\\"]/g, ' ').replace(/\s+/g, ' ').slice(0, 60);
   }
 
-  async function loadPosts() {
-    const key = `${state.category}|${state.q}|${state.page}|${state.listFilter}`;
-    state.listKey = key;
-    $('#post-rows').innerHTML = `<tr><td colspan="5" class="empty">불러오는 중…</td></tr>`;
-    $('#list-empty').hidden = true;
-    syncListFilters();
-
-    let query = db.from('ai_board_posts')
-      .select('id,category,author,title,is_pinned,created_at,user_id,status,priority,owner,due_date', { count: 'exact' });
+  /* 목록 조회 한 벌 — 화면 아래 필터·검색을 그대로 적용한다 */
+  function listFilterQuery(select, opts) {
+    let query = db.from('ai_board_posts').select(select, opts || {});
     if (state.category !== ALL) query = query.eq('category', state.category);
     /* 상태·담당 빠른 필터 — 담당은 `owner:종훈` 형태 */
     if (state.listFilter.startsWith('owner:')) query = query.eq('owner', state.listFilter.slice(6));
     else if (state.listFilter && state.listFilter !== 'all') query = query.eq('status', state.listFilter);
     const term = sanitizeTerm(state.q);
     if (term) query = query.or(`title.ilike.*${term}*,content.ilike.*${term}*`);
-    query = query
-      .order('is_pinned', { ascending: false })
-      .order('created_at', { ascending: false })
-      .range((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE - 1);
+    return query;
+  }
 
-    const { data, error, count } = await query;
-    if (state.listKey !== key) return;
+  /* 최근 활동순은 댓글 시각으로 정렬해야 해서, 글을 한 번에 받아 브라우저에서 줄을 세운 뒤 잘라 낸다.
+     400건까지 한 번에 받고, 그보다 많아지면 뒤쪽은 작성순으로 이어 붙인다(지금 게시판은 100건 안팎). */
+  const LIST_SELECT = 'id,category,author,title,is_pinned,created_at,user_id,status,priority,owner,due_date';
+  const LIST_ACT_LIMIT = 400;
 
+  /* 댓글 시각·개수 한 번에 — post_id별 { count, last, list } */
+  async function fetchCommentActivity(ids) {
+    const map = new Map();
+    if (!ids || !ids.length) return map;
+    const { data, error } = await db.from('ai_board_comments')
+      .select('post_id,created_at').in('post_id', ids)
+      .order('created_at', { ascending: false }).limit(4000);
     if (error) {
-      if (isAuthError(error)) return forceLogin();
+      if (isAuthError(error)) forceLogin();
+      return map;
+    }
+    (data || []).forEach((r) => {
+      const t = map.get(r.post_id) || { count: 0, last: null, list: [] };
+      t.count += 1;
+      t.list.push({ created_at: r.created_at });
+      if (!t.last || msOf(r.created_at) > msOf(t.last)) t.last = r.created_at;
+      map.set(r.post_id, t);
+    });
+    return map;
+  }
+
+  /* 목록 행 — 제목 위 메타 줄(말머리·상태·담당), 제목, 보조 줄(작성자·시각) 순 (2026-11-29)
+     2026-12-03: 최근 활동순에서는 시각을 '마지막 활동' 시각으로 보여 주고(댓글이 마지막이면 💬),
+     아직 안 열어 본 새 글 N · 확인한 뒤 달린 새 댓글 +K 배지를 붙인다. */
+  function renderListRows(rows, actMap, sort) {
+    const html = rows.map((p) => {
+      const a = actMap.get(p.id) || {};
+      const cmt = a.count || 0;
+      const commentLast = sort === 'act' && a.last && msOf(a.last) > msOf(p.created_at) ? a.last : null;
+      const timeText = commentLast ? `💬 ${fmtShort(commentLast)}` : fmtShort(p.created_at);
+      const meta = `${p.is_pinned ? '<span class="rm-pin">📌</span>' : ''}<span class="rm-cat">${catChip(p.category)}</span>${flagChips(p, { noPriority: true })}`;
+      return `<tr>
+        <td class="col-no"><span class="cell-no">${p.is_pinned ? '📌 ' : ''}${p.id}</span></td>
+        <td class="col-cat">${catChip(p.category)}</td>
+        <td class="col-title">
+          <span class="row-meta">${meta}</span>
+          <a class="cell-title" href="#/p/${p.id}">${titleParts(p.title)}${nbHtml(p, a.list, cmt)}${cmt ? `<span class="cmt">💬 ${cmt}</span>` : ''}</a>
+          <span class="row-sub">${badge(p.author)}<span class="rs-time">${timeText}</span>${cmt ? `<span class="rs-cmt">💬 ${cmt}</span>` : ''}</span>
+        </td>
+        <td class="col-author">${badge(p.author)}</td>
+        <td class="col-date">${timeText}</td>
+      </tr>`;
+    }).join('');
+    $('#post-rows').innerHTML = html;
+  }
+
+  /* 정렬 칩·표 머리글 상태 맞추기 */
+  function syncListSorts() {
+    const on = state.listSort === 'new' ? 'new' : 'act';
+    $$('#list-sorts [data-sort]').forEach((b) => {
+      const active = b.dataset.sort === on;
+      b.classList.toggle('on', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
+    const th = $('.board-table thead th.col-date');
+    if (th) th.textContent = on === 'act' ? '최근 활동' : '작성일';
+  }
+
+  function setListSort(next) {
+    const v = next === 'new' ? 'new' : 'act';
+    if (v === state.listSort) return;
+    state.listSort = v;
+    state.page = 1;
+    if (!DEMO) { try { localStorage.setItem('yes_ai_board_list_sort', v); } catch (e) {} }
+    syncListSorts();
+    loadPosts();
+  }
+
+  async function loadPosts() {
+    const sort = state.listSort === 'new' ? 'new' : 'act';
+    const key = `${state.category}|${state.q}|${state.page}|${state.listFilter}|${sort}`;
+    state.listKey = key;
+    $('#post-rows').innerHTML = `<tr><td colspan="5" class="empty">불러오는 중…</td></tr>`;
+    $('#list-empty').hidden = true;
+    syncListFilters();
+    syncListSorts();
+
+    const term = sanitizeTerm(state.q);
+    const onError = (error) => {
+      if (isAuthError(error)) { forceLogin(); return; }
       if (isSetupError(error)) {
         $('#setup-error-detail').textContent = errText(error);
         showScreen('#screen-setup');
@@ -929,44 +1097,53 @@
       $('#post-rows').innerHTML = '';
       $('#list-empty').hidden = false;
       $('#list-empty').textContent = '목록을 불러오지 못했습니다: ' + (error.message || '알 수 없는 오류');
-      return;
+    };
+
+    let rows = [];
+    let total = 0;
+    let actMap = new Map();
+
+    if (sort === 'act') {
+      const { data, error, count } = await listFilterQuery(LIST_SELECT, { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .limit(LIST_ACT_LIMIT);
+      if (state.listKey !== key) return;
+      if (error) { onError(error); return; }
+      const all = data || [];
+      total = (typeof count === 'number' && count > all.length) ? count : all.length;
+      actMap = await fetchCommentActivity(all.map((p) => p.id));
+      if (state.listKey !== key) return;
+      const stamp = (p) => Math.max(msOf(p.created_at), msOf((actMap.get(p.id) || {}).last));
+      all.sort((a, b) => (Number(!!b.is_pinned) - Number(!!a.is_pinned)) || (stamp(b) - stamp(a)) || (b.id - a.id));
+      rows = all.slice((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE);
+    } else {
+      const { data, error, count } = await listFilterQuery(LIST_SELECT, { count: 'exact' })
+        .order('is_pinned', { ascending: false })
+        .order('created_at', { ascending: false })
+        .range((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE - 1);
+      if (state.listKey !== key) return;
+      if (error) { onError(error); return; }
+      rows = data || [];
+      total = count || 0;
+      const counts = await fetchCommentCounts(rows.map((p) => p.id));
+      if (state.listKey !== key) return; /* 그새 다른 페이지·검색으로 바뀌었으면 그리지 않는다 (2026-11-28) */
+      counts.forEach((n, id) => actMap.set(id, { count: n, last: null, list: null }));
     }
 
-    state.posts = data || [];
-    state.total = count || 0;
+    state.posts = rows;
+    state.total = total;
     state.loaded = true;
     state.dirty = false;
 
-    if (state.page > 1 && state.posts.length === 0 && state.total > 0) {
-      state.page = Math.max(1, Math.ceil(state.total / PAGE_SIZE));
+    if (state.page > 1 && rows.length === 0 && total > 0) {
+      state.page = Math.max(1, Math.ceil(total / PAGE_SIZE));
       return loadPosts();
     }
 
     renderBoardTitle(term);
-    const counts = await fetchCommentCounts(state.posts.map((p) => p.id));
-    if (state.listKey !== key) return; /* 그새 다른 페이지·검색으로 바뀌었으면 그리지 않는다 (2026-11-28) */
-
-    /* 2026-11-29 목록 행 — 제목 위 메타 줄(말머리·상태·담당), 제목, 보조 줄(작성자·시각) 순으로 분리.
-       데스크톱은 말머리·작성자·작성일이 각 열로 따로 있어 메타 줄에서는 말머리를 숨긴다. */
-    const rows = state.posts.map((p) => {
-      const cmt = counts.get(p.id) || 0;
-      const meta = `${p.is_pinned ? '<span class="rm-pin">📌</span>' : ''}<span class="rm-cat">${catChip(p.category)}</span>${flagChips(p, { noPriority: true })}`;
-      return `<tr>
-        <td class="col-no"><span class="cell-no">${p.is_pinned ? '📌 ' : ''}${p.id}</span></td>
-        <td class="col-cat">${catChip(p.category)}</td>
-        <td class="col-title">
-          <span class="row-meta">${meta}</span>
-          <a class="cell-title" href="#/p/${p.id}">${titleParts(p.title)}${cmt ? `<span class="cmt">💬 ${cmt}</span>` : ''}</a>
-          <span class="row-sub">${badge(p.author)}<span class="rs-time">${fmtShort(p.created_at)}</span>${cmt ? `<span class="rs-cmt">💬 ${cmt}</span>` : ''}</span>
-        </td>
-        <td class="col-author">${badge(p.author)}</td>
-        <td class="col-date">${fmtShort(p.created_at)}</td>
-      </tr>`;
-    }).join('');
-
-    $('#post-rows').innerHTML = rows;
-    $('#list-empty').hidden = state.posts.length > 0;
-    if (!state.posts.length) {
+    renderListRows(rows, actMap, sort);
+    $('#list-empty').hidden = rows.length > 0;
+    if (!rows.length) {
       $('#list-empty').textContent = term
         ? `'${term}' 검색 결과가 없습니다.`
         : (state.listFilter !== 'all' ? '골라 둔 상태·담당에 해당하는 글이 없습니다.' : '글이 없습니다. 첫 글을 남겨 보세요.');
@@ -1200,6 +1377,9 @@
     const posts = d.posts || [];
     const byPost = postCommentsMap();
 
+    /* 0️⃣ 🔥 방금 올라온 새 글 · 새 댓글 — 2026-12-03 종훈 님 요청: 맨 위에서 한눈에 */
+    renderFresh(posts, d.cmts || []);
+
     /* 확정 기준 보관함(⑤)에 들어가는 글 — 6번 규칙 글 + [확정 규칙] · [공지] */
     const isRulePost = (p) => p.id === RULE_POST_ID || RULE_TAGS.some((t) => String(p.title).includes(t));
 
@@ -1217,7 +1397,7 @@
             <span class="key-meta">${p.is_pinned ? '<span class="key-pin">📌 고정</span>' : ''}${catChip(p.category)}${flagChips(p, { noPriority: true })}</span>
             <span class="key-date">${keyDate(p)}</span>
           </span>
-          <span class="key-title">${esc(dashTitle(p))}</span>
+          <span class="key-title">${esc(dashTitle(p))}${nbHtml(p, byPost.get(p.id))}</span>
           <span class="key-sub">${badge(p.author)}${cc ? `<span class="key-cmt">댓글 ${cc}</span>` : ''}</span>
         </a>${actsHtml || ''}
       </li>`;
@@ -1314,7 +1494,7 @@
     const areaItem = (p) => {
       const cc = (byPost.get(p.id) || []).length;
       return `<li><a class="area-item" href="#/p/${p.id}">
-          <span class="area-title">${esc(dashTitle(p))}</span>
+          <span class="area-title">${esc(dashTitle(p))}${nbHtml(p, byPost.get(p.id))}</span>
           <span class="area-meta">${statusFlag(p)}<span class="area-sub-line">${fmtShort(p.created_at)}${cc ? ` · 댓글 ${cc}` : ''}</span></span>
         </a></li>`;
     };
@@ -1438,6 +1618,54 @@
     pt.textContent = `${state.personalOpen ? '접기' : '개인 활동 보기'} (${personal.length}건)`;
 
     $('#dash-foot-text').textContent = `기준 ${fmtFull(d.at.toISOString())} · 글 ${posts.length}건 · 댓글 ${d.cmts.length}건`;
+  }
+
+  /* ---------- 2026-12-03: 🔥 방금 올라온 새 글 · 새 댓글 ----------
+     글 작성 시각과 최근 댓글 시각 중 더 늦은 쪽으로 줄을 세워, 가장 최근에 움직인 글 5개만 보여 준다.
+     누가(글쓴이/댓글 쓴이) · 언제(방금 전/N분 전)를 한 줄에서 읽게 하고, 누르면 그 글로 간다. */
+  const FRESH_MAX = 5;
+
+  function freshThreads(posts, cmts) {
+    const map = new Map();
+    posts.forEach((p) => {
+      if (p.id === RULE_POST_ID) return;   /* 규칙 글은 ⑤ 보관함에 늘 있어 새 소식 줄을 차지하지 않게 */
+      map.set(p.id, { p: p, created: msOf(p.created_at), latest: null, lastAt: msOf(p.created_at), list: [] });
+    });
+    (cmts || []).forEach((c) => {
+      const t = map.get(c.post_id);
+      if (!t) return;
+      const at = msOf(c.created_at);
+      t.list.push(c);
+      if (!t.latest || at >= msOf(t.latest.created_at)) t.latest = c;
+      if (at > t.lastAt) t.lastAt = at;
+    });
+    return [...map.values()].sort((a, b) => b.lastAt - a.lastAt);
+  }
+
+  function renderFresh(posts, cmts) {
+    const box = $('#dash-fresh-list');
+    if (!box) return;
+    const threads = freshThreads(posts, cmts);
+    const top = threads.slice(0, FRESH_MAX);
+    const unread = threads.filter((t) => readBadge(t.p, t.list)).length;
+    const cnt = $('#dash-fresh-count');
+    if (cnt) cnt.textContent = String(unread);
+    const hint = $('#dash-fresh-hint');
+    if (hint) hint.textContent = unread ? `안 읽음 ${unread}건` : '모두 확인함';
+    const allBtn = $('#dash-fresh-read');
+    if (allBtn) allBtn.hidden = !unread;
+    box.innerHTML = top.length ? top.map((t) => {
+      const isCmt = !!t.latest && t.lastAt > t.created;
+      const who = isCmt ? (t.latest.author || '?') : (t.p.author || '?');
+      return `<li class="fresh-row">
+        <a class="fresh-link" href="#/p/${t.p.id}">
+          <span class="fresh-kind ${isCmt ? 'is-cmt' : 'is-post'}">${isCmt ? '새 댓글' : '새 글'}</span>
+          <span class="fresh-main">
+            <span class="fresh-title">${esc(dashTitle(t.p))}${nbHtml(t.p, t.list)}</span>
+            <span class="fresh-meta">${badge(who)}<span class="fresh-time">${fmtAgo(t.lastAt)}</span>${t.p.category ? `<span class="fresh-cat">${esc(t.p.category)}</span>` : ''}${isCmt ? `<span class="fresh-cmt-n">댓글 ${t.list.length}</span>` : ''}</span>
+          </span>
+        </a></li>`;
+    }).join('') : '<li class="fresh-row fresh-empty"><span class="fresh-none">아직 새 소식이 없어요</span></li>';
   }
 
   /* ---------- 결산·자료실 (#/archive) ----------
@@ -3178,6 +3406,8 @@
     }
     const list = data || [];
     state.comments = list;
+    /* 글을 열면 그 글은 읽은 것으로 — N 배지·새 댓글 배지가 바로 사라진다 (2026-12-03) */
+    markPostRead(postId, list.length);
     $('#comment-count').textContent = list.length;
     /* 2026-11-30 종훈 요청(#67 댓글 188): 최신 댓글이 맨 위. state.comments는 시간순 그대로(내용 복사용) */
     $('#comment-list').innerHTML = list.slice().reverse().map((c) => {
@@ -3671,6 +3901,27 @@
       state.personalOpen = !state.personalOpen;
       renderDashboard();
     });
+
+    /* 목록 정렬 — 기본은 최근 활동순(글+댓글), 작성순으로도 볼 수 있다 (2026-12-03) */
+    const sorts = $('#list-sorts');
+    if (sorts) {
+      sorts.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-sort]');
+        if (!btn) return;
+        setListSort(btn.dataset.sort);
+      });
+    }
+
+    /* 🔥 새 소식 '모두 읽음' (2026-12-03) */
+    const freshRead = $('#dash-fresh-read');
+    if (freshRead) {
+      freshRead.addEventListener('click', () => {
+        markEverythingRead();
+        renderDashboard();
+        if (state.view === 'list' && state.loaded) loadPosts();
+        toast('모두 읽음으로 표시했습니다.');
+      });
+    }
 
     $('#dash-refresh').addEventListener('click', () => { loadDashboard(true); });
 

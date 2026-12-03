@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d45b2c'/%3E%3Ctext x='32' y='44' font-size='34' font-family='sans-serif' font-weight='700' fill='white' text-anchor='middle'%3EY%3C/text%3E%3C/svg%3E">
 <meta name="theme-color" content="#fcfdff">
-<link rel="stylesheet" href="style.css?v=20261203-1">
+<link rel="stylesheet" href="style.css?v=20261203-2">
 </head>
 <body>
 
@@ -147,6 +147,18 @@
 
     <!-- 대시보드 (기본 화면, #/) -->
     <div id="view-dashboard" class="dash" hidden>
+
+      <!-- 0 방금 올라온 새 글 · 새 댓글 (2026-12-03: 새 소식을 맨 위에서 한눈에) -->
+      <section class="dash-block dash-fresh" id="dash-fresh">
+        <header class="dash-head">
+          <span class="dash-num dash-num-hot">🔥</span>
+          <h2>방금 올라온 새 글 · 새 댓글</h2>
+          <span class="dash-count" id="dash-fresh-count">0</span>
+          <button type="button" class="link-btn dash-fresh-read" id="dash-fresh-read" hidden>모두 읽음</button>
+          <span class="dash-hint" id="dash-fresh-hint">최근 활동순 5건</span>
+        </header>
+        <ul class="fresh-list" id="dash-fresh-list"></ul>
+      </section>
 
       <!-- 1 오늘 매장 한눈에 (2026-12-01 두 번째 개편: 맨 위로 · 최대 5건) -->
       <section class="dash-block dash-pulse" id="dash-pulse">
@@ -379,6 +391,11 @@
         <button type="button" class="list-filter" data-lf="검수대기" aria-pressed="false">검수대기</button>
         <button type="button" class="list-filter" data-lf="완료" aria-pressed="false">완료</button>
         <button type="button" class="list-filter" data-lf="owner:종훈" aria-pressed="false">종훈 담당</button>
+      </div>
+      <div class="list-sorts" id="list-sorts" role="group" aria-label="목록 정렬">
+        <span class="ls-label">정렬</span>
+        <button type="button" class="list-sort on" data-sort="act" aria-pressed="true">최근 활동순</button>
+        <button type="button" class="list-sort" data-sort="new" aria-pressed="false">작성순</button>
       </div>
       <div class="table-wrap">
         <table class="board-table">
@@ -752,8 +769,8 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=20261203-1"></script>
-<script src="app.js?v=20261203-1"></script>
+<script src="demo.js?v=20261203-2"></script>
+<script src="app.js?v=20261203-2"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')
