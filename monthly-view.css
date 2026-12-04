@@ -1863,6 +1863,6 @@ body.input-keyboard-open .sheet-panel.input-sheet .form-list::after{
 }
 /* 넓은 화면: 카드 높이를 내용에 맞춘다(흐름 카드가 위 카드 높이에 끌려 늘어나며 비던 것) — 2026-12-04 */
 @media (min-width:760px){
-  .profit-page{align-items:start}
+  .safe > .profit-page{align-items:start}
   .pf-flow-card{align-content:start}
 }
