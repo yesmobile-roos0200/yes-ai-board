@@ -2684,7 +2684,9 @@ function highPriceStockV57_(){
     if(!dt || isNaN(dt.getTime())) return;
     const age = Math.floor((t0 - new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime()) / 86400000);
     if(age < 14) return;
-    list.push({ model: String(r.model || r.brand || '모델 미기재').trim().slice(0, 18), days: age, cost: cost });
+    const cap = String(r.capacity || '').trim();
+    const nm = (String(r.model || r.brand || '모델 미기재').trim() + (cap ? ' ' + cap : '')).slice(0, 22);
+    list.push({ model: nm, days: age, cost: cost });
   });
   list.sort(function(a, b){ return b.days - a.days || b.cost - a.cost; });
   return {
