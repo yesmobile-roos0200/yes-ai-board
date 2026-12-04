@@ -9,7 +9,7 @@
      월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav). */
 (() => {
   'use strict';
-  const VER = '20261204-7';
+  const VER = '20261204-9';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null };
 
@@ -364,7 +364,7 @@
       '</div>';
   }
 
-  /* 메뉴 카드 — 종합·중고·손익 (입력·관리는 저장 전환 승인 전이라 잠금) */
+  /* 메뉴 칩 — 종합·중고·손익 (입력·관리는 저장 전환 승인 전이라 잠금) */
   const TABS = [
     { k: 'home', t: '종합', i: '<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1v-9.5Z"/>' },
     { k: 'used', t: '중고', i: '<path d="M8 2.75h6.5A2.75 2.75 0 0 1 17.25 5.5v13A2.75 2.75 0 0 1 14.5 21.25H8A2.75 2.75 0 0 1 5.25 18.5v-13A2.75 2.75 0 0 1 8 2.75Zm3.25 15.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"/>' },
@@ -372,8 +372,10 @@
     { k: 'input', t: '입력', i: '<path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5Z"/>', off: true },
     { k: 'manage', t: '관리', i: '<path d="M6 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Z"/>', off: true }
   ];
+  /* 2026-12-04: 큰 사각 아이콘 타일 → 게시판 `빠른 메뉴` 칩과 같은 1줄 칩 바.
+     아이콘은 작게 곁들이고, 활성은 S27 네이비 채움 + 흰 글씨, 준비 중(입력·관리)은 연한 비활성 칩. */
   function menuHtml(){
-    return '<nav class="mv-menu" aria-label="월간 메뉴">' + TABS.map(x => '<button type="button" class="mv-card' + (x.k === S.tab ? ' on' : '') + '" data-tab="' + x.k + '"' + (x.off ? ' disabled' : '') + ' aria-pressed="' + (x.k === S.tab) + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + x.i + '</svg><span>' + x.t + '</span></button>').join('') + '</nav>';
+    return '<nav class="mv-menu" aria-label="월간 메뉴">' + TABS.map(x => '<button type="button" class="mv-card' + (x.k === S.tab ? ' on' : '') + '" data-tab="' + x.k + '"' + (x.off ? ' disabled title="준비 중" aria-disabled="true"' : '') + ' aria-pressed="' + (x.k === S.tab) + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + x.i + '</svg><span>' + x.t + '</span></button>').join('') + '</nav>';
   }
 
   function paint(inner){

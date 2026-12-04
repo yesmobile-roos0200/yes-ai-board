@@ -1668,9 +1668,12 @@ body.input-keyboard-open .sheet-panel.input-sheet .form-list::after{
   border-top:1px solid #EEE9E2;
   box-shadow:0 -6px 14px rgba(31,41,55,.08);
 }
-/* 게시판 안 배치용 */
+/* 게시판 안 배치용 — 2026-12-04: 월간 앱의 베이지 껍질(--bg)과 1px 링을 없애 게시판 바탕(#f4f6fa)에 그대로 얹는다.
+   메뉴 줄은 흰 면 + 얇은 하단선(사이트 상단 바 결)으로 따로 서고, 카드 정보·동작은 그대로 둔다. */
 :host{display:block;background:transparent;min-height:0}
-.app{min-height:0;margin:0 auto}
+.app{min-height:0;margin:0 auto;background:transparent;box-shadow:none;border-radius:0;overflow:visible}
+/* 월간 앱의 아래 여백 98px은 자체 하단 탭바 몫 — 게시판에는 없으니 줄인다 */
+.safe{padding-bottom:28px}
 /* 상단 두 줄을 게시판 상단 바 하나로 합쳤다 — 그림자 DOM 안의 .topbar 는 이제 쓰지 않는다 (2026-12-04) */
 .mv-months-hidden{display:none}
 .mv-err{padding:18px 14px;font-size:13px;color:#B42318;font-weight:700}
@@ -1701,16 +1704,39 @@ body.input-keyboard-open .sheet-panel.input-sheet .form-list::after{
 @media (max-width:400px){.hero-value{font-size:27px !important}.mv-arrow{width:26px}}
 @media (min-width:760px){.mv-arrow{width:36px;height:40px}.mv-month{gap:6px}}
 
-/* 메뉴 카드 (종합·중고·손익·입력·관리) — 예스AI 게시판 색 · 2026-12-04 */
-.mv-menu{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:10px 10px 2px}
-.mv-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:58px;border:1px solid #d3dcee;background:#edf1fa;color:#334378;border-radius:14px;font:inherit;font-size:12.5px;font-weight:800;letter-spacing:-.2px;cursor:pointer;transition:background .12s,border-color .12s,color .12s}
-.mv-card svg{width:20px;height:20px;fill:currentColor}
-.mv-card:hover{background:#e6ebf8;border-color:#c3cfe6}
-.mv-card.on{background:#334378;border-color:#334378;color:#fff;box-shadow:0 4px 12px rgba(51,67,120,.18)}
-.mv-card:disabled{opacity:.42;cursor:default;background:#f4f6fa;border-color:#e3e7f0;color:#757c8f}
+/* 메뉴 칩 (종합·중고·손익·입력·관리) — 예스AI 게시판 `빠른 메뉴`(.chip) 결 · 2026-12-04
+   큰 사각 아이콘 타일 → 컴팩트 1줄 칩 바로 교체. 활성 = S27 네이비(#334378) 채움 + 흰 글씨,
+   비활성 = 흰 칩 + 얇은 보더, 준비 중(입력·관리) = 연한 비활성 칩(disabled 동작 그대로). */
+.mv-menu{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:0 -12px;padding:8px 12px;background:#ffffff;border-bottom:1px solid #e3e7f0}
+.mv-card{display:inline-flex;align-items:center;justify-content:center;gap:3px;height:33px;min-width:0;padding:0 4px;border:1px solid #dde3ee;background:#ffffff;color:#454b5c;border-radius:999px;font:inherit;font-size:13px;font-weight:700;letter-spacing:-.2px;line-height:1;white-space:nowrap;cursor:pointer;transition:background .12s,border-color .12s,color .12s,box-shadow .12s}
+.mv-card svg{width:12.5px;height:12.5px;flex:none;fill:currentColor;opacity:.72}
+.mv-card span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.mv-card:hover:not(:disabled){background:#f3f6fb;border-color:#c9d3e8;color:#334378}
+.mv-card.on{background:#334378;border-color:#334378;color:#ffffff;box-shadow:0 2px 8px rgba(51,67,120,.22)}
+.mv-card.on svg{opacity:.9}
+.mv-card.on:hover{background:#334378;border-color:#334378;color:#ffffff}
+.mv-card:disabled{background:#f7f8fb;border-color:#eceff6;color:#aeb5c6;cursor:default;box-shadow:none;opacity:1}
+.mv-card:disabled svg{opacity:.55}
+.mv-card:focus-visible{outline:2px solid #334378;outline-offset:2px}
 .used-sync-btn{display:none !important}
 .topbar{padding-top:8px}
-@media (min-width:760px){.mv-menu{grid-template-columns:repeat(5,minmax(0,140px));justify-content:start;padding:14px 18px 0;gap:10px}.mv-card{height:64px;font-size:13.5px}}
+/* 넓은 화면은 게시판 빠른 메뉴처럼 왼쪽 정렬·내용 폭 칩 */
+@media (min-width:721px){
+  .mv-menu{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px;margin:0 -18px;padding:10px 18px}
+  .mv-card{flex:0 0 auto;height:34px;padding:0 14px;gap:5px;font-size:13.2px}
+  .mv-card svg{width:14px;height:14px}
+}
+/* 아주 좁은 화면(≤360px): 5칸 한 줄 유지 — 치수를 조인다 */
+@media (max-width:360px){
+  .mv-menu{gap:4px;padding:8px 10px}
+  .mv-card{height:30px;padding:0 3px;font-size:12px;gap:3px}
+  .mv-card svg{width:12px;height:12px}
+}
+/* 그보다 좁은 폰(≤330px)은 아이콘을 빼고 글자만 */
+@media (max-width:330px){
+  .mv-card{font-size:11.6px;gap:0}
+  .mv-card svg{display:none}
+}
 @media (min-width:760px){
   .safe > .used-page, .safe > .profit-page{grid-column:1 / -1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:stretch}
   .used-page > section, .profit-page > section{margin:0 !important}
