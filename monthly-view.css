@@ -1761,3 +1761,103 @@ body.input-keyboard-open .sheet-panel.input-sheet .form-list::after{
   /* 카드 사이(2열 지표) 간격만 살짝 벌려 넓어진 폭에 맞춘다 — 카드 안쪽 16px 여백은 그대로 */
   .grid2{gap:10px}
 }
+
+/* ===== 2026-12-04 (v14): 종합 `지금 할 일` · 중고 흐름/비교/고가재고 · 손익 3블록 =====
+   사장님 승인 정리안 — 흰 카드 + 얇은 보더(#dde3ee) + S27 네이비(#334378) 톤.
+   상단 바·칩, 종합/중고 위쪽 카드, 입력·관리 탭은 손대지 않는다. */
+#insight[hidden]{display:none!important}
+#insight .check-sub{font-size:11.5px;font-weight:600;color:#8a92a3;margin-top:3px;line-height:1.45}
+#insight .bullet.danger{background:#334378}
+#insight .bullet.warn{background:#b6bdcf}
+
+/* --- 중고 하단: 흐름 1장 + 비교(대당 평균 마진) + 고가 장기 재고 --- */
+.used-flow-card,.used-high-stock,.used-past-card{background:#fff!important;border:1px solid #dde3ee!important;border-radius:18px!important;box-shadow:0 1px 2px rgba(31,41,55,.03)!important}
+.used-flow-card .used-section-title,.used-high-stock .used-section-title,.used-past-card .used-section-title{color:#1f2937!important}
+.used-flow-compact{gap:0!important}
+.used-flow-compact .used-flow-row{grid-template-columns:82px 1fr 94px;gap:8px;padding:7px 0;border-bottom:1px solid #f0f2f7}
+.used-flow-compact .used-flow-row:last-child{border-bottom:0}
+.used-flow-sep{height:1px;background:#e7ebf3;margin:2px 0}
+.used-flow-compact .used-flow-row:last-child .used-flow-name{color:#334378!important;font-weight:800!important}
+.used-flow-compact .used-flow-row:last-child .used-flow-value{color:#334378!important;font-weight:900!important}
+.used-flow-compact .used-flow-bar{height:7px;background:#eef1f7}
+.used-flow-compact .used-flow-bar span{background:#c3cbdd}
+.used-flow-compact .used-flow-bar.accent span{background:#334378}
+.used-flow-card .used-flow-note{color:#8a92a3!important}
+.used-past-hint{display:block;font-size:10px;font-weight:600;color:#9aa2b2;margin-top:2px;white-space:normal}
+.used-hs-count{flex:0 0 auto;background:#334378;color:#fff;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:800;line-height:1.5}
+.used-hs-sum{font-size:12px;font-weight:600;color:#6b7488}
+.used-hs-sum strong{color:#1f2937;font-weight:800;margin-left:4px}
+.used-hs-list{display:grid;gap:0;margin-top:7px}
+.used-hs-item{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;font-size:12px;padding:6px 0;border-top:1px solid #f0f2f7}
+.used-hs-name{font-weight:700;color:#374151;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.used-hs-days{font-weight:700;color:#b42318;white-space:nowrap}
+.used-hs-cost{font-weight:700;color:#6b7488;white-space:nowrap}
+
+/* --- 손익 3블록 --- */
+.profit-page{display:grid;gap:10px;padding-bottom:4px}
+.pf-card{background:#fff;border:1px solid #dde3ee;border-radius:18px;padding:14px;box-shadow:0 1px 2px rgba(31,41,55,.03);display:grid;gap:12px}
+.pf-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pf-card-title{font-size:16px;font-weight:800;letter-spacing:-.4px;color:#1f2937;line-height:1.3}
+.pf-more{border:1px solid #dde3ee;background:#f7f8fc;color:#334378;border-radius:999px;padding:5px 10px;font-size:11.5px;font-weight:700;line-height:1.2}
+.pf-profit{display:grid;gap:2px}
+.pf-profit-label{font-size:12.5px;font-weight:700;color:#6b7488}
+.pf-profit-value{font-size:clamp(26px,7vw,32px);font-weight:900;letter-spacing:-1.1px;color:#1f2937;line-height:1.1}
+.pf-profit-meta{font-size:12px;font-weight:600;color:#7b8496}
+.pf-duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pf-duo-box{border:1px solid #e6ebf4;background:#f9fafd;border-radius:14px;padding:10px;min-width:0}
+.pf-duo-box.expense{background:#fbfbfc}
+.pf-duo-label{font-size:12px;font-weight:700;color:#6b7488}
+.pf-duo-box strong{display:block;font-size:17px;font-weight:800;color:#1f2937;margin-top:3px;letter-spacing:-.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-delta{display:block;margin-top:4px;font-size:11px;font-weight:600;color:#8a92a3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-duo-box .pf-delta.up{color:#15803d}
+.pf-duo-box .pf-delta.down{color:#b42318}
+.pf-duo-box.expense .pf-delta.up{color:#b42318}
+.pf-duo-box.expense .pf-delta.down{color:#15803d}
+.pf-delta.flat{color:#8a92a3}
+.pf-bep{display:grid;gap:7px;border-top:1px solid #eef1f7;padding-top:11px}
+.pf-bep-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12.5px}
+.pf-bep-head span{font-weight:700;color:#6b7488}
+.pf-bep-head b{font-size:14px;font-weight:800;color:#334378}
+.pf-bep-track{height:12px;border-radius:999px;background:#eef1f7;overflow:hidden}
+.pf-bep-track span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#4a5b96,#334378)}
+.pf-bep.over .pf-bep-track span{background:linear-gradient(90deg,#2f9e63,#15803d)}
+.pf-bep-foot{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12px;font-weight:700;color:#4b5563}
+.pf-bep-rate{color:#334378;font-weight:800}
+.pf-bep.over .pf-bep-rate{color:#15803d}
+.pf-bep-left{color:#6b7488}
+.pf-bep-note{font-size:10.8px;font-weight:600;color:#8a92a3;line-height:1.4}
+.pf-mix{display:grid;gap:7px;border-top:1px solid #eef1f7;padding-top:11px}
+.pf-mix-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:700;color:#6b7488}
+.pf-mix-head span:first-child{color:#1f2937;font-weight:800}
+.pf-mix-head span:last-child{white-space:nowrap}
+.pf-mix-bar{display:flex;height:9px;border-radius:999px;overflow:hidden;background:#eef1f7}
+.pf-mix-post{background:#9fb0d6}
+.pf-mix-used{background:#334378}
+.pf-mix-rows{display:grid;gap:4px}
+.pf-mix-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:12.5px}
+.pf-mix-name{color:#6b7488;font-weight:600}
+.pf-mix-value{color:#1f2937;font-weight:800;white-space:nowrap}
+.pf-mix-note{font-size:11px;font-weight:600;color:#8a92a3}
+.pf-flow-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pf-flow-item{border:1px solid #e6ebf4;border-radius:14px;padding:9px 7px;display:grid;justify-items:center;gap:3px;background:#f9fafd;min-width:0}
+.pf-flow-month{font-size:12px;font-weight:700;color:#6b7488}
+.pf-flow-value{font-size:12px;font-weight:800;color:#1f2937;white-space:nowrap}
+.pf-flow-value.negative{color:#b42318}
+.pf-flow-bar{width:100%;max-width:62px;height:26px;display:flex;align-items:flex-end;background:#eef1f7;border-radius:7px;overflow:hidden}
+.pf-flow-bar span{display:block;width:100%;background:linear-gradient(180deg,#5b6ea6,#334378);border-radius:6px 6px 0 0}
+.pf-flow-bar.negative span{background:linear-gradient(180deg,#d98a80,#b42318)}
+.pf-flow-note{font-size:11.5px;font-weight:600;color:#6b7488;line-height:1.45}
+.pf-var-list{display:grid;gap:0}
+.pf-var-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #f0f2f7;font-size:13px}
+.pf-var-row:last-child{border-bottom:0}
+.pf-var-name{font-weight:700;color:#374151}
+.pf-var-delta{font-weight:800;white-space:nowrap}
+.pf-var-delta.up{color:#b42318}
+.pf-var-delta.down{color:#15803d}
+.pf-var-note{font-size:11px;font-weight:600;color:#8a92a3}
+@media (max-width:360px){
+  .pf-card{padding:12px}
+  .pf-duo-box strong{font-size:15.5px}
+  .pf-flow-value{font-size:11px}
+  .used-flow-compact .used-flow-row{grid-template-columns:74px 1fr 88px}
+}

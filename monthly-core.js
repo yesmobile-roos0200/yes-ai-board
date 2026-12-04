@@ -2562,7 +2562,7 @@ function renderDashboardBaseV49_(d){
       <div class="section-head"><div><div class="section-title">비용 TOP3</div></div></div>
       <div class="top3-wrap"><div class="top3-card"><div class="top3-head"><span>고정비용</span><span>TOP3</span></div><div class="top3-list">${topRows(d.fixedTop3)}</div></div><div class="top3-card"><div class="top3-head"><span>변동지출</span><span>TOP3</span></div><div class="top3-list">${topRows(d.variableTop3)}</div></div></div>
     </section>
-    <section class="section insight" id="insight"><div class="insight-head"><div class="insight-title">이달 확인사항</div></div><div class="check-list">${memo.map((line, idx) => { const bulletCls = idx===0 ? 'orange' : (idx===1 ? 'green' : 'gray'); const shortCls = isSingleLineCheckLine_(line) ? ' short' : ''; return `<div class="check ${idx===0?'primary':''}${shortCls}"><span class="bullet ${bulletCls}"></span><span>${formatCheckLine_(line)}</span></div>`; }).join('')}</div></section>
+    <section class="section insight" id="insight" hidden></section>
   `;
 }
 
@@ -2618,13 +2618,81 @@ function nowPatchV49_(d, a){
   try{ renderFreshV48_(); }catch(_){ }
   const ins = document.getElementById('insight');
   if(ins){
-    const todos = (a.todos || []).slice(0, 3).map(t => Object.assign({}, t, { text: nowTodoTextV49_(t) }));
-    const list = todos.length
-      ? todos.map((t, i) => { let sub = ''; if(t.kind === 'long_stock' && a.stock && a.stock.oldest && a.stock.oldest.length){ sub = '<div style="font-size:12px;opacity:.7;margin-top:3px">오래된 순: ' + a.stock.oldest.map(o => escapeHtml(o.model) + ' ' + o.days + '일').join(' · ') + '</div>'; }
-          return '<div class="check ' + (i === 0 ? 'primary' : '') + '"><span class="bullet ' + (i === 0 ? 'orange' : 'green') + '"></span><span>' + escapeHtml(t.text) + sub + '</span></div>'; }).join('')
-      : '<div class="check short"><span class="bullet gray"></span><span>지금 확인할 항목 없음</span></div>';
-    ins.innerHTML = '<div class="insight-head"><div class="insight-title">지금 할 일</div></div><div class="check-list">' + list + '</div>';
+    /* 2026-12-04: 뻔한 자동 요약("매출이 늘었습니다") 대신 실제 액션·경고만 1~3줄. 없으면 섹션째 숨김. */
+    const todos = buildNowTodosV57_(d, a).slice(0, 3);
+    if(!todos.length){ ins.hidden = true; ins.innerHTML = ''; }
+    else {
+      ins.hidden = false;
+      const list = todos.map((t, i) => '<div class="check ' + (i === 0 ? 'primary' : '') + '"><span class="bullet ' + (i === 0 ? 'danger' : 'warn') + '"></span><span>' + escapeHtml(t.text) + (t.sub ? '<div class="check-sub">' + escapeHtml(t.sub) + '</div>' : '') + '</span></div>').join('');
+      ins.innerHTML = '<div class="insight-head"><div class="insight-title">지금 할 일</div></div><div class="check-list">' + list + '</div>';
+    }
   }
+}
+
+/* 2026-12-04 — 종합 하단 `지금 할 일`: 실제 신호만 모은다(서버 분석 + 화면에서 바로 계산되는 값).
+   순서: 데이터 미입력/연동 지연 → 전월 대비 급감 → 고정비 페이스 미달 → 고가 장기 재고 → 마진 하락 */
+function nowManV57_(n){ const v = Math.round(Math.abs(Number(n) || 0) / 10000); return v.toLocaleString('ko-KR') + '만원'; }
+function buildNowTodosV57_(d, a){
+  d = d || {}; a = a || {};
+  const out = [];
+  const num = function(v){ return Math.round(Number(String(v == null ? '' : v).replace(/[^0-9.-]/g, '')) || 0); };
+  const todayN = Number(a.today ? String(a.today).slice(8, 10) : 0) || 0;
+  const monthDays = Number(a.monthDays || 0) || 30;
+  const st = d.usedLinkStatus || {};
+  const syncRaw = st.syncTime || st.lastSyncTime || d.usedLinkSyncTime || '';
+  const syncDt = parseTopSyncDate_(syncRaw);
+  const syncAgeH = syncDt ? Math.floor((Date.now() - syncDt.getTime()) / 3600000) : null;
+  const postpaid = num(d.postpaidTotal);
+  const fixed = Math.abs(num(d.fixedExpense));
+  const rev = Math.max(0, postpaid) + Math.max(0, num(d.usedTotal));
+
+  if(syncAgeH !== null && syncAgeH >= 48) out.push({ kind: 'sync_stale', text: '중고 동기화 ' + Math.floor(syncAgeH / 24) + '일 지남 — ↻ 눌러 갱신' });
+  if(todayN >= 5 && postpaid === 0) out.push({ kind: 'postpaid_missing', text: '이달 후불 실적 0원 — 후불 입력 확인' });
+
+  const cmp = a.compare;
+  if(cmp && cmp.prev && Math.abs(num(cmp.prev.total)) >= 300000){
+    const cur = num(cmp.cur && cmp.cur.total), prev = num(cmp.prev.total);
+    const rate = prev ? (cur - prev) / Math.abs(prev) : 0;
+    if(rate <= -0.4) out.push({ kind: 'revenue_drop', text: '지난달 같은 기간(' + cmp.upto + '일)보다 ' + nowSignedV49_(cur - prev) + ' (' + Math.round(rate * 100) + '%)' });
+  }
+
+  if(todayN >= 5 && fixed > 0){
+    const pace = fixed * Math.min(1, (todayN - 1) / monthDays);
+    if(pace > 0 && rev < pace - 10000) out.push({ kind: 'fixed_pace', text: '고정비 페이스보다 ' + nowManV57_(pace - rev) + ' 모자람 (수익 ' + nowManV57_(rev) + ' / 페이스 ' + nowManV57_(pace) + ')' });
+  }
+
+  const hs = highPriceStockV57_();
+  const longTodo = (a.todos || []).filter(t => t && t.kind === 'long_stock')[0];
+  if(hs.count > 0) out.push({ kind: 'high_stock', text: '50만원+ 14일 넘은 재고 ' + hs.count + '대 (원가 ' + nowManV57_(hs.cost) + ') — 가격 조정 검토', sub: hs.oldestText });
+  else if(longTodo) out.push({ kind: 'long_stock', text: nowTodoTextV49_(longTodo), sub: (a.stock && a.stock.oldest && a.stock.oldest.length) ? ('오래된 순: ' + a.stock.oldest.map(o => o.model + ' ' + o.days + '일').join(' · ')) : '' });
+
+  (a.todos || []).forEach(function(t){ if(t && t.kind === 'margin_drop') out.push({ kind: 'margin_drop', text: nowTodoTextV49_(t) }); });
+  return out;
+}
+
+/* 지금 재고 중 50만원 이상 · 14일 이상 보유 — used_t2_items(중고관리앱) 실제 값으로만 계산한다 */
+function highPriceStockV57_(){
+  const items = (env && env.usedItems) || [];
+  const today = new Date();
+  const t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const list = [];
+  items.forEach(function(r){
+    if(String((r && r.status) || '').trim() !== '재고중') return;
+    const cost = Math.abs(Number(String(r.buy_price == null ? '' : r.buy_price).replace(/[^0-9.-]/g, '')) || 0);
+    if(cost < 500000) return;
+    const dt = r.in_date ? new Date(r.in_date) : null;
+    if(!dt || isNaN(dt.getTime())) return;
+    const age = Math.floor((t0 - new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime()) / 86400000);
+    if(age < 14) return;
+    list.push({ model: String(r.model || r.brand || '모델 미기재').trim().slice(0, 18), days: age, cost: cost });
+  });
+  list.sort(function(a, b){ return b.days - a.days || b.cost - a.cost; });
+  return {
+    count: list.length,
+    cost: list.reduce(function(s, x){ return s + x.cost; }, 0),
+    oldest: list.slice(0, 3),
+    oldestText: list.length ? ('오래된 순: ' + list.slice(0, 3).map(function(x){ return x.model + ' ' + x.days + '일'; }).join(' · ')) : ''
+  };
 }
 
 function openMore(type){
@@ -2664,6 +2732,7 @@ function renderUsedDashboard(d){
   const cashIncomeAbs = usedNumericAbs_(d.usedCashIncome, d.usedCashIncomeText);
   const maxProfitFlow = Math.max(profitAbs, phoneProfitAbs, cashIncomeAbs, 1);
   const maxTradeFlow = Math.max(purchaseAbs, salesAbs, 1);
+  const maxFlowAll = Math.max(maxProfitFlow, maxTradeFlow, 1);
   const noUsedData = isUsedDataMissing_(d);
   const missingBlock = usedMissingBlock_(d, noUsedData);
   const usedProfitText = noUsedData ? '데이터 없음' : (d.usedTotalText || '0원');
@@ -2712,25 +2781,21 @@ function renderUsedDashboard(d){
         </div>
       </section>
 
-      <section class="used-section">
-        <div class="used-section-head"><div><div class="used-section-title">이달 수익흐름</div><div class="used-section-sub">중고폰 · 현금 · 합계</div></div></div>
-        <div class="used-flow">
-          ${usedFlowRow_('중고폰수익', phoneProfitText, phoneProfitAbs, maxProfitFlow, 'accent')}
-          ${usedFlowRow_('현금성수익', cashIncomeText, cashIncomeAbs, maxProfitFlow, 'accent')}
-          ${usedFlowRow_('합계수익', d.usedTotalText, profitAbs, maxProfitFlow, 'accent')}
-        </div>
-      </section>
-
-      <section class="used-section">
-        <div class="used-section-head"><div><div class="used-section-title">이달 거래흐름</div><div class="used-section-sub">매입 - 판매</div></div><div class="used-flow-legend"><span><i class="dot-accent"></i>판매</span><span><i class="dot-gray"></i>매입</span></div></div>
-        <div class="used-flow">
-          ${usedFlowRow_('이달매입', purchaseText, purchaseAbs, maxTradeFlow, '')}
-          ${usedFlowRow_('이달판매', salesText, salesAbs, maxTradeFlow, 'accent')}
+      <section class="used-section used-flow-card">
+        <div class="used-section-head"><div><div class="used-section-title">이달 거래·수익 흐름</div><div class="used-section-sub">매입 · 판매 · 중고폰수익 · 현금 · 합계</div></div><div class="used-flow-legend"><span><i class="dot-gray"></i>매입·판매</span><span><i class="dot-accent"></i>수익</span></div></div>
+        <div class="used-flow used-flow-compact">
+          ${usedFlowRow_('이달매입', purchaseText, purchaseAbs, maxFlowAll, '')}
+          ${usedFlowRow_('이달판매', salesText, salesAbs, maxFlowAll, 'accent')}
+          <div class="used-flow-sep"></div>
+          ${usedFlowRow_('중고폰수익', phoneProfitText, phoneProfitAbs, maxFlowAll, 'accent')}
+          ${usedFlowRow_('현금성수익', cashIncomeText, cashIncomeAbs, maxFlowAll, 'accent')}
+          ${usedFlowRow_('합계수익', d.usedTotalText, profitAbs, maxFlowAll, 'accent')}
         </div>
         ${(function(){const g = tradeGapNote_(purchaseAbs, salesAbs, purchaseText, salesText); return g ? '<div class="used-flow-note">' + g + '</div>' : '';})()}
       </section>
 
       ${usedPastCompareCardV0942019_(d, noUsedData, purchaseAbs, salesAbs)}
+      ${usedHighStockCardV57_(d)}
     </div>`;
   updateTopMeta_(d);
 }
@@ -2738,64 +2803,96 @@ function renderUsedDashboard(d){
 function renderProfitDashboard(d){
   d = d || {};
   updateTopMeta_(d);
-  const totalRevenueText = d.totalRevenueText || profitWonText_(profitNum_(d.postpaidTotal) + profitNum_(d.usedTotal));
-  const totalExpenseText = d.totalExpenseText || profitWonText_(profitNum_(d.fixedExpense) + profitNum_(d.variableExpense) + profitNum_(d.specialExpense));
-  const totalRevenueDiff = profitTotalRevenueDiff_(d);
-  const totalExpenseDiff = profitTotalExpenseDiff_(d);
-  const totalRevenueDiffText = profitDeltaPhrase_(totalRevenueDiff);
-  const totalExpenseDiffText = profitDeltaPhrase_(totalExpenseDiff);
-  const totalRevenueDiffClass = profitDeltaClass_(totalRevenueDiff);
-  const totalExpenseDiffClass = profitDeltaClass_(totalExpenseDiff);
-  const postShare = d.postpaidPositiveShareText || profitShareText_(d.postpaidPositiveShare || 0.5);
-  const usedShare = d.usedPositiveShareText || profitShareText_(d.usedPositiveShare || 0.5);
-  const postAmountText = profitAbsManwon_(d.postpaidTotal);
-  const usedAmountText = profitAbsManwon_(d.usedTotal);
-  const postDiffCls = profitRevenueDiffClass_(d.postpaidDiff);
-  const usedDiffCls = profitRevenueDiffClass_(d.usedDiff);
-  const postWidth = Math.max(1, Math.min(99, profitNum_(d.postpaidPositiveShare || 0.5) * 100));
-  const usedWidth = Math.max(1, 100 - postWidth);
-  const incRows = profitCostRows_(d,'increase');
-  const decRows = profitCostRows_(d,'decrease');
+  const revenue = Math.max(0, profitNum_(d.postpaidTotal)) + Math.max(0, profitNum_(d.usedTotal));
+  const expense = profitNum_(d.fixedExpense) + profitNum_(d.variableExpense) + profitNum_(d.specialExpense);
+  const revDiff = profitTotalRevenueDiff_(d);
+  const expDiff = profitTotalExpenseDiff_(d);
+  const fixed = Math.abs(profitNum_(d.fixedExpense));
+  const prevFixed = d.countPrevAvailable ? Math.max(0, fixed - profitNum_(d.fixedExpenseDiff)) : 0;
+  const bep = fixed > 0 ? { base: fixed, prev: false } : (prevFixed > 0 ? { base: prevFixed, prev: true } : null);
+  const sharePost = Math.max(0, Math.min(1, profitNum_(d.postpaidPositiveShare)));
+  const shareUsed = Math.max(0, Math.min(1, profitNum_(d.usedPositiveShare)));
+  const postCount = Math.max(0, Math.round(profitNum_(d.postpaidCount)));
+  const usedCount = Math.max(0, Math.round(profitNum_(d.usedCount)));
   const flowRows = profitRecentRows_(d);
-  const bullets = profitFinalBullets_(d);
-  document.getElementById('content').innerHTML = `<div class="profit-page">
-    <section class="profit-summary-card profit-compare-card">
-      <div>
-        <div class="profit-compare-title">수익·비용 비교</div>
-      </div>
-      <div class="profit-compare-grid">
-        <div class="profit-compare-box income"><span class="profit-compare-label">총수익</span><strong class="profit-compare-value">${escapeHtml(totalRevenueText)}</strong><span class="profit-compare-delta income ${totalRevenueDiffClass}"><span class="delta-value">${escapeHtml(totalRevenueDiffText)}</span></span></div>
-        <div class="profit-compare-box expense"><span class="profit-compare-label">총비용</span><strong class="profit-compare-value">${escapeHtml(totalExpenseText)}</strong><span class="profit-compare-delta expense ${totalExpenseDiffClass}"><span class="delta-value">${escapeHtml(totalExpenseDiffText)}</span></span></div>
-      </div>
-      <div class="profit-compare-result">
-        <div class="profit-compare-result-label">이달 순이익</div>
-        <div class="profit-compare-result-value">${escapeHtml(d.totalProfitText || profitWonText_(d.totalProfit))}</div>
-      </div>
-      <div class="profit-summary-insight profit-compare-insight"><span>!</span><div>${escapeHtml(profitIncomeCostCompareLine_(d))}</div></div>
-    </section>
-    <section class="profit-analysis-card income">
-      <div class="profit-card-head no-icon"><div class="profit-card-title">수익 분석</div></div>
-      <div class="profit-revenue-box"><div class="profit-revenue-grid">
-        <div class="profit-rev-col no-icon"><div><div class="profit-rev-label">후불수익</div><div class="profit-rev-value">${escapeHtml(postShare)}</div><div class="profit-rev-amount"><span class="profit-amount-label">이달수익</span><strong>${escapeHtml(postAmountText)}</strong></div></div></div>
-        <div class="profit-rev-col no-icon"><div><div class="profit-rev-label">중고+현금수익</div><div class="profit-rev-value">${escapeHtml(usedShare)}</div><div class="profit-rev-amount"><span class="profit-amount-label">이달수익</span><strong>${escapeHtml(usedAmountText)}</strong></div></div></div>
-      </div><div class="profit-ratio-bar" style="grid-template-columns:${postWidth}fr ${usedWidth}fr"><span>${escapeHtml(postShare)}</span><span>${escapeHtml(usedShare)}</span></div></div>
-      <div class="profit-info-strip blue"><div class="profit-info-icon">i</div><div class="profit-info-texts"><div>${escapeHtml(profitRevenueInsightLine_(d))}</div><div class="profit-count-lines">${profitRevenueCountInsightLines_(d).map(line=>`<div class="profit-count-line">${escapeHtml(line)}</div>`).join('')}</div></div></div>
-    </section>
-    <section class="profit-analysis-card expense">
-      <div class="profit-card-head no-icon with-action"><div class="profit-card-title">비용 분석</div><button class="profit-card-action" type="button" onclick="openMore('costAll')">상세보기</button></div>
-      <div class="profit-cost-box"><div class="profit-cost-col"><div class="profit-cost-col-title">비용증가항목 <span class="profit-cost-chip up">↑</span></div><div class="profit-cost-list">${profitCostRowsHtml_(incRows,'increase')}</div></div><div class="profit-cost-col"><div class="profit-cost-col-title">비용감소항목 <span class="profit-cost-chip down">↓</span></div><div class="profit-cost-list">${profitCostRowsHtml_(decRows,'decrease')}</div></div></div>
-      <div class="profit-info-strip blue"><div class="profit-info-icon">↗</div><div>${profitInsightLine_(d)}</div></div>
-    </section>
-    <section class="profit-analysis-card flow">
-      <div class="profit-card-head no-icon"><div class="profit-card-title">최근 손익 흐름</div></div>
-      <div class="profit-flow-grid">${profitFlowHtml_(flowRows)}</div>
-      <div class="profit-info-strip blue"><div class="profit-info-icon">↗</div><div>${escapeHtml(profitTrendText_(flowRows))}</div></div>
-    </section>
-    <section class="profit-summary-bottom"><div class="profit-bottom-icon">☑</div><div class="profit-bullets">${bullets.map(b=>`<div class="profit-bullet"><div>${escapeHtml(b)}</div></div>`).join('')}</div><div class="profit-final"><span>★</span><span>${escapeHtml(profitFinalHeadline_(d))}</span></div></section>
-  </div>`;
-  document.querySelector('.app').scrollIntoView({behavior:'smooth', block:'start'});
-}
+  const profitText = d.totalProfitText || profitWonText_(d.totalProfit);
+  const revenueText = d.totalRevenueText || profitWonText_(revenue);
+  const expenseText = d.totalExpenseText || profitWonText_(expense);
 
+  /* 1블록 — 손익분기 진도 (기준선 = 월 고정비) */
+  let bepHtml = '';
+  if(bep){
+    const rate = Math.max(0, Math.min(1, revenue / bep.base));
+    const width = Math.max(revenue > 0 ? 3 : 0, Math.round(rate * 1000) / 10);
+    const remain = bep.base - revenue;
+    const over = remain <= 0;
+    bepHtml = '<div class="pf-bep' + (over ? ' over' : '') + '">' +
+      '<div class="pf-bep-head"><span>월 고정비 기준선</span><b>' + escapeHtml(profitWonText_(bep.base)) + '</b></div>' +
+      '<div class="pf-bep-track"><span style="width:' + width + '%"></span></div>' +
+      '<div class="pf-bep-foot">' + (over
+        ? '<span class="pf-bep-rate">고정비 넘어 +' + escapeHtml(profitWonText_(Math.abs(remain))) + '</span>'
+        : '<span class="pf-bep-rate">회수 ' + Math.round(rate * 100) + '%</span><span class="pf-bep-left">남은 ' + escapeHtml(profitWonText_(remain)) + '</span>') + '</div>' +
+      (bep.prev ? '<div class="pf-bep-note">이달 고정비 입력 전 — 지난달 고정비 기준으로 계산</div>' : '') +
+      '</div>';
+  } else {
+    bepHtml = '<div class="pf-bep empty"><div class="pf-bep-head"><span>월 고정비 기준선</span><b>미입력</b></div><div class="pf-bep-note">고정비가 입력되면 손익분기 진도가 표시됩니다</div></div>';
+  }
+
+  const mixWidth = (sharePost + shareUsed) > 0 ? sharePost / (sharePost + shareUsed) * 100 : 50;
+  const postPct = sharePost + shareUsed > 0 ? Math.round(sharePost / (sharePost + shareUsed) * 100) : 0;
+  const usedPct = 100 - postPct;
+  const mixHtml = '<div class="pf-mix">' +
+    '<div class="pf-mix-head"><span>수익구조</span><span>후불 ' + postPct + '% · 중고+현금 ' + usedPct + '%</span></div>' +
+    '<div class="pf-mix-bar"><span class="pf-mix-post" style="width:' + mixWidth.toFixed(1) + '%"></span><span class="pf-mix-used" style="width:' + (100 - mixWidth).toFixed(1) + '%"></span></div>' +
+    '<div class="pf-mix-rows">' +
+      '<div class="pf-mix-row"><span class="pf-mix-name">후불수익</span><span class="pf-mix-value">' + escapeHtml(d.postpaidTotalText || profitWonText_(d.postpaidTotal)) + '</span></div>' +
+      '<div class="pf-mix-row"><span class="pf-mix-name">중고+현금수익</span><span class="pf-mix-value">' + escapeHtml(d.usedTotalText || profitWonText_(d.usedTotal)) + '</span></div>' +
+    '</div>' +
+    '<div class="pf-mix-note">후불 ' + postCount + '건 · 중고 ' + usedCount + '건 판매</div>' +
+    '</div>';
+
+  const block1 = '<section class="pf-card pf-bep-card">' +
+    '<div class="pf-card-head"><div class="pf-card-title">손익분기 · 수익구조</div></div>' +
+    '<div class="pf-profit"><div class="pf-profit-label">이달 순이익</div><div class="pf-profit-value">' + escapeHtml(profitText) + '</div>' +
+      '<div class="pf-profit-meta">' + escapeHtml(profitDeltaPhrase_(profitNum_(d.profitDiff))) + '</div></div>' +
+    '<div class="pf-duo">' +
+      '<div class="pf-duo-box"><span class="pf-duo-label">총수익</span><strong>' + escapeHtml(revenueText) + '</strong><em class="pf-delta ' + profitDeltaClass_(revDiff) + '">' + escapeHtml(profitDeltaPhrase_(revDiff)) + '</em></div>' +
+      '<div class="pf-duo-box expense"><span class="pf-duo-label">총비용</span><strong>' + escapeHtml(expenseText) + '</strong><em class="pf-delta ' + profitDeltaClass_(expDiff) + '">' + escapeHtml(profitDeltaPhrase_(expDiff)) + '</em></div>' +
+    '</div>' +
+    bepHtml + mixHtml +
+    '</section>';
+
+  /* 2블록 — 최근 월별 손익 흐름 */
+  const flowHtml = flowRows.map(function(r){
+    return '<div class="pf-flow-item"><div class="pf-flow-month">' + escapeHtml(r.label) + '</div>' +
+      '<div class="pf-flow-value' + (r.value < 0 ? ' negative' : '') + '">' + escapeHtml(r.text) + '</div>' +
+      '<div class="pf-flow-bar' + (r.value < 0 ? ' negative' : '') + '"><span style="height:' + Math.max(6, Math.min(100, r.pct)) + '%"></span></div></div>';
+  }).join('');
+  const block2 = '<section class="pf-card pf-flow-card">' +
+    '<div class="pf-card-head"><div class="pf-card-title">최근 월별 손익 흐름</div></div>' +
+    '<div class="pf-flow-grid">' + flowHtml + '</div>' +
+    '<div class="pf-flow-note">' + escapeHtml(profitTrendText_(flowRows)) + '</div>' +
+    '</section>';
+
+  /* 3블록 — 변동비 특이사항 (전월 대비 크게 튄 항목 2~3개만, 없으면 생략) */
+  let varRows = (((d.costDetails || {}).items) || []).filter(function(r){
+    return r && r.type === '변동비' && !r.excludedFromProfit && Math.abs(profitNum_(r.diff)) >= 100000;
+  }).sort(function(a, b){ return Math.abs(profitNum_(b.diff)) - Math.abs(profitNum_(a.diff)); }).slice(0, 3);
+  if(!varRows.length && Math.abs(profitNum_(d.variableExpenseDiff)) >= 100000 && !(((d.costDetails || {}).items) || []).length){
+    varRows = [{ label: '변동지출', diff: profitNum_(d.variableExpenseDiff) }];
+  }
+  const block3 = varRows.length ? '<section class="pf-card pf-var-card">' +
+    '<div class="pf-card-head with-action"><div class="pf-card-title">변동비 특이사항</div><button class="pf-more" type="button" onclick="openMore(\'variable\')">상세</button></div>' +
+    '<div class="pf-var-list">' + varRows.map(function(r){
+      const diff = profitNum_(r.diff);
+      return '<div class="pf-var-row"><span class="pf-var-name">' + escapeHtml(profitCleanLabel_(r.label)) + '</span><span class="pf-var-delta ' + (diff > 0 ? 'up' : 'down') + '">' + escapeHtml(profitSignedManwon_(diff)) + '</span></div>';
+    }).join('') + '</div>' +
+    '<div class="pf-var-note">전월 대비 10만원 이상 움직인 변동비만</div>' +
+    '</section>' : '';
+
+  document.getElementById('content').innerHTML = '<div class="profit-page">' + block1 + block2 + block3 + '</div>';
+  try { document.querySelector('.app').scrollIntoView({behavior:'smooth', block:'start'}); } catch(_) {}
+}
 function insightStatus_(d){
   const status = String((d && d.status) || '');
   const st = (d && d.standardMonthlyStatus) || {};
@@ -3095,12 +3192,17 @@ function usedPastCompareCardV0942019_(d, noUsedData, purchaseAbs, salesAbs){
   const avgText = noUsedData ? '데이터 없음' : (d.usedPastAverageText || '기준 부족');
   const flowText = noUsedData ? '데이터 없음' : (d.usedPastFlowText || '기준 부족');
   const trade = usedTradeGapTextV0942019_(purchaseAbs, salesAbs, noUsedData);
-  const basisText = d.usedPastBasisText ? '기준: ' + d.usedPastBasisText : '과거 표준자료 기준 · 현재 재고 계산에는 미사용';
+  const unitCount = Math.abs(Number(d.usedCount || 0));
+  const unitProfit = Number(d.usedPhoneProfit || 0);
+  const unitText = noUsedData ? '데이터 없음' : (unitCount > 0 ? (unitProfit < 0 ? nowSignedV49_(unitProfit / unitCount) : formatWonClient_(Math.round(unitProfit / unitCount))) : '—');
+  const unitNote = unitCount > 0 ? '중고폰수익 ÷ 판매 ' + unitCount + '대' : '판매 0대';
+  const basisText = (d.usedPastBasisText ? '기준: ' + d.usedPastBasisText : '과거 표준자료 기준 · 현재 재고 계산에는 미사용') + ' · 대당 = 중고폰수익 ÷ 판매대수';
   return `<section class="used-section used-past-card">
     <div class="used-section-head"><div><div class="used-section-title">과거 기준 대비</div><div class="used-section-sub">전월 · 과거 월평균 · 매입차이</div></div></div>
     <div class="used-past-list">
       <div class="used-past-row"><div class="used-past-label">중고+현금수익</div><div class="used-past-value main">${escapeHtml(currentText)}</div></div>
       <div class="used-past-row"><div class="used-past-label">전월대비</div><div class="used-past-value ${usedCompareToneV0942019_(usedDiff)}">${escapeHtml(diffDisplay)}</div></div>
+      <div class="used-past-row"><div class="used-past-label">대당 평균 마진<span class="used-past-hint">${escapeHtml(unitNote)}</span></div><div class="used-past-value">${escapeHtml(unitText)}</div></div>
       <div class="used-past-row"><div class="used-past-label">과거 월평균</div><div class="used-past-value">${escapeHtml(avgText)}</div></div>
       <div class="used-past-row"><div class="used-past-label">현재 흐름</div><div class="used-past-value ${usedFlowToneV0942019_(flowText)}">${escapeHtml(flowText)}</div></div>
       <div class="used-past-divider"></div>
@@ -3108,6 +3210,17 @@ function usedPastCompareCardV0942019_(d, noUsedData, purchaseAbs, salesAbs){
     </div>
     <div class="used-past-note">${escapeHtml(basisText)}</div>
   </section>`;
+}
+
+function usedHighStockCardV57_(d){
+  const hs = highPriceStockV57_();
+  if(!hs.count) return '';
+  const rows = hs.oldest.map(function(x){ return '<div class="used-hs-item"><span class="used-hs-name">' + escapeHtml(x.model) + '</span><span class="used-hs-days">' + x.days + '일</span><span class="used-hs-cost">' + formatWonClient_(x.cost) + '</span></div>'; }).join('');
+  return '<section class="used-section used-high-stock">' +
+    '<div class="used-section-head"><div><div class="used-section-title">고가 장기 재고</div><div class="used-section-sub">지금 재고 · 50만원 이상 · 14일 이상</div></div><div class="used-hs-count">' + hs.count + '대</div></div>' +
+    '<div class="used-hs-sum">원가 합계 <strong>' + formatWonClient_(hs.cost) + '</strong></div>' +
+    '<div class="used-hs-list">' + rows + '</div>' +
+    '</section>';
 }
 
 function profitWonText_(v){
