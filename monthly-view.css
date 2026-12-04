@@ -1839,7 +1839,7 @@ body.input-keyboard-open .sheet-panel.input-sheet .form-list::after{
 .pf-mix-value{color:#1f2937;font-weight:800;white-space:nowrap}
 .pf-mix-note{font-size:11px;font-weight:600;color:#8a92a3}
 .pf-flow-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.pf-flow-item{border:1px solid #e6ebf4;border-radius:14px;padding:9px 7px;display:grid;justify-items:center;gap:3px;background:#f9fafd;min-width:0}
+.pf-flow-item{border:1px solid #e6ebf4;border-radius:14px;padding:9px 7px;display:grid;justify-items:center;align-content:start;gap:3px;background:#f9fafd;min-width:0}
 .pf-flow-month{font-size:12px;font-weight:700;color:#6b7488}
 .pf-flow-value{font-size:12px;font-weight:800;color:#1f2937;white-space:nowrap}
 .pf-flow-value.negative{color:#b42318}
