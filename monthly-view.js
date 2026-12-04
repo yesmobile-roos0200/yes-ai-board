@@ -1,4 +1,5 @@
 /* 예스AI 게시판 — 월간 탭 (#/monthly) · 2026-12-04 추가 · 읽기 전용
+   v4: 첫 화면 아래(재고·매입판매, 비용 TOP5, 판매 흐름, 지금 할 일, 더보기 상세)까지 — 계산·화면은 monthly-core.js(월간 앱 원본 발췌)
    월간 예스통신 앱(웹앱 185) 첫 화면(이달 순이익 ~ 일일수익·일일비용)을 같은 모양·같은 계산으로 보여 준다.
    자료: monthly_t1_* (월간 시트 복사본 · 'Apps Script 월간 DB복사'가 10분마다 갱신)
          used_t2_items · used_t2_cash (중고 DB · 이번 달 '지난달 같은 기간' 비교만)
@@ -6,7 +7,7 @@
    스타일은 그림자 DOM 안에서만 적용돼 게시판 화면에 영향이 없다. */
 (() => {
   'use strict';
-  const VER = '20261204-3';
+  const VER = '20261204-4';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', manual: false, lastDay: '', timer: null };
 
@@ -121,18 +122,36 @@
   }
 
   /* ---------- 자료 읽기 ---------- */
+  /* Supabase는 한 번에 1000줄까지라 나눠 읽는다 */
+  async function pageAll(make){
+    const out = [];
+    for (let from = 0; from < 50000; from += 1000) {
+      const { data, error } = await make().range(from, from + 999);
+      if (error) throw error;
+      out.push.apply(out, data || []);
+      if (!data || data.length < 1000) break;
+    }
+    return out;
+  }
   async function fetchAll(){
     const db = S.db;
-    const [hd, rw, rn] = await Promise.all([
-      db.from('monthly_t1_sheets').select('sheet,headers').in('sheet', SHEETS),
-      db.from('monthly_t1_rows').select('sheet,row_no,cells').in('sheet', SHEETS).order('row_no', { ascending: true }).range(0, 4999),
-      db.from('monthly_t1_runs').select('snapshot_at,finished_at').order('id', { ascending: false }).limit(1)
+    const [hd, rows, rn, items, cash] = await Promise.all([
+      db.from('monthly_t1_sheets').select('sheet,headers'),
+      pageAll(() => db.from('monthly_t1_rows').select('sheet,row_no,cells').order('sheet', { ascending: true }).order('row_no', { ascending: true })),
+      db.from('monthly_t1_runs').select('snapshot_at,finished_at').order('id', { ascending: false }).limit(1),
+      pageAll(() => db.from('used_t2_items').select('manage_id,in_date,brand,model,capacity,color,grade,imei_serial,supplier,buy_price,wish_price,status,sold_date,sold_price,sold_to,pay_method,memo,photo,col_s_note,imei,margin_sheet,hold_days_sheet,row_no').order('row_no', { ascending: true })),
+      pageAll(() => db.from('used_t2_cash').select('cash_id,cash_date,month,category,content,amount,pay_method,memo,status,created_text,updated_text,row_no').order('row_no', { ascending: true }))
     ]);
-    const err = hd.error || rw.error || rn.error;
+    const rw = { data: rows };
+    const err = hd.error || rn.error;
     if (err) throw err;
+    const raw = {}; (hd.data || []).forEach(r => { raw[r.sheet] = { headers: (r.headers || []).map(h => String(h === null || h === undefined ? '' : h).trim()), rows: [] }; });
+    rows.forEach(r => { if (raw[r.sheet]) raw[r.sheet].rows.push(r.cells || []); });
+    S.raw = raw; S.usedItems = items; S.usedCash = cash; S.core = null;
     const heads = {}; (hd.data || []).forEach(r => { heads[r.sheet] = (r.headers || []).map(h => String(h || '').trim()); });
     const tables = {}; SHEETS.forEach(s => { tables[s] = []; });
     (rw.data || []).forEach(r => {
+      if (!tables[r.sheet]) return;
       const h = heads[r.sheet] || []; const o = {};
       h.forEach((k, i) => { if (k) o[k] = r.cells[i]; });
       tables[r.sheet].push(o);
@@ -164,6 +183,28 @@
       return t;
     };
     return { upto, diff: sum(month) - sum(prevMonth) };
+  }
+
+  /* ---------- 코어 (월간 앱 원본 발췌 · monthly-core.js) ---------- */
+  let coreLoading = null;
+  function loadCoreScript(){
+    if (window.YesMonthlyCore) return Promise.resolve();
+    if (coreLoading) return coreLoading;
+    coreLoading = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'monthly-core.js?v=' + VER; s.onload = () => ok(); s.onerror = () => { coreLoading = null; no(new Error('monthly-core.js 불러오기 실패')); }; document.head.appendChild(s); });
+    return coreLoading;
+  }
+  function getCore(){
+    if (!S.core && window.YesMonthlyCore) S.core = window.YesMonthlyCore({ sheets: S.raw, usedItems: S.usedItems, usedCash: S.usedCash, root: S.root });
+    return S.core;
+  }
+  /* 원본 화면의 onclick="openMore('x')" 를 그림자 DOM 안에서 동작하게 바꾼다 */
+  function wireClicks(){
+    const core = getCore(); if (!core) return;
+    S.root.querySelectorAll('[onclick]').forEach(el => {
+      const code = el.getAttribute('onclick') || ''; el.removeAttribute('onclick');
+      const m = code.match(/openMore\('([A-Za-z]+)'\)/);
+      if (m) el.addEventListener('click', (e) => { e.stopPropagation(); core.client.openMore(m[1]); });
+    });
   }
 
   /* ---------- 계산 (월간 앱 Code.gs 와 같은 순서) ---------- */
@@ -270,7 +311,9 @@
       '<div class="mv-month"><button type="button" class="mv-arrow" id="mv-prev" aria-label="이전 달"' + (months.indexOf(S.month) <= 0 ? ' disabled' : '') + '>‹</button>' +
       '<div class="month-wrap"><span class="month-icon">▣</span><select class="month-select" id="monthSelect">' + opts + '</select></div>' +
       '<button type="button" class="mv-arrow" id="mv-next" aria-label="다음 달"' + (months.indexOf(S.month) >= months.length - 1 ? ' disabled' : '') + '>›</button></div>' +
-      '</div></div><main class="safe" id="content">' + inner + '</main></div>';
+      '</div></div><main class="safe" id="content">' + inner + '</main>' +
+      '<div class="sheet-backdrop" id="moreSheet"><div class="sheet-panel"><div class="sheet-head"><div class="sheet-title" id="sheetTitle">상세</div><button class="sheet-close" type="button" id="mv-sheet-close">×</button></div><div class="sheet-body" id="sheetBody"></div><div class="sheet-help" id="sheetHelp" style="display:none"></div></div></div>' +
+      '</div>';
   }
 
   function paint(inner){
@@ -283,6 +326,9 @@
     if (nx) nx.addEventListener('click', () => step(1));
     if (td) td.addEventListener('click', () => go(curMonth()));
     bindSwipe(S.root.getElementById('content'));
+    const ms = S.root.getElementById('moreSheet'), mc = S.root.getElementById('mv-sheet-close');
+    if (ms) ms.addEventListener('click', (e) => { if (e.target === ms) ms.classList.remove('open'); });
+    if (mc) mc.addEventListener('click', () => ms.classList.remove('open'));
   }
 
   /* ---------- 월 이동 ---------- */
@@ -323,8 +369,40 @@
   function loadingHtml(t){ return '<div class="loading"><div class="spinner"></div><div>' + escapeHtml(t || '대시보드 불러오는 중') + '</div></div>'; }
 
   async function renderMonth(){
-    const d = buildData(S.month);
-    if (!d) { paint('<div class="mv-err">이 달 자료가 없습니다</div>'); return; }
+    const d0 = buildData(S.month);
+    if (!d0) { paint('<div class="mv-err">이 달 자료가 없습니다</div>'); return; }
+    const month = S.month;
+    let done = false;
+    try {
+      await loadCoreScript();
+      if (S.month !== month) return;
+      const core = getCore();
+      if (core && findRow(S.data.tables['월별요약_표준'], month)) {
+        const d = core.server.dashboard(month);
+        paint('');
+        core.client.render(d);
+        if (d0.isCur) {
+          let a = null; try { a = core.server.analysis(month); } catch (e) { console.warn('월간 분석', e); }
+          if (a && a.status === 'success') core.client.patchNow(d, a);
+        }
+        wireClicks();
+        done = true;
+      }
+    } catch (e) { console.warn('월간 코어', e); S.coreErr = e; }
+    if (done) { applyTop(d0); return; }
+    return renderSimple(d0);
+  }
+
+  function applyTop(d){
+    const tl = topLine(d);
+    const sub = S.root.getElementById('status-sub'), fr = S.root.getElementById('fresh-v48');
+    if (!sub || !fr) return;
+    if (tl.fresh) { sub.style.display = 'none'; fr.textContent = tl.fresh; fr.style.display = 'flex'; }
+    else { sub.textContent = tl.sub || ''; }
+  }
+
+  /* 코어를 못 쓸 때(불러오기 실패·새 달 첫날 자료 없음) 첫 화면만 그린다 */
+  async function renderSimple(d){
     if (d.isCur) {
       try { d.compare = await fetchCompare(d.month); } catch (e) { d.compare = null; d.compareFailed = true; }
     }

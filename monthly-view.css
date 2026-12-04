@@ -1673,21 +1673,20 @@ body.input-keyboard-open .sheet-panel.input-sheet .form-list::after{
 .app{min-height:0;margin:0 auto}
 .mv-err{padding:18px 14px;font-size:13px;color:#B42318;font-weight:700}
 .mv-err button{margin-left:8px;border:1px solid #D9B94A;background:#fff;color:#7A5B00;border-radius:12px;padding:2px 9px;font-size:11.5px;font-weight:800}
-/* PC 화면(넓이 760px 이상) — 2026-12-04 추가. 모바일 화면은 위 규칙 그대로 */
+/* PC 화면(넓이 760px 이상) — 2026-12-04 추가 · v4 아래 구역 포함. 모바일 화면은 위 규칙 그대로 */
 @media (min-width:760px){
   .app{max-width:1100px;box-shadow:none;border-radius:22px;overflow:visible}
   .topbar{position:static;border-radius:22px 22px 0 0;padding:12px 18px}
   .title{font-size:20px}
-  .safe{padding:14px 18px 22px !important;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:0 14px;align-items:start}
+  .safe{padding:14px 18px 22px !important;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:stretch}
   .safe > .loading, .safe > .mv-err{grid-column:1 / -1}
-  .safe > .hero{grid-column:1 / -1;margin:0 0 14px !important;min-height:128px;padding:22px 26px !important;grid-template-columns:minmax(0,1fr) 220px !important}
+  .safe > section{margin:0 !important}
+  .safe > .hero{grid-column:1 / -1;min-height:128px;padding:22px 26px !important;grid-template-columns:minmax(0,1fr) 220px !important}
   .hero-value{font-size:40px !important}
-  .safe > #summary, .safe > #board{margin:0 !important;height:100%}
-  .safe > #board{display:flex;flex-direction:column}
-  #board .ops-grid{grid-template-columns:1fr;grid-auto-rows:1fr;flex:1;margin-bottom:0}
   .stat-value{font-size:24px !important}
-  #board .op-card{min-height:96px}
-  .op-value{font-size:26px}
+  .op-value{font-size:24px}
+  .safe:has(#forecastV49) > #insight{grid-column:1 / -1}
+  .sheet-panel{max-width:560px;margin:0 auto;left:0;right:0}
 }
 
 /* 월 이동 (‹ 월 › · 이번 달) — 2026-12-04 추가 */
