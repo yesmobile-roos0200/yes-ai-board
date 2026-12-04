@@ -9,7 +9,7 @@
      월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav). */
 (() => {
   'use strict';
-  const VER = '20261204-18';
+  const VER = '20261205-1';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null };
 
@@ -137,6 +137,9 @@
   }
   async function fetchAll(){
     const db = S.db;
+    const curM = curMonth();
+    const liveP = db.rpc('used_live_month_summary', { p_month: curM }).then(r => r, e => ({ error: e }));
+    const retP = pageAll(() => db.from('used_t2_returns').select('id,manage_id,kind,orig_sold_date,return_date,sold_price,buy_price,recovered').order('id', { ascending: true })).catch(e => { console.warn('월간 반품 기록', e); return null; });
     const [hd, rows, rn, items, cash] = await Promise.all([
       db.from('monthly_t1_sheets').select('sheet,headers'),
       pageAll(() => db.from('monthly_t1_rows').select('sheet,row_no,cells').order('sheet', { ascending: true }).order('row_no', { ascending: true })),
@@ -149,6 +152,12 @@
     if (err) throw err;
     const raw = {}; (hd.data || []).forEach(r => { raw[r.sheet] = { headers: (r.headers || []).map(h => String(h === null || h === undefined ? '' : h).trim()), rows: [] }; });
     rows.forEach(r => { if (raw[r.sheet]) raw[r.sheet].rows.push(r.cells || []); });
+    const live = await liveP, rets = await retP;
+    S.usedReturns = rets || [];
+    S.live = (!live.error && live.data && live.data[0]) ? live.data[0] : null;
+    S.liveErr = live.error ? ((live.error.message || String(live.error))) : (S.live ? '' : '자료 없음');
+    S.liveAt = S.live ? Date.now() : 0;
+    S.liveApplied = applyLiveUsed(raw, S.live, curM);
     S.raw = raw; S.usedItems = items; S.usedCash = cash; S.core = null;
     const heads = {}; (hd.data || []).forEach(r => { heads[r.sheet] = (r.headers || []).map(h => String(h || '').trim()); });
     const tables = {}; SHEETS.forEach(s => { tables[s] = []; });
@@ -187,6 +196,118 @@
     return { upto, diff: sum(month) - sum(prevMonth) };
   }
 
+  /* ---------- 이번 달 중고 숫자: 중고 DB에서 바로 (2026-12-05 종훈 승인 #124) ----------
+     시트 복사본(10분마다)의 이번 달 줄에서 중고 칸만 used_live_month_summary 값으로 바꾸고,
+     순이익은 바뀐 중고 차이만큼만 더한다(후불·고정·변동은 시트 그대로). DB를 못 읽으면 시트 값 그대로. */
+  function applyLiveUsed(raw, L, month){
+    if (!L) return false;
+    const T = raw['월별요약_표준']; if (!T) return false;
+    const h = T.headers, ix = (k) => h.indexOf(k);
+    const row = T.rows.find(c => normMonth(c[ix('월')]) === month);
+    if (!row) return false;
+    const set = (k, v) => { const i = ix(k); if (i >= 0) row[i] = v; };
+    const used = n_(L.total_income_after_returns), oldUsed = n_(row[ix('중고수익')]);
+    set('중고수익', used);
+    set('중고판매대수', n_(L.sold_count)); set('중고폰판매대수', n_(L.sold_count));
+    set('총판매대수', n_(row[ix('후불판매대수')]) + n_(L.sold_count));
+    set('이달판매', n_(L.sold_amount)); set('중고폰판매금액', n_(L.sold_amount)); set('이달매입', n_(L.buy_amount));
+    set('매입비율', n_(L.sold_amount) ? n_(L.buy_amount) / n_(L.sold_amount) : 0);
+    set('중고매입수량', n_(L.buy_count)); set('재고수량', n_(L.stock_count)); set('재고원가', n_(L.stock_cost)); set('장기재고수량', n_(L.long_stock));
+    set('현금매출합계', n_(L.cash_amount)); set('현금성건수', n_(L.cash_count)); set('중고폰판매이익', n_(L.net_margin));
+    ['이달순이익', '표준순이익'].forEach(k => { const i = ix(k); if (i >= 0 && row[i] !== '' && row[i] !== null) row[i] = n_(row[i]) + (used - oldUsed); });
+    const U = raw['중고앱연동'];
+    if (U) {
+      const uh = U.headers, ui = (k) => uh.indexOf(k);
+      const ur = U.rows.find(c => normMonth(c[ui('월')]) === month);
+      if (ur) {
+        const us = (k, v) => { const i = ui(k); if (i >= 0) ur[i] = v; };
+        const at = L.synced_at ? new Date(L.synced_at) : new Date();
+        us('판매대수', n_(L.sold_count)); us('매입수량', n_(L.buy_count)); us('판매금액', n_(L.sold_amount)); us('매입금액', -n_(L.buy_amount));
+        us('순마진', n_(L.net_margin)); us('재고원가', n_(L.stock_cost)); us('장기재고', n_(L.long_stock)); us('재고수량', n_(L.stock_count));
+        us('현금성수익', n_(L.cash_amount)); us('현금성건수', n_(L.cash_count)); us('중고통합수익', used);
+        us('동기화시간', isNaN(at) ? '' : at.toISOString()); us('동기화출처', 'boardLiveDb');
+      }
+    }
+    return true;
+  }
+
+  /* 고가 장기 재고 '본 것' 기록 — 중고 탭에서 본 기기는 지금 할 일에서 접는다 */
+  const SEEN_HS_KEY = 'yes-monthly-seen-hs';
+  function seenHs(){ try { return JSON.parse(localStorage.getItem(SEEN_HS_KEY) || '{}') || {}; } catch (_) { return {}; } }
+  function markHsSeen(list){ try { const s = seenHs(); (list || []).forEach(x => { if (x && x.id) s[x.id] = 1; }); localStorage.setItem(SEEN_HS_KEY, JSON.stringify(s)); } catch (_) {} }
+
+  /* 평균 = 최근 3개월 (공백·전환·특수월 빼고 중고수익이 있는 달) */
+  function recent3Avg(month){
+    const T = S.data.tables['월별요약_표준'] || [];
+    const list = [];
+    T.forEach(r => {
+      const m = normMonth(r['월']); if (!m || m >= month) return;
+      const inc = String(r['통계포함'] || '').trim().toUpperCase(); if (inc === 'N' || inc === 'FALSE' || inc === '제외') return;
+      const st = [r['데이터구분'], r['메모'], r['검산상태'], r['표준화상태'], r['데이터출처']].join(' ');
+      if (/공백|전환|테스트|철거|특수월|특수/.test(st)) return;
+      const used = n_(r['중고수익']); if (!used) return;
+      list.push({ m, used });
+    });
+    list.sort((a, b) => a.m < b.m ? -1 : 1);
+    const last = list.slice(-3);
+    if (last.length < 3) return null;
+    return { avg: roundWon_(last.reduce((s, x) => s + x.used, 0) / 3), from: last[0].m, to: last[2].m };
+  }
+  function daysIn(m){ return new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0).getDate(); }
+
+  /* 중고 탭: 이번 달은 '지난달 같은 일수' 비교, 평균은 최근 3개월 */
+  function tweakUsedData(d, d0, a){
+    const av = recent3Avg(d0.month);
+    if (av) {
+      d.usedPastAverage = av.avg; d.usedPastAverageText = formatWon_(av.avg);
+      d.usedPastBasisText = av.from + '~' + av.to + ' · 최근 3개월';
+      const cur = n_(d.usedTotal);
+      const base = d0.isCur ? av.avg * (Number(kstYmd(new Date()).slice(8, 10)) / daysIn(d0.month)) : av.avg;
+      const ratio = base ? cur / Math.abs(base) : 0;
+      d.usedPastFlowText = !base ? '기준 부족' : (ratio >= 1.1 ? '평균보다 좋음' : (ratio <= 0.9 ? '평균보다 낮음' : '평균권'));
+    }
+    if (d0.isCur && a && a.compare && a.compare.prev) {
+      const c = a.compare, diff = n_(c.cur.total) - n_(c.prev.total), prev = n_(c.prev.total);
+      d.usedDiff = diff; d.usedDiffText = formatSignedWon_(diff);
+      d.usedDiffRateText = prev ? ((diff >= 0 ? '+' : '') + (Math.round(diff / Math.abs(prev) * 1000) / 10).toFixed(1) + '%') : '';
+      d.__sameDays = c.upto;
+    }
+    return d;
+  }
+  function afterUsedRender(d, core){
+    /* 이번 달 반품·교환 환수가 있으면 요약 줄에 한 칸 더(중고폰 + 현금 − 환수 = 합계가 맞게) */
+    if (S.liveApplied && S.live && n_(S.live.return_recovered) && d.month === curMonth()) { const sb = S.root.querySelector('.used-profit-sub'); if (sb) sb.innerHTML = sb.innerHTML.replace(/(현금 [^·<]+)/, '$1 · 반품 환수 -' + formatWonClient_(n_(S.live.return_recovered)) + ' '); }
+    if (d.__sameDays) S.root.querySelectorAll('.used-past-label').forEach(el => { if (el.textContent.trim() === '전월대비') el.textContent = '지난달 1~' + d.__sameDays + '일 대비'; });
+    const sub = S.root.querySelector('.used-past-card .used-section-sub'); if (sub && d.__sameDays) sub.textContent = '지난달 같은 기간 · 최근 3개월 평균 · 매입차이';
+    else if (sub) sub.textContent = '전월 · 최근 3개월 평균 · 매입차이';
+    const tg = S.root.querySelector('[data-hs-toggle]');
+    if (tg) { const total = S.root.querySelectorAll('.used-hs-item').length; tg.addEventListener('click', () => { const open = tg.dataset.open === '1'; S.root.querySelectorAll('.used-hs-item.more').forEach(el => { el.hidden = open; }); tg.dataset.open = open ? '' : '1'; tg.textContent = open ? '전체 ' + total + '대 보기' : '접기'; }); }
+    try { const hs = core.client.highStock(); if (hs && hs.all && hs.all.length) markHsSeen(hs.all); } catch (_) {}
+  }
+
+  /* 손익 탭: 이달 고정비 입력 전이면 '예정(지난달 기준)'으로 따로 표시하고 회수율은 숨긴다 + 하루치 목표 */
+  function afterProfitRender(d0){
+    const T = S.data.tables['월별요약_표준'] || [];
+    const pm = prevMonthOf(d0.month), prev = findRow(T, pm), curRow = findRow(T, d0.month);
+    const fixedNow = curRow ? Math.abs(n_(curRow['고정비용'])) : 0, varNow = curRow ? Math.abs(n_(curRow['변동지출'])) : 0;
+    const bep = S.root.querySelector('.pf-bep');
+    if (bep && !fixedNow && bep.querySelector('.pf-bep-note')) {
+      const hd = bep.querySelector('.pf-bep-head span'); if (hd) hd.textContent = '고정비 예정 (지난달 기준)';
+      bep.querySelectorAll('.pf-bep-track, .pf-bep-foot').forEach(el => { el.hidden = true; el.style.display = 'none'; });
+      const nt = bep.querySelector('.pf-bep-note'); if (nt) nt.textContent = '이달 고정비 입력 전 · 순이익에는 안 들어감';
+    }
+    if (!prev || !d0.isCur) return;
+    const pDays = daysIn(pm), day = Number(kstYmd(new Date()).slice(8, 10));
+    const fDay = roundWon_(Math.abs(n_(prev['고정비용'])) / pDays), vDay = roundWon_(Math.abs(n_(prev['변동지출'])) / pDays);
+    if (!fDay && !vDay) return;
+    const box = document.createElement('div');
+    box.className = 'pf-daily';
+    const row = (name, perDay, actual) => '<div class="pf-daily-row"><span class="pf-daily-name">' + name + '</span><span class="pf-daily-per">하루 ' + formatWonClient_(perDay) + '</span><span class="pf-daily-cmp">' + day + '일까지 목표 ' + formatWonClient_(perDay * day) + ' · 실제 ' + formatWonClient_(actual) + '</span></div>';
+    box.innerHTML = '<div class="pf-daily-head">하루치 목표 <em>' + pm.slice(5).replace(/^0/, '') + '월 기준</em></div>' + row('고정비', fDay, fixedNow) + row('변동비', vDay, varNow);
+    const anchor = S.root.querySelector('.pf-mix') || bep;
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor);
+  }
+
   /* ---------- 코어 (월간 앱 원본 발췌 · monthly-core.js) ---------- */
   let coreLoading = null;
   function loadCoreScript(){
@@ -196,7 +317,7 @@
     return coreLoading;
   }
   function getCore(){
-    if (!S.core && window.YesMonthlyCore) S.core = window.YesMonthlyCore({ sheets: S.raw, usedItems: S.usedItems, usedCash: S.usedCash, root: S.root });
+    if (!S.core && window.YesMonthlyCore) S.core = window.YesMonthlyCore({ sheets: S.raw, usedItems: S.usedItems, usedCash: S.usedCash, usedReturns: S.usedReturns, get seenHighStock(){ return seenHs(); }, root: S.root });
     return S.core;
   }
   /* 원본 화면의 onclick="openMore('x')" 를 그림자 DOM 안에서 동작하게 바꾼다 */
@@ -294,9 +415,10 @@
       if (!at) return { text: '최신 확인 기록 없음 · 중고 동기화 기록 없음', short: '기록 없음', tone: 'mute' };
       const k = kst(at);
       return {
-        text: '최신 확인 ' + k.hh + ':' + k.mi + (d.postpaidLastInput ? ' · 후불 입력 ' + nowMdV49_(d.postpaidLastInput) : ''),
+        /* 2026-12-05: 시트 복사본이 30분 넘게 갱신 안 되면 주황(후불·비용이 늦을 수 있음). 이번 달 중고는 DB에서 바로 읽음 */
+        text: '최신 확인 ' + k.hh + ':' + k.mi + ((Date.now() - at.getTime()) > 30 * 60 * 1000 ? ' · 30분 넘게 갱신 안 됨' : '') + (S.liveApplied ? ' · 중고 DB 바로' : (S.liveErr ? ' · 중고 DB 못 읽음(시트 값)' : '')) + (d.postpaidLastInput ? ' · 후불 입력 ' + nowMdV49_(d.postpaidLastInput) : ''),
         short: k.hh + ':' + k.mi,
-        tone: (Date.now() - at.getTime()) > 48 * 60 * 60 * 1000 ? 'warn' : 'ok'
+        tone: (Date.now() - at.getTime()) > 30 * 60 * 1000 ? 'warn' : 'ok'
       };
     }
     const t = rangeType_(d.month);
@@ -438,8 +560,12 @@
       if (core && findRow(S.data.tables['월별요약_표준'], month)) {
         const d = core.server.dashboard(month);
         paint('');
-        if (S.tab === 'used') { core.client.renderUsed(d); wireClicks(); paintNav(d0); saveSnap(); return; }
-        if (S.tab === 'profit') { core.client.renderProfit(d); wireClicks(); paintNav(d0); saveSnap(); return; }
+        if (S.tab === 'used') {
+          let a = null; if (d0.isCur) { try { a = core.server.analysis(month); } catch (e) { console.warn('월간 분석', e); } }
+          core.client.renderUsed(tweakUsedData(d, d0, a && a.status === 'success' ? a : null)); afterUsedRender(d, core);
+          wireClicks(); paintNav(d0); saveSnap(); return;
+        }
+        if (S.tab === 'profit') { core.client.renderProfit(d); try { afterProfitRender(d0); } catch (e) { console.warn('월간 손익 보조', e); } wireClicks(); paintNav(d0); saveSnap(); return; }
         core.client.render(d);
         if (d0.isCur) {
           let a = null; try { a = core.server.analysis(month); } catch (e) { console.warn('월간 분석', e); }

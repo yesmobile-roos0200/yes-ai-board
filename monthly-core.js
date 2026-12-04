@@ -42,7 +42,9 @@ window.YesMonthlyCore = function (env) {
   const CASH_K = ['cash_id','cash_date','month','category','content','amount','pay_method','memo','status','created_text','updated_text'];
   const nz = (v) => (v === null || v === undefined) ? '' : v;
   const USED_SS = new FakeSS({
-    '중고폰관리': new FakeSheet('중고폰관리', [USED_H].concat((env.usedItems || []).map(r => USED_K.map(k => (k === 'in_date' || k === 'sold_date') ? ymdLocal(r[k]) : nz(r[k]))))),
+    /* 2026-12-05 반품 기준(중고 DB used_live_month_summary 와 같게): 반품·교환된 판매는 원래 판매일에 판매로 세고, 환수는 반품일에 한 번 뺀다 */
+    '중고폰관리': new FakeSheet('중고폰관리', [USED_H].concat((env.usedItems || []).map(r => USED_K.map(k => (k === 'in_date' || k === 'sold_date') ? ymdLocal(r[k]) : nz(r[k]))))
+      .concat((env.usedReturns || []).filter(x => x && x.orig_sold_date).map(x => USED_K.map(k => k === 'manage_id' ? nz(x.manage_id) + '(반품전)' : k === 'status' ? '판매완료' : k === 'sold_date' ? ymdLocal(x.orig_sold_date) : k === 'sold_price' ? nz(x.sold_price) : k === 'buy_price' ? nz(x.buy_price) : k === 'memo' ? '반품 전 판매(게시판 계산용)' : '')))),
     '현금성수익': new FakeSheet('현금성수익', [CASH_H].concat((env.usedCash || []).map(r => CASH_K.map(k => k === 'cash_date' ? ymdLocal(r[k]) : nz(r[k])))))
   });
   const ACTIVE_SS = new FakeSS(ACTIVE);
@@ -261,6 +263,14 @@ function appGetNowAnalysisCoreV52_(monthValue) {
         const dd = Number(d.slice(8, 10));
         if (dd < fromDay || dd > upto) return;
         n++; p += rowProfit(r); sales += nowNumV49_(r['판매가']);
+      });
+      /* 2026-12-05: 반품·교환 환수는 반품일에 한 번 뺀다(대수는 그대로) — 월 합계(중고 DB)와 같은 기준 */
+      (env.usedReturns || []).forEach(function(x) {
+        const d = String(x && x.return_date || '').slice(0, 10);
+        if (!d || d.slice(0, 7) !== ym) return;
+        const dd = Number(d.slice(8, 10));
+        if (dd < fromDay || dd > upto) return;
+        p -= nowNumV49_(x.recovered);
       });
       return { count: n, profit: p, sales: sales };
     };
@@ -2663,14 +2673,21 @@ function buildNowTodosV57_(d, a){
 
   const hs = highPriceStockV57_();
   const longTodo = (a.todos || []).filter(t => t && t.kind === 'long_stock')[0];
-  if(hs.count > 0) out.push({ kind: 'high_stock', text: '50만원+ 14일 넘은 재고 ' + hs.count + '대 (원가 ' + nowManV57_(hs.cost) + ') — 가격 조정 검토', sub: hs.oldestText });
+  /* 2026-12-05: 중고 탭에서 이미 본 기기는 접고, 새로 기준을 넘은 기기만 띄운다 */
+  const seenHs = (env && env.seenHighStock) || {};
+  const newHs = hs.all.filter(function(x){ return x.id && !seenHs[x.id]; });
+  if(newHs.length > 0) out.push({ kind: 'high_stock', text: '새로 50만원+ 30일 넘은 재고 ' + newHs.length + '대 (원가 ' + nowManV57_(newHs.reduce(function(s, x){ return s + x.cost; }, 0)) + ') — 가격 조정 검토', sub: newHs.slice(0, 3).map(function(x){ return x.model + ' ' + x.days + '일'; }).join(' · ') });
+  else if(hs.count > 0) { /* 모두 본 기기 — 접음 */ }
   else if(longTodo) out.push({ kind: 'long_stock', text: nowTodoTextV49_(longTodo), sub: (a.stock && a.stock.oldest && a.stock.oldest.length) ? ('오래된 순: ' + a.stock.oldest.map(o => o.model + ' ' + o.days + '일').join(' · ')) : '' });
 
   (a.todos || []).forEach(function(t){ if(t && t.kind === 'margin_drop') out.push({ kind: 'margin_drop', text: nowTodoTextV49_(t) }); });
   return out;
 }
 
-/* 지금 재고 중 50만원 이상 · 14일 이상 보유 — used_t2_items(중고관리앱) 실제 값으로만 계산한다 */
+/* 지금 재고 중 고가 장기 재고 — used_t2_items(중고관리앱) 실제 값으로만 계산한다.
+   2026-12-05: 기준을 중고 앱 통계 탭과 하나로 맞춤(매입가 50만원 이상 · 입고 30일 이상 · 재고중) */
+const HS_MIN_COST_V58 = 500000, HS_MIN_DAYS_V58 = 30;
+const USED_APP_ITEM_URL_V58 = 'https://yesmobile-roos0200.github.io/yes-used-app/?id=';
 function highPriceStockV57_(){
   const items = (env && env.usedItems) || [];
   const today = new Date();
@@ -2679,20 +2696,21 @@ function highPriceStockV57_(){
   items.forEach(function(r){
     if(String((r && r.status) || '').trim() !== '재고중') return;
     const cost = Math.abs(Number(String(r.buy_price == null ? '' : r.buy_price).replace(/[^0-9.-]/g, '')) || 0);
-    if(cost < 500000) return;
+    if(cost < HS_MIN_COST_V58) return;
     const dt = r.in_date ? new Date(r.in_date) : null;
     if(!dt || isNaN(dt.getTime())) return;
     const age = Math.floor((t0 - new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime()) / 86400000);
-    if(age < 14) return;
+    if(age < HS_MIN_DAYS_V58) return;
     const cap = String(r.capacity || '').trim();
     const nm = (String(r.model || r.brand || '모델 미기재').trim() + (cap ? ' ' + cap : '')).slice(0, 22);
-    list.push({ model: nm, days: age, cost: cost });
+    list.push({ model: nm, days: age, cost: cost, id: String(r.manage_id || '') });
   });
   list.sort(function(a, b){ return b.days - a.days || b.cost - a.cost; });
   return {
     count: list.length,
     cost: list.reduce(function(s, x){ return s + x.cost; }, 0),
     oldest: list.slice(0, 3),
+    all: list,
     oldestText: list.length ? ('오래된 순: ' + list.slice(0, 3).map(function(x){ return x.model + ' ' + x.days + '일'; }).join(' · ')) : ''
   };
 }
@@ -3217,9 +3235,11 @@ function usedPastCompareCardV0942019_(d, noUsedData, purchaseAbs, salesAbs){
 function usedHighStockCardV57_(d){
   const hs = highPriceStockV57_();
   if(!hs.count) return '';
-  const rows = hs.oldest.map(function(x){ return '<div class="used-hs-item"><span class="used-hs-name">' + escapeHtml(x.model) + '</span><span class="used-hs-days">' + x.days + '일</span><span class="used-hs-cost">' + formatWonClient_(x.cost) + '</span></div>'; }).join('');
+  /* 2026-12-05: 전체 펼치기(처음 3대만 보이고 '전체 n대'), 줄을 누르면 중고 앱 그 기기로 — 수정은 중고 앱에서만 */
+  const rows = hs.all.map(function(x, i){ return '<a class="used-hs-item' + (i >= 3 ? ' more' : '') + '"' + (i >= 3 ? ' hidden' : '') + ' href="' + escapeAttr(USED_APP_ITEM_URL_V58 + encodeURIComponent(x.id)) + '" target="_blank" rel="noopener"><span class="used-hs-name">' + escapeHtml(x.model) + '</span><span class="used-hs-days">' + x.days + '일</span><span class="used-hs-cost">' + formatWonClient_(x.cost) + '</span></a>'; }).join('') +
+    (hs.all.length > 3 ? '<button type="button" class="used-hs-toggle" data-hs-toggle="1">전체 ' + hs.all.length + '대 보기</button>' : '');
   return '<section class="used-section used-high-stock">' +
-    '<div class="used-section-head"><div><div class="used-section-title">고가 장기 재고</div><div class="used-section-sub">지금 재고 · 50만원 이상 · 14일 이상</div></div><div class="used-hs-count">' + hs.count + '대</div></div>' +
+    '<div class="used-section-head"><div><div class="used-section-title">고가 장기 재고</div><div class="used-section-sub">지금 재고 · 50만원 이상 · 30일 이상</div></div><div class="used-hs-count">' + hs.count + '대</div></div>' +
     '<div class="used-hs-sum">원가 합계 <strong>' + formatWonClient_(hs.cost) + '</strong></div>' +
     '<div class="used-hs-list">' + rows + '</div>' +
     '</section>';
@@ -5008,6 +5028,7 @@ function seoulDayOfMonthV37_(){
       render(d){ currentData = d; renderDashboardBaseV49_(d); try { costSimpleV49_(d); } catch (_) {} },
       patchNow(d, a){ nowPatchV49_(d, a); },
       openMore(t){ openMore(t); },
+      highStock(){ return highPriceStockV57_(); },
       renderUsed(d){ currentData = d; renderUsedDashboard(d); },
       renderProfit(d){ currentData = d; renderProfitDashboard(d); },
       closeMore
