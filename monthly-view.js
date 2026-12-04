@@ -9,7 +9,7 @@
      월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav). */
 (() => {
   'use strict';
-  const VER = '20261204-10';
+  const VER = '20261204-11';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null };
 
@@ -438,8 +438,8 @@
       if (core && findRow(S.data.tables['월별요약_표준'], month)) {
         const d = core.server.dashboard(month);
         paint('');
-        if (S.tab === 'used') { core.client.renderUsed(d); wireClicks(); paintNav(d0); return; }
-        if (S.tab === 'profit') { core.client.renderProfit(d); wireClicks(); paintNav(d0); return; }
+        if (S.tab === 'used') { core.client.renderUsed(d); wireClicks(); paintNav(d0); saveSnap(); return; }
+        if (S.tab === 'profit') { core.client.renderProfit(d); wireClicks(); paintNav(d0); saveSnap(); return; }
         core.client.render(d);
         if (d0.isCur) {
           let a = null; try { a = core.server.analysis(month); } catch (e) { console.warn('월간 분석', e); }
@@ -449,7 +449,7 @@
         done = true;
       }
     } catch (e) { console.warn('월간 코어', e); S.coreErr = e; }
-    if (done) { paintNav(d0); return; }
+    if (done) { paintNav(d0); saveSnap(); return; }
     return renderSimple(d0);
   }
 
@@ -487,14 +487,54 @@
     paintNav(d);
   }
 
+  /* ---------- 첫 표시 (깜빡임 방지 · 2026-12-04) ----------
+     원인: 스타일(monthly-view.css)을 받기 전에 '불러오는 중' 화면을 그려 글자만 잠깐 보였고, 코어가 오면 다시 그렸다.
+     고침: 스타일이 오기 전엔 아무것도 안 그린다(스타일은 기기에 저장해 두고 바로 씀).
+           처음 열 때는 마지막으로 그린 화면을 바로 띄우고(없으면 카드 모양 빈 틀), 새 숫자가 오면 조용히 바꾼다.
+           대체 첫 화면(renderSimple)은 코어 실패·새 달 첫날 자료 없음 때만. */
+  const CSS_KEY = 'yes-monthly-css', SNAP_KEY = 'yes-monthly-snap';
+  let cssLoading = null;
+  function ensureCss(){
+    if (S.css) return Promise.resolve(S.css);
+    if (cssLoading) return cssLoading;
+    try { const c = JSON.parse(localStorage.getItem(CSS_KEY) || 'null'); if (c && c.v === VER && c.css) { S.css = c.css; return Promise.resolve(S.css); } } catch (_) {}
+    cssLoading = fetch('monthly-view.css?v=' + VER).then(r => { if (!r.ok) throw new Error('monthly-view.css ' + r.status); return r.text(); }).then(t => {
+      S.css = t; try { localStorage.setItem(CSS_KEY, JSON.stringify({ v: VER, css: t })); } catch (_) {} return t;
+    }).finally(() => { cssLoading = null; });
+    return cssLoading;
+  }
+  function saveSnap(){
+    try { const main = S.root.querySelector('.app'); if (main) localStorage.setItem(SNAP_KEY, JSON.stringify({ v: VER, month: S.month, tab: S.tab, html: main.outerHTML })); } catch (_) {}
+  }
+  function showSnapOrSkeleton(){
+    let snap = null;
+    try { snap = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null'); } catch (_) {}
+    if (snap && snap.v === VER && snap.html && snap.month === curMonth() && snap.tab === (S.tab || 'home')) {
+      S.root.innerHTML = '<style>' + S.css + '</style>' + snap.html;
+      S.root.querySelectorAll('.sheet-backdrop.open').forEach(el => el.classList.remove('open'));
+      return;
+    }
+    paint(skeletonHtml());
+  }
+  function skeletonHtml(){
+    const bar = (w, h) => '<div class="mv-sk" style="width:' + w + ';height:' + (h || 14) + 'px"></div>';
+    const card = (inner) => '<div class="mv-sk-card">' + inner + '</div>';
+    return '<section class="hero"><div class="hero-left">' + bar('46%') + bar('64%', 34) + bar('52%') + '</div></section>' +
+      '<section class="section" id="summary"><div class="section-head">' + bar('30%', 20) + '</div><div class="grid2">' + [1, 2, 3, 4].map(() => card(bar('55%') + bar('70%', 22) + bar('40%'))).join('') + '</div></section>' +
+      '<section class="section" id="board"><div class="section-head">' + bar('34%', 20) + '</div><div class="ops-grid">' + card(bar('50%') + bar('66%', 22)) + card(bar('50%') + bar('66%', 22)) + '</div></section>';
+  }
+
   async function load(force){
     if (S.loading) return S.loading;
     if (!force && S.data && Date.now() - S.at < 60 * 1000) return renderMonth();
-    if (!S.data) paint(loadingHtml());
     S.loading = (async () => {
       try {
-        if (!S.css) S.css = await (await fetch('monthly-view.css?v=' + VER)).text();
-        S.data = await fetchAll();
+        loadCoreScript().catch(() => {});
+        const dataP = fetchAll();
+        dataP.catch(() => {});
+        await ensureCss();
+        if (!S.data) showSnapOrSkeleton();
+        S.data = await dataP;
         S.at = Date.now();
         const seen = {}; S.months = [];
         S.data.tables['월별요약_표준'].forEach(r => { const m = normMonth(r['월']); if (m && !seen[m]) { seen[m] = 1; S.months.push(m); } });
@@ -509,6 +549,7 @@
         await renderMonth();
       } catch (e) {
         const msg = (e && (e.message || e.code)) || String(e);
+        try { await ensureCss(); } catch (_) {}
         paint('<div class="mv-err">월간 자료를 불러오지 못했습니다: ' + escapeHtml(msg) + '<button type="button" id="mv-retry">다시 시도</button></div>');
         const b = S.root && S.root.getElementById('mv-retry'); if (b) b.addEventListener('click', () => load(true));
       } finally { S.loading = null; }
@@ -520,6 +561,7 @@
     S.db = db;
     if (!S.root || S.host !== host) { S.host = host; S.root = host.shadowRoot || host.attachShadow({ mode: 'open' }); }
     if (nav) { S.navEl = nav.monthEl || S.navEl; S.statusEl = nav.statusEl || S.statusEl; }
+    ensureCss().catch(() => {}); loadCoreScript().catch(() => {});
     if (S.months && S.month) paintNav(buildData(S.month));
     return load(!!force);
   }

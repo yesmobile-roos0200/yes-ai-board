@@ -1743,3 +1743,8 @@ body.input-keyboard-open .sheet-panel.input-sheet .form-list::after{
   .used-page > .used-hero{grid-column:1 / -1}
   .profit-page > .profit-summary-card, .profit-page > .profit-summary-bottom{grid-column:1 / -1}
 }
+
+/* 불러오는 동안 카드 모양 빈 틀 — 2026-12-04 */
+.mv-sk{border-radius:8px;margin:6px 0;background:linear-gradient(90deg,#eceae6 0%,#f6f5f2 50%,#eceae6 100%);background-size:200% 100%;animation:mvSk 1.2s ease-in-out infinite}
+.mv-sk-card{border:1px solid var(--line);border-radius:18px;padding:12px;background:var(--card);min-height:84px}
+@keyframes mvSk{0%{background-position:100% 0}100%{background-position:-100% 0}}
