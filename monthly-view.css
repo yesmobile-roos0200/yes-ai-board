@@ -1689,3 +1689,13 @@ body.input-keyboard-open .sheet-panel.input-sheet .form-list::after{
   #board .op-card{min-height:96px}
   .op-value{font-size:26px}
 }
+
+/* 월 이동 (‹ 월 › · 이번 달) — 2026-12-04 추가 */
+.mv-month{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.mv-arrow{width:30px;height:36px;border:1px solid var(--line);background:var(--card);border-radius:14px;color:var(--text);font-size:20px;font-weight:700;line-height:1;cursor:pointer;box-shadow:var(--shadow);padding:0 0 2px}
+.mv-arrow:disabled{opacity:.3;cursor:default}
+.mv-today{height:28px;border:1px solid #ECD2C3;background:#FFF7F1;color:var(--accentStrong);border-radius:14px;padding:0 9px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+.topline{align-items:center}
+.mv-today{margin-top:5px}
+@media (max-width:400px){.hero-value{font-size:27px !important}.mv-arrow{width:26px}}
+@media (min-width:760px){.mv-arrow{width:36px;height:40px}.mv-month{gap:6px}}

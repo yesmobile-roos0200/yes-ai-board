@@ -6,9 +6,9 @@
    스타일은 그림자 DOM 안에서만 적용돼 게시판 화면에 영향이 없다. */
 (() => {
   'use strict';
-  const VER = '20261204-2';
+  const VER = '20261204-3';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
-  const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '' };
+  const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', manual: false, lastDay: '', timer: null };
 
   /* ---------- 공통 (월간 앱과 같은 규칙) ---------- */
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -187,7 +187,8 @@
 
   function buildData(month){
     const T = S.data.tables;
-    const raw = findRow(T['월별요약_표준'], month);
+    let raw = findRow(T['월별요약_표준'], month);
+    if (!raw && month === curMonth()) raw = { '월': month };
     if (!raw) return null;
     const row = applyOverride(T, raw, month);
     const totalProfit = n_(row['이달순이익'] || row['표준순이익']);
@@ -264,8 +265,11 @@
     const opts = months.map(m => '<option value="' + escapeAttr(m) + '"' + (m === S.month ? ' selected' : '') + '>' + escapeHtml(m) + '</option>').join('');
     return '<div class="app"><div class="topbar"><div class="statusbar"></div><div class="topline">' +
       '<div class="left"><div class="titlebox"><div class="title">월간 예스통신</div><div class="meta-row"><div class="sub" id="status-sub"></div></div>' +
+      (S.data && S.month && S.month !== curMonth() ? '<button type="button" class="mv-today" id="mv-today">이번 달로 ›</button>' : '') +
       '<div id="fresh-v48" style="display:none;margin-top:4px;font-size:12px;font-weight:800;align-items:center;gap:6px;flex-wrap:wrap;color:#1E7B3A"></div></div></div>' +
+      '<div class="mv-month"><button type="button" class="mv-arrow" id="mv-prev" aria-label="이전 달"' + (months.indexOf(S.month) <= 0 ? ' disabled' : '') + '>‹</button>' +
       '<div class="month-wrap"><span class="month-icon">▣</span><select class="month-select" id="monthSelect">' + opts + '</select></div>' +
+      '<button type="button" class="mv-arrow" id="mv-next" aria-label="다음 달"' + (months.indexOf(S.month) >= months.length - 1 ? ' disabled' : '') + '>›</button></div>' +
       '</div></div><main class="safe" id="content">' + inner + '</main></div>';
   }
 
@@ -273,8 +277,48 @@
     if (!S.root) return;
     S.root.innerHTML = '<style>' + (S.css || '') + '</style>' + shell(inner);
     const sel = S.root.getElementById('monthSelect');
-    if (sel) sel.addEventListener('change', () => { S.month = sel.value; renderMonth(); });
+    if (sel) sel.addEventListener('change', () => go(sel.value));
+    const pv = S.root.getElementById('mv-prev'), nx = S.root.getElementById('mv-next'), td = S.root.getElementById('mv-today');
+    if (pv) pv.addEventListener('click', () => step(-1));
+    if (nx) nx.addEventListener('click', () => step(1));
+    if (td) td.addEventListener('click', () => go(curMonth()));
+    bindSwipe(S.root.getElementById('content'));
   }
+
+  /* ---------- 월 이동 ---------- */
+  function go(m){
+    if (!m || !S.data || S.months.indexOf(m) < 0 || m === S.month) return;
+    S.month = m; S.manual = m !== curMonth();
+    renderMonth();
+  }
+  function step(dir){ const i = S.months.indexOf(S.month); if (i >= 0) go(S.months[i + dir]); }
+  /* 폰: 본문을 옆으로 밀면 달 이동 (왼쪽으로 밀면 다음 달) */
+  function bindSwipe(el){
+    if (!el) return;
+    let x0 = null, y0 = 0;
+    el.addEventListener('touchstart', (e) => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
+    el.addEventListener('touchend', (e) => {
+      if (x0 === null) return;
+      const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
+    }, { passive: true });
+  }
+  function visible(){ return !!(S.host && !S.host.hidden && document.visibilityState === 'visible'); }
+  /* PC: 키보드 ← → 로 달 이동 (입력칸에 있을 때는 무시) */
+  document.addEventListener('keydown', (e) => {
+    if (!visible() || e.altKey || e.ctrlKey || e.metaKey) return;
+    const tg = e.target && e.target.tagName;
+    if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT' || (e.target && e.target.isContentEditable)) return;
+    if (e.key === 'ArrowLeft') { step(-1); e.preventDefault(); }
+    if (e.key === 'ArrowRight') { step(1); e.preventDefault(); }
+  });
+  /* 날짜가 바뀌었거나(1일이면 새 달) 오래 켜 둔 화면이면 다시 읽는다 */
+  function tick(){
+    if (!visible() || !S.data) return;
+    if (kstYmd(new Date()) !== S.lastDay || Date.now() - S.at > 10 * 60 * 1000) load(true);
+  }
+  document.addEventListener('visibilitychange', tick);
+  setInterval(tick, 60 * 1000);
 
   function loadingHtml(t){ return '<div class="loading"><div class="spinner"></div><div>' + escapeHtml(t || '대시보드 불러오는 중') + '</div></div>'; }
 
@@ -327,10 +371,13 @@
         S.at = Date.now();
         const seen = {}; S.months = [];
         S.data.tables['월별요약_표준'].forEach(r => { const m = normMonth(r['월']); if (m && !seen[m]) { seen[m] = 1; S.months.push(m); } });
-        S.months.sort();
-        let want = S.month;
         const cur = curMonth();
-        if (!want || S.months.indexOf(want) < 0) want = S.months.indexOf(cur) >= 0 ? cur : S.months[S.months.length - 1];
+        if (!seen[cur]) S.months.push(cur);
+        S.months.sort();
+        /* 직접 고른 달이 없으면 늘 이번 달(한국시간) — 1일이 되면 자동으로 새 달 */
+        let want = S.manual ? S.month : cur;
+        if (!want || S.months.indexOf(want) < 0) { want = cur; S.manual = false; }
+        S.lastDay = kstYmd(new Date());
         S.month = want || '';
         await renderMonth();
       } catch (e) {
