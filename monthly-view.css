@@ -1720,9 +1720,9 @@ body.input-keyboard-open .sheet-panel.input-sheet .form-list::after{
 .mv-card:focus-visible{outline:2px solid #334378;outline-offset:2px}
 .used-sync-btn{display:none !important}
 .topbar{padding-top:8px}
-/* 넓은 화면은 게시판 빠른 메뉴처럼 왼쪽 정렬·내용 폭 칩 */
+/* 넓은 화면은 게시판 빠른 메뉴처럼 왼쪽 정렬·내용 폭 칩 (흰 띠 없이 본문 바탕에 바로) */
 @media (min-width:721px){
-  .mv-menu{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px;margin:0 -18px;padding:10px 18px}
+  .mv-menu{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px;margin:0;padding:12px 18px 0;background:transparent;border-bottom:0}
   .mv-card{flex:0 0 auto;height:34px;padding:0 14px;gap:5px;font-size:13.2px}
   .mv-card svg{width:14px;height:14px}
 }
