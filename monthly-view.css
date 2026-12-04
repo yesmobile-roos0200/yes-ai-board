@@ -1758,8 +1758,6 @@ body.input-keyboard-open .sheet-panel.input-sheet .form-list::after{
    · 데스크톱(≥721px)과 다른 탭 레이아웃 규칙은 건드리지 않는다 */
 @media (max-width:720px){
   main.safe{padding-left:0;padding-right:0}
-  /* 카드 안쪽 호흡: 넓어진 만큼 카드 사이 간격을 조금 벌리고, 안쪽 여백은 16px 그대로 둔다 */
-  .section{margin:8px 0}
+  /* 카드 사이(2열 지표) 간격만 살짝 벌려 넓어진 폭에 맞춘다 — 카드 안쪽 16px 여백은 그대로 */
   .grid2{gap:10px}
-  .used-page,.profit-page{gap:9px}
 }
