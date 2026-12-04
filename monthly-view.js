@@ -9,7 +9,7 @@
      월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav). */
 (() => {
   'use strict';
-  const VER = '20261205-1';
+  const VER = '20261205-2';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null };
 
@@ -138,8 +138,11 @@
   async function fetchAll(){
     const db = S.db;
     const curM = curMonth();
-    const liveP = db.rpc('used_live_month_summary', { p_month: curM }).then(r => r, e => ({ error: e }));
-    const retP = pageAll(() => db.from('used_t2_returns').select('id,manage_id,kind,orig_sold_date,return_date,sold_price,buy_price,recovered').order('id', { ascending: true })).catch(e => { console.warn('월간 반품 기록', e); return null; });
+    /* 중고 담당 래퍼(2026-12-05): used_t2_month_live = 이번 달 요약(jsonb), used_t2_returns_month = 그 달 반품·교환. 기준값은 used_t2_settings 'highage' */
+    const liveP = db.rpc('used_t2_month_live', { p_month: curM }).then(r => r, e => ({ error: e }));
+    const retOne = (m) => db.rpc('used_t2_returns_month', { p_month: m }).then(r => { if (r.error) throw r.error; return r.data || []; });
+    const retP = Promise.all([retOne(prevMonthOf(curM)), retOne(curM)]).then(([a, b]) => { const seen = {}; return a.concat(b).filter(x => x && !seen[x.id] && (seen[x.id] = 1)); }).catch(e => { console.warn('월간 반품 기록', e); return null; });
+    const hsP = db.from('used_t2_settings').select('value').eq('key', 'highage').limit(1).then(r => { try { const v = r.data && r.data[0] && r.data[0].value; const o = typeof v === 'string' ? JSON.parse(v) : v; return (o && o.price && o.days) ? { price: Number(o.price), days: Number(o.days) } : null; } catch (_) { return null; } }, () => null);
     const [hd, rows, rn, items, cash] = await Promise.all([
       db.from('monthly_t1_sheets').select('sheet,headers'),
       pageAll(() => db.from('monthly_t1_rows').select('sheet,row_no,cells').order('sheet', { ascending: true }).order('row_no', { ascending: true })),
@@ -153,8 +156,10 @@
     const raw = {}; (hd.data || []).forEach(r => { raw[r.sheet] = { headers: (r.headers || []).map(h => String(h === null || h === undefined ? '' : h).trim()), rows: [] }; });
     rows.forEach(r => { if (raw[r.sheet]) raw[r.sheet].rows.push(r.cells || []); });
     const live = await liveP, rets = await retP;
+    S.highAge = await hsP;
     S.usedReturns = rets || [];
-    S.live = (!live.error && live.data && live.data[0]) ? live.data[0] : null;
+    const ld = live.error ? null : (Array.isArray(live.data) ? live.data[0] : live.data);
+    S.live = (ld && ld.total_income_after_returns !== undefined) ? ld : null;
     S.liveErr = live.error ? ((live.error.message || String(live.error))) : (S.live ? '' : '자료 없음');
     S.liveAt = S.live ? Date.now() : 0;
     S.liveApplied = applyLiveUsed(raw, S.live, curM);
@@ -317,7 +322,7 @@
     return coreLoading;
   }
   function getCore(){
-    if (!S.core && window.YesMonthlyCore) S.core = window.YesMonthlyCore({ sheets: S.raw, usedItems: S.usedItems, usedCash: S.usedCash, usedReturns: S.usedReturns, get seenHighStock(){ return seenHs(); }, root: S.root });
+    if (!S.core && window.YesMonthlyCore) S.core = window.YesMonthlyCore({ sheets: S.raw, usedItems: S.usedItems, usedCash: S.usedCash, usedReturns: S.usedReturns, highAge: S.highAge, get seenHighStock(){ return seenHs(); }, root: S.root });
     return S.core;
   }
   /* 원본 화면의 onclick="openMore('x')" 를 그림자 DOM 안에서 동작하게 바꾼다 */
