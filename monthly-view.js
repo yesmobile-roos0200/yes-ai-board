@@ -6,7 +6,7 @@
    스타일은 그림자 DOM 안에서만 적용돼 게시판 화면에 영향이 없다. */
 (() => {
   'use strict';
-  const VER = '20261204-1';
+  const VER = '20261204-2';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '' };
 
