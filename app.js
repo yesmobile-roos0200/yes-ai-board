@@ -784,6 +784,7 @@
     if (state.view === 'archive') return '자료실';
     if (state.view === 'lines') return '회선';
     if (state.view === 'issues') return '일정';
+    if (state.view === 'monthly') return '월간';
     if (state.view === 'detail') return '글 읽기';
     if (state.view === 'write') return '글쓰기';
     return '대시보드';
@@ -824,6 +825,8 @@
     if (linesView) linesView.hidden = v !== 'lines';
     const issView = $('#view-issues');
     if (issView) issView.hidden = v !== 'issues';
+    const monView = $('#view-monthly');
+    if (monView) monView.hidden = v !== 'monthly';
     $('#view-detail').hidden = v !== 'detail';
     $('#view-write').hidden = v !== 'write';
     const bar = $('.board-toolbar');
@@ -919,12 +922,14 @@
     const archOn = state.view === 'archive';
     const linesOn = state.view === 'lines';
     const issOn = state.view === 'issues';
+    const monOn = state.view === 'monthly';
     /* 2026-11-28 펨코 스타일: 윗줄 = 큰 기능(진한 강조 칩), 아랫줄 = 말머리(연한 테두리 칩) — 2026-11-29 S27 네이비 */
     const mainParts = [
       { key: 'all', label: '전체 글', on: listOn },
       { key: 'archive', label: '자료실', on: archOn },
       { key: 'lines', label: '회선', on: linesOn },
-      { key: 'issues', label: '일정', on: issOn }
+      { key: 'issues', label: '일정', on: issOn },
+      { key: 'monthly', label: '월간', on: monOn }
     ].map((d) => `<button type="button" class="chip chip-main${d.on ? ' on' : ''}" data-nav="${d.key}" aria-pressed="${d.on}">${d.label}</button>`);
     const catParts = CATEGORIES.map((c) => {
       const on = state.view === 'list' && state.category === c;
@@ -2712,6 +2717,19 @@
     });
   }
 
+  /* ---------- 월간 (#/monthly) ----------
+     2026-12-04 사장님 요청: 일정 옆 '월간' 탭. 읽기 전용 · 화면과 계산은 monthly-view.js 에 따로 둔다. */
+  async function loadMonthly(force) {
+    showView('monthly');
+    const host = $('#view-monthly');
+    if (!host) return;
+    if (DEMO || !window.YesMonthly) {
+      host.innerHTML = '<p class="muted" style="padding:16px">' + (DEMO ? '체험 모드에서는 월간 화면을 볼 수 없습니다.' : '월간 화면을 불러오지 못했습니다. 새로고침해 주세요.') + '</p>';
+      return;
+    }
+    await window.YesMonthly.show(db, host, !!force);
+  }
+
   /* ---------- 일정 (#/issues) ----------
      러버를 yescom-game-hq /missions(진행 중) · /history(완료 기록)를 게시판 안으로 옮겼다.
      DB는 같은 Supabase 프로젝트(`mveldownctofvhwcgnzz`)의 `issues`를 그대로 쓴다 — 새 테이블·복제 없음.
@@ -3722,6 +3740,12 @@
       return;
     }
 
+    /* #/monthly = 월간 — 월간 예스통신 첫 화면(읽기 전용). 화면 코드는 monthly-view.js */
+    if (path === '/monthly' || path === '/monthly/') {
+      await loadMonthly();
+      return;
+    }
+
     /* #/list?q=검색어 = 상단 통합검색 결과 (제목·내용) */
     if (path === '/list' || path === '/list/') {
       const q = sanitizeTerm(params.get('q') || '');
@@ -3864,6 +3888,12 @@
         if (state.view === 'issues') { loadIssues(true); return; }
         location.hash = '#/issues';
         if (location.hash === before) loadIssues();
+        return;
+      }
+      if (nav === 'monthly') {
+        if (state.view === 'monthly') { loadMonthly(true); return; }
+        location.hash = '#/monthly';
+        if (location.hash === before) loadMonthly();
         return;
       }
       if (nav === 'all') {

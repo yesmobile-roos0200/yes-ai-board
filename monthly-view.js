@@ -1,0 +1,352 @@
+/* 예스AI 게시판 — 월간 탭 (#/monthly) · 2026-12-04 추가 · 읽기 전용
+   월간 예스통신 앱(웹앱 185) 첫 화면(이달 순이익 ~ 일일수익·일일비용)을 같은 모양·같은 계산으로 보여 준다.
+   자료: monthly_t1_* (월간 시트 복사본 · 'Apps Script 월간 DB복사'가 10분마다 갱신)
+         used_t2_items · used_t2_cash (중고 DB · 이번 달 '지난달 같은 기간' 비교만)
+   쓰기 없음. 게시판 app.js 와는 window.YesMonthly.show(db, host) 하나로만 연결한다.
+   스타일은 그림자 DOM 안에서만 적용돼 게시판 화면에 영향이 없다. */
+(() => {
+  'use strict';
+  const VER = '20261204-1';
+  const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
+  const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '' };
+
+  /* ---------- 공통 (월간 앱과 같은 규칙) ---------- */
+  const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  function escapeHtml(v){ return String(v ?? '').replace(/[&<>"']/g, s => ESC[s]); }
+  function escapeAttr(v){ return escapeHtml(v).replace(/`/g,'&#96;'); }
+  function n_(v){ if (v === null || v === undefined || v === '') return 0; return Number(String(v).replace(/,/g, '').replace(/원/g, '').replace(/대/g, '').replace(/건/g, '').replace(/개/g, '').trim()) || 0; }
+  function roundWon_(v){ const n = n_(v); return n < 0 ? -Math.round(Math.abs(n)) : Math.round(n); }
+  function formatWon_(v){ return roundWon_(v).toLocaleString('ko-KR') + '원'; }
+  function formatSignedWon_(v){ const n = roundWon_(v); if (n > 0) return '+' + n.toLocaleString('ko-KR') + '원'; if (n < 0) return n.toLocaleString('ko-KR') + '원'; return '+0원'; }
+  function formatWonClient_(n){ return (Math.round(Number(n) || 0)).toLocaleString('ko-KR') + '원'; }
+  function nowSignedV49_(n){ n = Math.round(Number(n) || 0); return (n > 0 ? '+' : (n < 0 ? '-' : '')) + formatWonClient_(Math.abs(n)); }
+  function nowMdV49_(ymd){ const s = String(ymd || ''); return s.length >= 10 ? (Number(s.slice(5,7)) + '/' + Number(s.slice(8,10))) : ''; }
+
+  /* 한국시간 기준 날짜 조각 */
+  function kst(d){
+    const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(d);
+    const g = (t) => (p.find(x => x.type === t) || {}).value || '';
+    return { y: g('year'), m: g('month'), d: g('day'), hh: g('hour'), mi: g('minute'), ss: g('second') };
+  }
+  function kstYmd(d){ const k = kst(d); return k.y + '-' + k.m + '-' + k.d; }
+  function curMonth(){ return kstYmd(new Date()).slice(0, 7); }
+  /* 시트 칸 → 'yyyy-MM' (날짜 칸은 복사 때 UTC 문자열이 되므로 한국시간으로 되돌린다) */
+  function normMonth(v){
+    if (v === null || v === undefined || v === '') return '';
+    const s = String(v).trim();
+    if (/^\d{4}-\d{2}-\d{2}T/.test(s)) { const d = new Date(s); return isNaN(d) ? '' : kstYmd(d).slice(0, 7); }
+    const m = s.match(/^(\d{4})[-.\/년\s]*(\d{1,2})/);
+    return m ? m[1] + '-' + String(Number(m[2])).padStart(2, '0') : '';
+  }
+  function toDate(v){ if (!v) return null; const d = new Date(v); return isNaN(d) ? null : d; }
+  function prevMonthOf(m){ const y = Number(m.slice(0, 4)), mm = Number(m.slice(5, 7)); return mm === 1 ? (y - 1) + '-12' : y + '-' + String(mm - 1).padStart(2, '0'); }
+
+  /* ---------- 카드 (월간 앱 index.html 원본 그대로) ---------- */
+  function solidKpiIcon_(detailKey){
+    const icons = {
+      postpaid: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.2c0-1.1 2.2-2 4.9-2s4.9.9 4.9 2-2.2 2-4.9 2-4.9-.9-4.9-2Zm0 2.15c.9.8 2.65 1.35 4.9 1.35s4-.55 4.9-1.35v1.55c0 1.1-2.2 2-4.9 2S5 17 5 15.9v-1.55Zm0 3.65c.9.8 2.65 1.35 4.9 1.35s4-.55 4.9-1.35v.55c0 1.1-2.2 2-4.9 2S5 19.65 5 18.55V18Zm9-13.8 5.7 5.7a2.2 2.2 0 0 1 0 3.1l-3 3c-.15-.2-.32-.38-.52-.55v-3.25c0-2.05-2.75-3.5-6.28-3.5-.43 0-.85.02-1.25.06L12.9 4.5a.8.8 0 0 1 1.1-.3Zm2.35 3.1a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5Z" fill="currentColor"></path></svg>',
+      used: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.7 3h6.6A2.7 2.7 0 0 1 16 5.7v7.7a2.7 2.7 0 0 1-2.7 2.7H6.7A2.7 2.7 0 0 1 4 13.4V5.7A2.7 2.7 0 0 1 6.7 3Zm1.1 2.25a.65.65 0 0 0-.65.65v7.25c0 .36.29.65.65.65h4.4c.36 0 .65-.29.65-.65V5.9a.65.65 0 0 0-.65-.65H7.8Zm8.15 9.05c0-.85 1.55-1.55 3.45-1.55s3.45.7 3.45 1.55-1.55 1.55-3.45 1.55-3.45-.7-3.45-1.55Zm0 1.8c.66.58 1.9.95 3.45.95s2.79-.37 3.45-.95v1.25c0 .85-1.55 1.55-3.45 1.55s-3.45-.7-3.45-1.55V16.1Zm0 2.95c.66.58 1.9.95 3.45.95s2.79-.37 3.45-.95v.25c0 .85-1.55 1.55-3.45 1.55s-3.45-.7-3.45-1.55v-.25Z" fill="currentColor"></path></svg>',
+      fixed: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 2.8h11.6A1.2 1.2 0 0 1 19 4v15.9a.9.9 0 0 1-1.33.8L15.5 19.6l-2.18 1.1a.72.72 0 0 1-.64 0l-2.18-1.1-2.17 1.1a.9.9 0 0 1-1.33-.8V4a1.2 1.2 0 0 1 1.2-1.2Zm2.1 4.1v1.7h7.4V6.9H8.3Zm0 4v1.7h7.4v-1.7H8.3Zm0 4v1.7h5.4v-1.7H8.3Z" fill="currentColor"></path></svg>',
+      variable: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 5h15.6A2.2 2.2 0 0 1 22 7.2v9.6a2.2 2.2 0 0 1-2.2 2.2H4.2A2.2 2.2 0 0 1 2 16.8V7.2A2.2 2.2 0 0 1 4.2 5Zm0 2.3v2.25H22V7.3H4.2Zm2.1 6.05A1.1 1.1 0 0 0 5.2 14.4v.1a1.1 1.1 0 0 0 1.1 1.1h3a1.1 1.1 0 0 0 1.1-1.1v-.1a1.1 1.1 0 0 0-1.1-1.1h-3Zm7 0A1.1 1.1 0 0 0 12.2 14.4v.1a1.1 1.1 0 0 0 1.1 1.1h4.4a1.1 1.1 0 0 0 1.1-1.1v-.1a1.1 1.1 0 0 0-1.1-1.1h-4.4Z" fill="currentColor"></path></svg>'
+    };
+    return icons[detailKey] || '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z" fill="currentColor"></path></svg>';
+  }
+  function stat(color, icon, title, value, meta, detailKey){
+    const valueCls = String(value || '').trim().startsWith('-') ? ' neg' : '';
+    const tone = (detailKey === 'postpaid' || detailKey === 'used') ? 'income' : ((detailKey === 'fixed' || detailKey === 'variable') ? 'expense' : 'neutral');
+    const cardTone = tone !== 'neutral' ? ' ' + tone : '';
+    const iconTone = tone !== 'neutral' ? tone : color;
+    const iconHtml = solidKpiIcon_(detailKey);
+    return `<article class="stat-card${cardTone}"><button class="more-mini" type="button">더보기</button><div class="stat-top"><div class="ico ${escapeAttr(iconTone)}">${iconHtml}</div><div class="stat-title">${escapeHtml(title)}</div></div><div class="stat-value${valueCls}">${escapeHtml(value)}</div><div class="stat-meta">${meta}</div></article>`;
+  }
+  function op(icon, name, value){
+    const cls = String(value).trim().startsWith('-') ? 'neg' : '';
+    const tone = /비용|지출|매입/.test(String(name || '')) ? 'expense' : 'income';
+    return `<article class="op-card ${tone}"><div class="op-title"><span>${icon}</span><span>${escapeHtml(name)}</span></div><div class="op-value ${cls}">${escapeHtml(value)}</div></article>`;
+  }
+  function heroSplit(d){
+    const p = Number(d.postpaidTotal || 0), u = Number(d.usedTotal || 0), total = p + u;
+    if(p > 0 && u > 0 && total > 0){
+      const pp = Math.round((p / total) * 100); const up = 100 - pp;
+      return `<div class="hero-donut"><div class="donut" style="background:conic-gradient(var(--income) 0 ${pp}%, var(--expense) ${pp}% 100%)"></div><div class="donut-legend"><div><span class="dot blue"></span>후불 ${pp}%</div><div><span class="dot green"></span>중고 ${up}%</div></div></div>`;
+    }
+    let label = p < 0 && u > 0 ? '중고 보전' : (u < 0 && p > 0 ? '후불 보전' : '수익구조');
+    let usedLine = `중고 ${escapeHtml(d.usedTotalText)}`;
+    if(d.usedLinkMissing && u === 0){ label = p > 0 ? '후불 중심' : '중고 연동 전'; usedLine = '중고 연동 전'; }
+    return `<div class="split-note"><strong>${escapeHtml(label)}</strong><div>후불 ${escapeHtml(d.postpaidTotalText)}</div><div>${usedLine}</div></div>`;
+  }
+  function formatTopSyncTime_(value){
+    const dt = parseTopSyncDate_(value);
+    if(!dt) return '';
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const day = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+    const diff = Math.round((today - day) / 86400000);
+    const hm = `${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`;
+    if(diff === 0) return `오늘 ${hm}`;
+    if(diff === 1) return `어제 ${hm}`;
+    return `${String(dt.getMonth()+1).padStart(2,'0')}/${String(dt.getDate()).padStart(2,'0')} ${hm}`;
+  }
+  function parseTopSyncDate_(value){
+    const s = String(value || '').trim();
+    if(!s || s === '-') return null;
+    let m = s.match(/(\d{4})[.\/-](\d{1,2})[.\/-](\d{1,2}).*?(\d{1,2}):(\d{2})/);
+    if(m) return new Date(Number(m[1]), Number(m[2])-1, Number(m[3]), Number(m[4]), Number(m[5]));
+    m = s.match(/(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일.*?(\d{1,2}):(\d{2})/);
+    if(m) return new Date(Number(m[1]), Number(m[2])-1, Number(m[3]), Number(m[4]), Number(m[5]));
+    m = s.match(/(\d{1,2})[\/-](\d{1,2}).*?(\d{1,2}):(\d{2})/);
+    if(m){
+      const now = new Date();
+      return new Date(now.getFullYear(), Number(m[1])-1, Number(m[2]), Number(m[3]), Number(m[4]));
+    }
+    m = s.match(/(\d{1,2}):(\d{2})/);
+    if(m){
+      const now = new Date();
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number(m[1]), Number(m[2]));
+    }
+    const dt = new Date(s);
+    return isNaN(dt.getTime()) ? null : dt;
+  }
+  function isTopSyncStale_(value){
+    const dt = parseTopSyncDate_(value);
+    if(!dt) return false;
+    return (Date.now() - dt.getTime()) > 48 * 60 * 60 * 1000;
+  }
+  function rangeType_(month){
+    if (month >= '2024-07' && month <= '2025-12') return 'real';
+    if (month >= '2026-01' && month <= '2026-04') return 'blank';
+    if (month === '2026-05') return 'transition';
+    if (month >= '2026-06') return 'live';
+    return '';
+  }
+
+  /* ---------- 자료 읽기 ---------- */
+  async function fetchAll(){
+    const db = S.db;
+    const [hd, rw, rn] = await Promise.all([
+      db.from('monthly_t1_sheets').select('sheet,headers').in('sheet', SHEETS),
+      db.from('monthly_t1_rows').select('sheet,row_no,cells').in('sheet', SHEETS).order('row_no', { ascending: true }).range(0, 4999),
+      db.from('monthly_t1_runs').select('snapshot_at,finished_at').order('id', { ascending: false }).limit(1)
+    ]);
+    const err = hd.error || rw.error || rn.error;
+    if (err) throw err;
+    const heads = {}; (hd.data || []).forEach(r => { heads[r.sheet] = (r.headers || []).map(h => String(h || '').trim()); });
+    const tables = {}; SHEETS.forEach(s => { tables[s] = []; });
+    (rw.data || []).forEach(r => {
+      const h = heads[r.sheet] || []; const o = {};
+      h.forEach((k, i) => { if (k) o[k] = r.cells[i]; });
+      tables[r.sheet].push(o);
+    });
+    const run = (rn.data || [])[0] || null;
+    return { tables, runAt: run ? (run.finished_at || run.snapshot_at) : null };
+  }
+
+  /* 이번 달만: 중고·현금 '지난달 같은 기간(1일~어제)' 비교 — 월간 앱 appGetNowAnalysisCoreV52_ 와 같은 기준 */
+  async function fetchCompare(month){
+    const todayStr = kstYmd(new Date());
+    if (todayStr.slice(0, 7) !== month) return null;
+    const y = Number(month.slice(0, 4)), m = Number(month.slice(5, 7));
+    const completed = Number(todayStr.slice(8, 10)) - 1;
+    const prevMonth = prevMonthOf(month);
+    const prevDays = new Date(m === 1 ? y - 1 : y, m === 1 ? 12 : m - 1, 0).getDate();
+    const upto = Math.min(completed, prevDays);
+    if (upto < 1) return null;
+    const from = prevMonth + '-01', to = month + '-' + String(new Date(y, m, 0).getDate()).padStart(2, '0');
+    const [it, ca] = await Promise.all([
+      S.db.from('used_t2_items').select('sold_date,sold_price,buy_price,margin_sheet').eq('status', '판매완료').gte('sold_date', from).lte('sold_date', to).range(0, 9999),
+      S.db.from('used_t2_cash').select('cash_date,amount,status').gte('cash_date', from).lte('cash_date', to).range(0, 9999)
+    ]);
+    if (it.error || ca.error) throw (it.error || ca.error);
+    const sum = (ym) => {
+      let t = 0;
+      (it.data || []).forEach(r => { const d = String(r.sold_date || ''); if (d.slice(0, 7) !== ym || Number(d.slice(8, 10)) > upto) return; t += (r.margin_sheet !== null && r.margin_sheet !== undefined && r.margin_sheet !== '') ? n_(r.margin_sheet) : (n_(r.sold_price) - n_(r.buy_price)); });
+      (ca.data || []).forEach(r => { const st = String(r.status || '정상').trim() || '정상'; if (st !== '정상') return; const d = String(r.cash_date || ''); if (d.slice(0, 7) !== ym || Number(d.slice(8, 10)) > upto) return; t += n_(r.amount); });
+      return t;
+    };
+    return { upto, diff: sum(month) - sum(prevMonth) };
+  }
+
+  /* ---------- 계산 (월간 앱 Code.gs 와 같은 순서) ---------- */
+  function findRow(rows, month){ for (let i = 0; i < rows.length; i++) if (normMonth(rows[i]['월']) === month) return rows[i]; return null; }
+  function lastRow(rows, month){ for (let i = rows.length - 1; i >= 0; i--) if (normMonth(rows[i]['월']) === month) return rows[i]; return null; }
+
+  /* applyStandardManualOverrideToRow_ */
+  function applyOverride(T, row, month){
+    const base = Object.assign({}, row || {});
+    const ov = lastRow(T['표준수정_수동입력'], month);
+    if (!ov) return base;
+    const en = String(ov['적용여부'] || '').trim().toUpperCase();
+    if (en === 'N' || en === 'FALSE' || en === '미적용') return base;
+    const fields = [];
+    const ap = (ik, rk, abs) => { const raw = ov[ik]; if (raw === null || raw === undefined || String(raw).trim() === '') return; base[rk] = abs ? Math.abs(n_(raw)) : n_(raw); fields.push(rk); };
+    ap('중고판매대수_수동', '중고판매대수', false); ap('중고판매금액_수동', '이달판매', true); ap('중고매입수량_수동', '중고매입수량', false);
+    ap('중고매입금액_수동', '이달매입', true); ap('재고수량_수동', '재고수량', false); ap('재고원가_수동', '재고원가', true);
+    if (fields.indexOf('중고판매대수') >= 0) base['총판매대수'] = n_(base['후불판매대수']) + n_(base['중고판매대수']);
+    return base;
+  }
+
+  function buildData(month){
+    const T = S.data.tables;
+    const raw = findRow(T['월별요약_표준'], month);
+    if (!raw) return null;
+    const row = applyOverride(T, raw, month);
+    const totalProfit = n_(row['이달순이익'] || row['표준순이익']);
+    const postpaidTotal = n_(row['후불수익']);
+    const usedTotal = n_(row['중고수익']);
+    const fixedExpense = Math.abs(n_(row['고정비용']));
+    const variableExpense = Math.abs(n_(row['변동지출']));
+    const postpaidCount = n_(row['후불판매대수']);
+    const usedCount = n_(row['중고판매대수']);
+    const isCur = month === curMonth();
+    const basis = isCur ? Math.max(1, Number(kstYmd(new Date()).slice(8, 10)) || 1) : 0;
+    const dailySales = basis > 0 ? roundWon_((postpaidTotal + usedTotal) / basis) : n_(row['일일수익']);
+    const dailyCost = basis > 0 ? roundWon_((fixedExpense + variableExpense) / basis) : n_(row['일일비용']);
+    /* 전월 대비 (getStandardMonthlyActualProfitCompare_) */
+    const pm = prevMonthOf(month);
+    const prevRaw = findRow(T['월별요약_표준'], pm);
+    let diff = 0;
+    if (prevRaw) { const pr = applyOverride(T, prevRaw, pm); diff = totalProfit - n_(pr['이달순이익'] || pr['표준순이익']); }
+    /* 월마감 상태 (getMonthCloseStatus_) */
+    const cl = lastRow(T['월마감스냅샷'], month);
+    const closeStatus = cl ? { status: String(cl['마감상태'] || '').trim() || '미마감', totalProfit: n_(cl['당월순익']) } : { status: '미마감', totalProfit: 0 };
+    /* 중고 동기화 시각 (중고앱연동 · 동기화시간) */
+    const ul = findRow(T['중고앱연동'], month);
+    let syncTime = '';
+    if (ul) { const d = toDate(ul['동기화시간']); if (d) { const k = kst(d); syncTime = k.m + '/' + k.d + ' ' + k.hh + ':' + k.mi + ':' + k.ss; } }
+    /* 후불 최종 입력일 (저장로그 · 이번 달만) */
+    let postpaidLastInput = '';
+    if (isCur) {
+      const L = T['저장로그'];
+      for (let i = L.length - 1; i >= 0; i--) {
+        const r = L[i];
+        if (normMonth(r['월']) !== month || String(r['입력그룹'] || '').trim() !== '후불') continue;
+        const res = String(r['결과'] || '').trim(); if (res && res !== '성공') continue;
+        const d = toDate(r['저장시간']); if (d) { postpaidLastInput = kstYmd(d); break; }
+      }
+    }
+    return {
+      month, isCur, totalProfit, totalProfitText: formatWon_(totalProfit), profitDiff: diff, profitDiffText: formatSignedWon_(diff),
+      postpaidTotal, postpaidTotalText: formatWon_(postpaidTotal), usedTotal, usedTotalText: formatWon_(usedTotal), usedLinkMissing: false,
+      fixedExpenseText: formatWon_(fixedExpense), variableExpenseText: formatWon_(variableExpense),
+      postpaidCountText: postpaidCount + '대', usedCountText: usedCount + '대',
+      dailyProfitText: formatWon_(dailySales), dailyCostText: formatWon_(dailyCost),
+      monthCloseStatus: closeStatus, syncTime, postpaidLastInput
+    };
+  }
+
+  /* ---------- 화면 ---------- */
+  function recordDiffLine(d){
+    const st = d.monthCloseStatus || {};
+    if (st.status !== '기록') return '';
+    const diff = Math.round((Number(d.totalProfit) || 0) - (Number(st.totalProfit) || 0));
+    if (!diff) return '';
+    return '<div class="hero-meta">기록 대비 ' + (diff > 0 ? '+' : '-') + formatWonClient_(Math.abs(diff)) + '</div>';
+  }
+  function topLine(d){
+    if (d.isCur) {
+      const at = S.data.runAt ? new Date(S.data.runAt) : null;
+      if (!at) return { fresh: '', sub: '중고 동기화: 기록 없음' };
+      const k = kst(at);
+      return { fresh: '최신 확인 ' + k.hh + ':' + k.mi + (d.postpaidLastInput ? ' · 후불 입력 ' + nowMdV49_(d.postpaidLastInput) : ''), sub: '' };
+    }
+    const t = rangeType_(d.month);
+    const nowText = formatTopSyncTime_(new Date().toString());
+    if (t === 'real') return { sub: nowText ? '화면 데이터: ' + nowText + ' · 확정완료' : '화면 데이터: 확정완료' };
+    if (t === 'blank') return { sub: '공백구간 · 통계 제외' };
+    if (t === 'transition') return { sub: nowText ? '화면 데이터: ' + nowText + ' · 확인완료' : '화면 데이터: 확인완료' };
+    const timeText = formatTopSyncTime_(d.syncTime);
+    if (!timeText) return { sub: '중고 동기화: 기록 없음' };
+    return { sub: '중고 동기화: ' + timeText + ' · ' + (isTopSyncStale_(d.syncTime) ? '지연' : '성공') };
+  }
+
+  function shell(inner){
+    const months = S.data ? S.months : [];
+    const opts = months.map(m => '<option value="' + escapeAttr(m) + '"' + (m === S.month ? ' selected' : '') + '>' + escapeHtml(m) + '</option>').join('');
+    return '<div class="app"><div class="topbar"><div class="statusbar"></div><div class="topline">' +
+      '<div class="left"><div class="titlebox"><div class="title">월간 예스통신</div><div class="meta-row"><div class="sub" id="status-sub"></div></div>' +
+      '<div id="fresh-v48" style="display:none;margin-top:4px;font-size:12px;font-weight:800;align-items:center;gap:6px;flex-wrap:wrap;color:#1E7B3A"></div></div></div>' +
+      '<div class="month-wrap"><span class="month-icon">▣</span><select class="month-select" id="monthSelect">' + opts + '</select></div>' +
+      '</div></div><main class="safe" id="content">' + inner + '</main></div>';
+  }
+
+  function paint(inner){
+    if (!S.root) return;
+    S.root.innerHTML = '<style>' + (S.css || '') + '</style>' + shell(inner);
+    const sel = S.root.getElementById('monthSelect');
+    if (sel) sel.addEventListener('change', () => { S.month = sel.value; renderMonth(); });
+  }
+
+  function loadingHtml(t){ return '<div class="loading"><div class="spinner"></div><div>' + escapeHtml(t || '대시보드 불러오는 중') + '</div></div>'; }
+
+  async function renderMonth(){
+    const d = buildData(S.month);
+    if (!d) { paint('<div class="mv-err">이 달 자료가 없습니다</div>'); return; }
+    if (d.isCur) {
+      try { d.compare = await fetchCompare(d.month); } catch (e) { d.compare = null; d.compareFailed = true; }
+    }
+    if (S.month !== d.month) return;
+    const profitClass = d.profitDiff >= 0 ? 'pos' : 'neg';
+    const label = d.isCur && !d.compareFailed ? '현재 입력 기준 순이익' : '이달 순이익';
+    let meta = '전월 대비 <span class="' + profitClass + '">' + escapeHtml(d.profitDiffText) + '</span>';
+    if (d.isCur && !d.compareFailed) {
+      const c = d.compare;
+      meta = c ? ('중고·현금 지난달 1~' + c.upto + '일보다 <span class="' + (c.diff >= 0 ? 'pos' : 'neg') + '">' + escapeHtml(nowSignedV49_(c.diff)) + '</span>') : '';
+    }
+    paint(`
+    <section class="hero">
+      <div class="hero-left"><div class="hero-label">${label}</div><div class="hero-value">${escapeHtml(d.totalProfitText)}</div><div class="hero-meta">${meta}</div>${recordDiffLine(d)}</div>
+      ${heroSplit(d)}
+    </section>
+    <section class="section" id="summary">
+      <div class="section-head"><div><div class="section-title">핵심 지표</div></div><button class="more-btn" type="button">더보기</button></div>
+      <div class="grid2">
+        ${stat('income','money','후불수익',d.postpaidTotalText,'판매 '+escapeHtml(d.postpaidCountText),'postpaid')}
+        ${stat('income','money-phone','중고+현금수익',d.usedTotalText,d.usedLinkMissing ? '연동 전' : '판매 '+escapeHtml(d.usedCountText),'used')}
+        ${stat('expense','receipt','고정비용',d.fixedExpenseText,'자동이체·이자 등','fixed')}
+        ${stat('expense','card','변동지출',d.variableExpenseText,'가개통·식대 등','variable')}
+      </div>
+    </section>
+    <section class="section" id="board">
+      <div class="section-head"><div><div class="section-title">월 매장 현황</div></div></div>
+      <div class="ops-grid">${op('↗','일일수익',d.dailyProfitText)}${op('↘','일일비용',d.dailyCostText)}</div>
+    </section>`);
+    const tl = topLine(d);
+    const sub = S.root.getElementById('status-sub'), fr = S.root.getElementById('fresh-v48');
+    if (tl.fresh) { sub.style.display = 'none'; fr.textContent = tl.fresh; fr.style.display = 'flex'; }
+    else { sub.textContent = tl.sub || ''; }
+  }
+
+  async function load(force){
+    if (S.loading) return S.loading;
+    if (!force && S.data && Date.now() - S.at < 60 * 1000) return renderMonth();
+    if (!S.data) paint(loadingHtml());
+    S.loading = (async () => {
+      try {
+        if (!S.css) S.css = await (await fetch('monthly-view.css?v=' + VER)).text();
+        S.data = await fetchAll();
+        S.at = Date.now();
+        const seen = {}; S.months = [];
+        S.data.tables['월별요약_표준'].forEach(r => { const m = normMonth(r['월']); if (m && !seen[m]) { seen[m] = 1; S.months.push(m); } });
+        S.months.sort();
+        let want = S.month;
+        const cur = curMonth();
+        if (!want || S.months.indexOf(want) < 0) want = S.months.indexOf(cur) >= 0 ? cur : S.months[S.months.length - 1];
+        S.month = want || '';
+        await renderMonth();
+      } catch (e) {
+        const msg = (e && (e.message || e.code)) || String(e);
+        paint('<div class="mv-err">월간 자료를 불러오지 못했습니다: ' + escapeHtml(msg) + '<button type="button" id="mv-retry">다시 시도</button></div>');
+        const b = S.root && S.root.getElementById('mv-retry'); if (b) b.addEventListener('click', () => load(true));
+      } finally { S.loading = null; }
+    })();
+    return S.loading;
+  }
+
+  function show(db, host, force){
+    S.db = db;
+    if (!S.root || S.host !== host) { S.host = host; S.root = host.shadowRoot || host.attachShadow({ mode: 'open' }); }
+    return load(!!force);
+  }
+
+  window.YesMonthly = { show, version: VER };
+})();

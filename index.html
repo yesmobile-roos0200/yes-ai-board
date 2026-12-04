@@ -382,6 +382,9 @@
       <p class="ln-foot" id="iss-foot"></p>
     </div>
 
+    <!-- 월간 (#/monthly) — 2026-12-04 추가 · 읽기 전용 · monthly-view.js -->
+    <div id="view-monthly" hidden></div>
+
     <!-- 목록 -->
     <div id="view-list">
       <div class="list-filters" id="list-filters" role="group" aria-label="상태·담당 필터">
@@ -770,7 +773,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="demo.js?v=20261203-2"></script>
-<script src="app.js?v=20261203-3"></script>
+<script src="monthly-view.js?v=20261204-1"></script>
+<script src="app.js?v=20261204-1"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')
