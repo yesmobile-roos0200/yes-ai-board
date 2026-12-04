@@ -812,8 +812,28 @@
     const boardOn = !!(board && !board.hidden);
     const hide = !boardOn || state.view === 'write';
     nav.hidden = hide;
-    if (hide) { setNav(false); return; }
+    if (hide) { setNav(false); }
+    /* 월간 화면: `월간` 줄과 `최신 확인·월 선택` 줄을 한 줄로 쓴다 (2026-12-04) */
+    syncMonthlyNav(state.view === 'monthly' && !hide);
+    if (hide) return;
     setNav(state.view === 'dashboard');
+  }
+
+  /* 월간 화면 전용 상단 바 조각 — 상태 도트·시각과 월 선택기 자리만 보이거나 숨긴다.
+     안쪽 내용은 monthly-view.js 가 자기 자료에 맞춰 그린다. */
+  function syncMonthlyNav(on) {
+    const nav = $('#tabs');
+    if (nav) nav.classList.toggle('is-monthly', !!on);
+    const st = $('#nav-status');
+    const mo = $('#nav-month');
+    if (mo) {
+      mo.hidden = !on;
+      if (!on) mo.innerHTML = '';
+    }
+    if (st) {
+      st.hidden = !on || !st.textContent;
+      if (!on) { st.textContent = ''; st.className = 'nav-status'; st.removeAttribute('title'); }
+    }
   }
 
   function showView(v) {
@@ -2727,7 +2747,7 @@
       host.innerHTML = '<p class="muted" style="padding:16px">' + (DEMO ? '체험 모드에서는 월간 화면을 볼 수 없습니다.' : '월간 화면을 불러오지 못했습니다. 새로고침해 주세요.') + '</p>';
       return;
     }
-    await window.YesMonthly.show(db, host, !!force);
+    await window.YesMonthly.show(db, host, !!force, { monthEl: $('#nav-month'), statusEl: $('#nav-status') });
   }
 
   /* ---------- 일정 (#/issues) ----------

@@ -3,13 +3,15 @@
    월간 예스통신 앱(웹앱 185) 첫 화면(이달 순이익 ~ 일일수익·일일비용)을 같은 모양·같은 계산으로 보여 준다.
    자료: monthly_t1_* (월간 시트 복사본 · 'Apps Script 월간 DB복사'가 10분마다 갱신)
          used_t2_items · used_t2_cash (중고 DB · 이번 달 '지난달 같은 기간' 비교만)
-   쓰기 없음. 게시판 app.js 와는 window.YesMonthly.show(db, host) 하나로만 연결한다.
-   스타일은 그림자 DOM 안에서만 적용돼 게시판 화면에 영향이 없다. */
+   쓰기 없음. 게시판 app.js 와는 window.YesMonthly.show(db, host, force, nav) 하나로만 연결한다.
+   스타일은 그림자 DOM 안에서만 적용되 게시판 화면에 영향이 없다.
+   v5(2026-12-04): 상단 두 줄(`월간`/`메뉴` + `최신 확인`/`< 2026-12 >`)을 게시판 상단 바 한 줄로 통합 —
+     월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav). */
 (() => {
   'use strict';
-  const VER = '20261204-5';
+  const VER = '20261204-6';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
-  const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null };
+  const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null };
 
   /* ---------- 공통 (월간 앱과 같은 규칙) ---------- */
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -284,34 +286,76 @@
     if (!diff) return '';
     return '<div class="hero-meta">기록 대비 ' + (diff > 0 ? '+' : '-') + formatWonClient_(Math.abs(diff)) + '</div>';
   }
+  /* 상단 바에 쓸 한 줄 상태 — 상단 줄 통합(2026-12-04) 뒤로는 `월간` 옆 작은 배지에 short 만,
+     전체 설명은 text 로 두고 title 에 붙인다. */
   function topLine(d){
     if (d.isCur) {
       const at = S.data.runAt ? new Date(S.data.runAt) : null;
-      if (!at) return { fresh: '', sub: '중고 동기화: 기록 없음' };
+      if (!at) return { text: '최신 확인 기록 없음 · 중고 동기화 기록 없음', short: '기록 없음', tone: 'mute' };
       const k = kst(at);
-      return { fresh: '최신 확인 ' + k.hh + ':' + k.mi + (d.postpaidLastInput ? ' · 후불 입력 ' + nowMdV49_(d.postpaidLastInput) : ''), sub: '' };
+      return {
+        text: '최신 확인 ' + k.hh + ':' + k.mi + (d.postpaidLastInput ? ' · 후불 입력 ' + nowMdV49_(d.postpaidLastInput) : ''),
+        short: k.hh + ':' + k.mi,
+        tone: (Date.now() - at.getTime()) > 48 * 60 * 60 * 1000 ? 'warn' : 'ok'
+      };
     }
     const t = rangeType_(d.month);
     const nowText = formatTopSyncTime_(new Date().toString());
-    if (t === 'real') return { sub: nowText ? '화면 데이터: ' + nowText + ' · 확정완료' : '화면 데이터: 확정완료' };
-    if (t === 'blank') return { sub: '공백구간 · 통계 제외' };
-    if (t === 'transition') return { sub: nowText ? '화면 데이터: ' + nowText + ' · 확인완료' : '화면 데이터: 확인완료' };
+    if (t === 'real') return { text: nowText ? '화면 데이터: ' + nowText + ' · 확정완료' : '화면 데이터: 확정완료', short: '확정', tone: 'mute' };
+    if (t === 'blank') return { text: '공백구간 · 통계 제외', short: '제외', tone: 'mute' };
+    if (t === 'transition') return { text: nowText ? '화면 데이터: ' + nowText + ' · 확인완료' : '화면 데이터: 확인완료', short: '확인', tone: 'mute' };
     const timeText = formatTopSyncTime_(d.syncTime);
-    if (!timeText) return { sub: '중고 동기화: 기록 없음' };
-    return { sub: '중고 동기화: ' + timeText + ' · ' + (isTopSyncStale_(d.syncTime) ? '지연' : '성공') };
+    if (!timeText) return { text: '중고 동기화 기록 없음', short: '기록 없음', tone: 'mute' };
+    const stale = isTopSyncStale_(d.syncTime);
+    return { text: '중고 동기화: ' + timeText + ' · ' + (stale ? '지연' : '성공'), short: stale ? '지연' : '성공', tone: stale ? 'warn' : 'mute' };
   }
 
+  /* ---------- 상단 바 (게시판 상단 `월간` 줄에 한 줄로 붙는다) ---------- */
+  const CHEV_L = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m14.5 6-6 6 6 6"/></svg>';
+  const CHEV_R = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m9.5 6 6 6-6 6"/></svg>';
+
+  function paintNav(d){
+    const el = S.navEl, st = S.statusEl;
+    const months = S.months || [];
+    const i = months.indexOf(S.month);
+    const cur = curMonth();
+    if (el) {
+      const opts = months.map(m => '<option value="' + escapeAttr(m) + '"' + (m === S.month ? ' selected' : '') + '>' + escapeHtml(m) + '</option>').join('');
+      el.innerHTML =
+        '<div class="navm-pill">' +
+          '<button type="button" class="navm-step" data-step="-1" aria-label="이전 달"' + (i <= 0 ? ' disabled' : '') + '>' + CHEV_L + '</button>' +
+          '<span class="navm-pick"><span class="navm-txt">' + escapeHtml(S.month || '—') + '</span>' +
+            '<select class="navm-sel" aria-label="월 선택">' + opts + '</select></span>' +
+          '<button type="button" class="navm-step" data-step="1" aria-label="다음 달"' + (i >= months.length - 1 ? ' disabled' : '') + '>' + CHEV_R + '</button>' +
+        '</div>' +
+        (S.month && S.month !== cur ? '<button type="button" class="navm-today">이번 달로</button>' : '');
+      el.querySelectorAll('.navm-step').forEach(b => b.addEventListener('click', () => step(Number(b.dataset.step))));
+      const sel = el.querySelector('.navm-sel');
+      if (sel) sel.addEventListener('change', () => go(sel.value));
+      const td = el.querySelector('.navm-today');
+      if (td) td.addEventListener('click', () => go(cur));
+    }
+    if (st) {
+      const tl = d ? topLine(d) : null;
+      st.className = 'nav-status' + (tl && tl.tone ? ' ' + tl.tone : '');
+      st.innerHTML = tl && tl.short ? '<i></i>' + escapeHtml(tl.short) : '';
+      st.hidden = !(tl && tl.short);
+      if (tl && tl.text) st.title = tl.text; else st.removeAttribute('title');
+    }
+    /* monthly-core.js 가 `monthSelect` 값을 읽는다 — 화면에 안 보이게 두고 값만 맞춘다 */
+    const hs = S.root && S.root.getElementById('monthSelect');
+    if (hs && S.month) hs.value = S.month;
+  }
+
+  /* 2026-12-04: 상단 두 줄(`월간/메뉴` + `최신 확인/월 선택`)을 게시판 상단 바 한 줄로 합쳤다.
+     그림자 DOM 안의 상단 바는 없어졌고, 월 선택·상태는 S.navEl·S.statusEl 에 그린다(paintNav). */
   function shell(inner){
     const months = S.data ? S.months : [];
     const opts = months.map(m => '<option value="' + escapeAttr(m) + '"' + (m === S.month ? ' selected' : '') + '>' + escapeHtml(m) + '</option>').join('');
-    return '<div class="app"><div class="topbar"><div class="statusbar"></div><div class="topline">' +
-      '<div class="left"><div class="titlebox"><div class="meta-row"><div class="sub" id="status-sub"></div></div>' +
-      (S.data && S.month && S.month !== curMonth() ? '<button type="button" class="mv-today" id="mv-today">이번 달로 ›</button>' : '') +
-      '<div id="fresh-v48" style="display:none;margin-top:4px;font-size:12px;font-weight:800;align-items:center;gap:6px;flex-wrap:wrap;color:#1E7B3A"></div></div></div>' +
-      '<div class="mv-month"><button type="button" class="mv-arrow" id="mv-prev" aria-label="이전 달"' + (months.indexOf(S.month) <= 0 ? ' disabled' : '') + '>‹</button>' +
-      '<div class="month-wrap"><span class="month-icon">▣</span><select class="month-select" id="monthSelect">' + opts + '</select></div>' +
-      '<button type="button" class="mv-arrow" id="mv-next" aria-label="다음 달"' + (months.indexOf(S.month) >= months.length - 1 ? ' disabled' : '') + '>›</button></div>' +
-      '</div></div>' + menuHtml() + '<main class="safe" id="content">' + inner + '</main>' +
+    return '<div class="app">' +
+      /* monthly-core.js 가 monthSelect 값을 읽는다 — 보이지 않게 두고 paintNav 가 값을 맞춘다 */
+      '<div class="mv-months-hidden" hidden><select id="monthSelect">' + opts + '</select></div>' +
+      menuHtml() + '<main class="safe" id="content">' + inner + '</main>' +
       '<div class="sheet-backdrop" id="moreSheet"><div class="sheet-panel"><div class="sheet-head"><div class="sheet-title" id="sheetTitle">상세</div><button class="sheet-close" type="button" id="mv-sheet-close">×</button></div><div class="sheet-body" id="sheetBody"></div><div class="sheet-help" id="sheetHelp" style="display:none"></div></div></div>' +
       '</div>';
   }
@@ -331,12 +375,7 @@
   function paint(inner){
     if (!S.root) return;
     S.root.innerHTML = '<style>' + (S.css || '') + '</style>' + shell(inner);
-    const sel = S.root.getElementById('monthSelect');
-    if (sel) sel.addEventListener('change', () => go(sel.value));
-    const pv = S.root.getElementById('mv-prev'), nx = S.root.getElementById('mv-next'), td = S.root.getElementById('mv-today');
-    if (pv) pv.addEventListener('click', () => step(-1));
-    if (nx) nx.addEventListener('click', () => step(1));
-    if (td) td.addEventListener('click', () => go(curMonth()));
+    /* 월 선택은 게시판 상단 바에 있다(paintNav) — 여기 숨은 select 는 monthly-core.js 용으로 값만 받는다 */
     bindSwipe(S.root.getElementById('content'));
     S.root.querySelectorAll('.mv-card[data-tab]').forEach(b => b.addEventListener('click', () => { if (b.disabled || S.tab === b.dataset.tab) return; S.tab = b.dataset.tab; renderMonth(); }));
     const ms = S.root.getElementById('moreSheet'), mc = S.root.getElementById('mv-sheet-close');
@@ -383,7 +422,7 @@
 
   async function renderMonth(){
     const d0 = buildData(S.month);
-    if (!d0) { paint('<div class="mv-err">이 달 자료가 없습니다</div>'); return; }
+    if (!d0) { paint('<div class="mv-err">이 달 자료가 없습니다</div>'); paintNav(null); return; }
     const month = S.month;
     let done = false;
     try {
@@ -393,8 +432,8 @@
       if (core && findRow(S.data.tables['월별요약_표준'], month)) {
         const d = core.server.dashboard(month);
         paint('');
-        if (S.tab === 'used') { core.client.renderUsed(d); wireClicks(); applyTop(d0); return; }
-        if (S.tab === 'profit') { core.client.renderProfit(d); wireClicks(); applyTop(d0); return; }
+        if (S.tab === 'used') { core.client.renderUsed(d); wireClicks(); paintNav(d0); return; }
+        if (S.tab === 'profit') { core.client.renderProfit(d); wireClicks(); paintNav(d0); return; }
         core.client.render(d);
         if (d0.isCur) {
           let a = null; try { a = core.server.analysis(month); } catch (e) { console.warn('월간 분석', e); }
@@ -404,16 +443,8 @@
         done = true;
       }
     } catch (e) { console.warn('월간 코어', e); S.coreErr = e; }
-    if (done) { applyTop(d0); return; }
+    if (done) { paintNav(d0); return; }
     return renderSimple(d0);
-  }
-
-  function applyTop(d){
-    const tl = topLine(d);
-    const sub = S.root.getElementById('status-sub'), fr = S.root.getElementById('fresh-v48');
-    if (!sub || !fr) return;
-    if (tl.fresh) { sub.style.display = 'none'; fr.textContent = tl.fresh; fr.style.display = 'flex'; }
-    else { sub.textContent = tl.sub || ''; }
   }
 
   /* 코어를 못 쓸 때(불러오기 실패·새 달 첫날 자료 없음) 첫 화면만 그린다 */
@@ -447,10 +478,7 @@
       <div class="section-head"><div><div class="section-title">월 매장 현황</div></div></div>
       <div class="ops-grid">${op('↗','일일수익',d.dailyProfitText)}${op('↘','일일비용',d.dailyCostText)}</div>
     </section>`);
-    const tl = topLine(d);
-    const sub = S.root.getElementById('status-sub'), fr = S.root.getElementById('fresh-v48');
-    if (tl.fresh) { sub.style.display = 'none'; fr.textContent = tl.fresh; fr.style.display = 'flex'; }
-    else { sub.textContent = tl.sub || ''; }
+    paintNav(d);
   }
 
   async function load(force){
@@ -482,9 +510,11 @@
     return S.loading;
   }
 
-  function show(db, host, force){
+  function show(db, host, force, nav){
     S.db = db;
     if (!S.root || S.host !== host) { S.host = host; S.root = host.shadowRoot || host.attachShadow({ mode: 'open' }); }
+    if (nav) { S.navEl = nav.monthEl || S.navEl; S.statusEl = nav.statusEl || S.statusEl; }
+    if (S.months && S.month) paintNav(buildData(S.month));
     return load(!!force);
   }
 

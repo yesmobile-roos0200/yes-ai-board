@@ -1671,6 +1671,8 @@ body.input-keyboard-open .sheet-panel.input-sheet .form-list::after{
 /* 게시판 안 배치용 */
 :host{display:block;background:transparent;min-height:0}
 .app{min-height:0;margin:0 auto}
+/* 상단 두 줄을 게시판 상단 바 하나로 합쳤다 — 그림자 DOM 안의 .topbar 는 이제 쓰지 않는다 (2026-12-04) */
+.mv-months-hidden{display:none}
 .mv-err{padding:18px 14px;font-size:13px;color:#B42318;font-weight:700}
 .mv-err button{margin-left:8px;border:1px solid #D9B94A;background:#fff;color:#7A5B00;border-radius:12px;padding:2px 9px;font-size:11.5px;font-weight:800}
 /* PC 화면(넓이 760px 이상) — 2026-12-04 추가 · v4 아래 구역 포함. 모바일 화면은 위 규칙 그대로 */
