@@ -1,7 +1,7 @@
 /* 예스AI 게시판 — 월간 탭 계산·화면 코어 (자동 생성 · 2026-12-04)
    월간 예스통신 웹앱 185(V56) Code.gs·index.html 의 해당 함수들을 그대로 옮겼다. 손으로 고치지 말 것.
    시트 대신 Supabase monthly_t1_*(월간 시트 복사본)와 used_t2_*(중고 DB)를 읽는 가짜 Apps Script 환경에서 돈다. 쓰기 없음.
-   서버 함수 104개 · 화면 함수 39개 */
+   서버 함수 104개 · 화면 함수 189개 */
 window.YesMonthlyCore = function (env) {
   const server = (function () {
 
@@ -2483,9 +2483,48 @@ function getDefaultInputItems_() {
     let currentData = null;
     function toast(){} function setInputSheetMode_(){} function setSheetHelp_(t){ const el = document.getElementById('sheetHelp'); if (el) el.style.display = 'none'; }
     function closeMore(){ const el = document.getElementById('moreSheet'); if (el) el.classList.remove('open'); }
-    function renderFreshV48_(){}
+    function renderFreshV48_(){} function updateTopMeta_(){} function pullUsedAppFromUsedTab_(){} function setActiveNav(){}
     /* ===== 월간 index.html (V56) 발췌 ===== */
 
+let dashboardReadEpochV36 = 0;
+const dashboardRequestsV36 = {};
+let inputPrefetchTimerV36 = null;
+let dashboardRequestToken = 0;
+let isMonthCloseRunning = false;
+let currentInputForm = null;
+let currentInputGroup = '후불';
+let lastManagementData = null;
+let isInputSaving = false;
+let isUsedTabSyncing = false;
+let appConfirmCallback = null;
+let inputFormCache = {};
+let inputFormLoading = {};
+let inputFormToken = {};
+let inputFormOpenedMonth = '';
+let inputFormReadyToSave = true;
+let inputFormCacheDisplayMode = '';
+const INPUT_FORM_CLIENT_TTL_MS = 30 * 60 * 1000;
+const INPUT_FORM_LOCAL_CACHE_PREFIX = 'yescd_input_form_cache_v36_';
+const LAST_SELECTED_MONTH_KEY = 'yescd_last_selected_month_v0812';
+const DASHBOARD_CACHE_PREFIX = 'yescd_dashboard_cache_v37_';
+const INPUT_PREFETCH_ENABLED_V37 = false;
+const SYNC_DASHBOARD_BUNDLE_ENABLED_V38 = true;
+const PERF_REPORT_ENABLED_V37 = true;
+const STORED_VIEW_SLOW_MS_V40 = 60 * 1000;
+const FOREGROUND_FRESHNESS_KEY_PREFIX_V35 = 'yescd_foreground_freshness_v36_';
+let isForegroundFreshnessRunningV35 = false;
+let foregroundFreshnessTimerV35 = null;
+const FRESH_V48 = { mutationAt:0, sentAt:0, inFlight:false, inFlightMonth:'', lastSuccessAt:{}, failCount:0, retryTimer:null, skipCount:0, state:'', stateMonth:'', awaitApply:'', pending:null, pendingTimer:null, everRan:false };
+const FRESH_FAIL_RETRY_MS_V48 = [10000, 30000];
+const FRESH_SKIP_RETRY_MS_V48 = 3000;
+const FRESH_SKIP_RETRY_MAX_V48 = 20;
+const FRESH_DUP_GUARD_MS_V48 = 30 * 1000;
+const perfV37 = { marks: [], sent: false, sawSync: false, inputSent: 0 };
+let storedViewV40 = null;
+const NOW_V49 = { cache:{}, inFlight:false, retryTimer:null };
+const NOW_TTL_MS_V49 = 3 * 60 * 1000;
+let saveBlockedLastV48 = 0;
+let confirmKeyboardSafeBound = false;
 const _HTML_ESCAPE_MAP = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
 
 function renderDashboardBaseV49_(d){
@@ -2614,6 +2653,147 @@ function openMore(type){
   document.getElementById('sheetTitle').textContent = titles[type] || '상세보기';
   document.getElementById('sheetBody').innerHTML = items.length ? items.map(item => detailRow(item, type)).join('') : `<div class="detail-row"><div><div class="detail-label">표시할 항목이 없습니다</div><div class="detail-note">대시보드항목설정에서 표시여부를 확인</div></div><div class="detail-value">-</div></div>`;
   document.getElementById('moreSheet').classList.add('open');
+}
+
+function renderUsedDashboard(d){
+  const status = d.usedLinkStatus || {};
+  const purchaseAbs = usedNumericAbs_(d.usedMonthlyPurchase, d.usedMonthlyPurchaseText);
+  const salesAbs = usedNumericAbs_(d.usedMonthlySales, d.usedMonthlySalesText);
+  const profitAbs = usedNumericAbs_(d.usedTotal, d.usedTotalText);
+  const phoneProfitAbs = usedNumericAbs_(d.usedPhoneProfit, d.usedPhoneProfitText || d.usedTotalText);
+  const cashIncomeAbs = usedNumericAbs_(d.usedCashIncome, d.usedCashIncomeText);
+  const maxProfitFlow = Math.max(profitAbs, phoneProfitAbs, cashIncomeAbs, 1);
+  const maxTradeFlow = Math.max(purchaseAbs, salesAbs, 1);
+  const noUsedData = isUsedDataMissing_(d);
+  const missingBlock = usedMissingBlock_(d, noUsedData);
+  const usedProfitText = noUsedData ? '데이터 없음' : (d.usedTotalText || '0원');
+  const phoneProfitText = noUsedData ? '데이터 없음' : (d.usedPhoneProfitText || d.usedTotalText || '0원');
+  const cashIncomeText = noUsedData ? '데이터 없음' : (d.usedCashIncomeText || '0원');
+  const cashCountText = noUsedData ? '데이터 없음' : (d.usedCashIncomeCountText || '0건');
+  const fieldMissingText = noUsedData ? '데이터 없음' : '미입력';
+  const salesCountText = noUsedData ? '데이터 없음' : (d.usedCountText || '0대');
+  const buyCountText = noUsedData ? '데이터 없음' : (d.buyCountText || '0대');
+  const purchaseTextRaw = d.usedLinkHasPurchase ? (d.usedMonthlyPurchaseText || d.usedMonthlyPurchase || '0원') : fieldMissingText;
+  const purchaseText = d.usedLinkHasPurchase ? usedMoneyAbsText_(purchaseTextRaw, '0원') : fieldMissingText;
+  const salesText = d.usedLinkHasSales ? (d.usedMonthlySalesText || '0원') : fieldMissingText;
+  const stockText = d.usedLinkHasStock ? (d.usedStockBalanceText || '0원') : fieldMissingText;
+  const displayStockCountRaw = String(d.usedDisplayStockCountText || d.usedLongStockCountText || '').trim();
+  const displayStockCountLinked = !!displayStockCountRaw && !/연동 전|미입력|데이터 없음/.test(displayStockCountRaw);
+  const longStockLinked = displayStockCountLinked;
+  const longStockText = displayStockCountLinked ? displayStockCountRaw : fieldMissingText;
+  const reliability = usedReliabilityInfo_(d, noUsedData, longStockLinked);
+  const connection = usedConnectionInfo_(d, noUsedData);
+  const syncTime = usedSyncTimeShort_(status.syncTime || status.lastSyncTime || d.usedLinkSyncTime || '');
+  document.getElementById('content').innerHTML = `
+    <div class="used-page">
+      <section class="used-hero">
+        <div class="used-hero-top">
+          <div><div class="used-title">중고+현금수익 요약</div></div>
+          <div class="used-hero-actions">
+            <span class="used-status ${usedStatusClass_(status.status)}">${escapeHtml(connection.text)}</span>
+            <button class="used-sync-btn" type="button" title="중고관리앱 가져오기" aria-label="중고관리앱 가져오기" onclick="pullUsedAppFromUsedTab_(event)">↻</button>
+          </div>
+        </div>
+        <div><div class="used-profit-value">${escapeHtml(usedProfitText)}</div><div class="used-profit-sub">중고폰 ${escapeHtml(phoneProfitText)} · 현금 ${escapeHtml(cashIncomeText)}${syncTime ? ` · 동기화 ${escapeHtml(syncTime)}` : ''}</div></div>
+      </section>
+      ${missingBlock}
+
+      <section class="used-section">
+        <div class="used-section-head"><div><div class="used-section-title">중고·현금 현황</div><div class="used-section-sub">판매 · 현금 · 매입 · 재고</div></div></div>
+        <div class="used-kpi-grid used-kpi-grid-clean">
+          ${usedKpi_('판매대수', salesCountText, '', false)}
+          ${usedKpi_('판매금액', salesText, '', false)}
+          ${usedKpi_('현금건수', cashCountText, '', false)}
+          ${usedKpi_('현금성수익', cashIncomeText, '', false)}
+          ${usedKpi_('매입수량', buyCountText, '', false)}
+          ${usedKpi_('매입금액', purchaseText, '', false)}
+          ${usedKpi_('재고수량', longStockText, '', false)}
+          ${usedKpi_('재고원가', stockText, '', false)}
+        </div>
+      </section>
+
+      <section class="used-section">
+        <div class="used-section-head"><div><div class="used-section-title">이달 수익흐름</div><div class="used-section-sub">중고폰 · 현금 · 합계</div></div></div>
+        <div class="used-flow">
+          ${usedFlowRow_('중고폰수익', phoneProfitText, phoneProfitAbs, maxProfitFlow, 'accent')}
+          ${usedFlowRow_('현금성수익', cashIncomeText, cashIncomeAbs, maxProfitFlow, 'accent')}
+          ${usedFlowRow_('합계수익', d.usedTotalText, profitAbs, maxProfitFlow, 'accent')}
+        </div>
+      </section>
+
+      <section class="used-section">
+        <div class="used-section-head"><div><div class="used-section-title">이달 거래흐름</div><div class="used-section-sub">매입 - 판매</div></div><div class="used-flow-legend"><span><i class="dot-accent"></i>판매</span><span><i class="dot-gray"></i>매입</span></div></div>
+        <div class="used-flow">
+          ${usedFlowRow_('이달매입', purchaseText, purchaseAbs, maxTradeFlow, '')}
+          ${usedFlowRow_('이달판매', salesText, salesAbs, maxTradeFlow, 'accent')}
+        </div>
+        ${(function(){const g = tradeGapNote_(purchaseAbs, salesAbs, purchaseText, salesText); return g ? '<div class="used-flow-note">' + g + '</div>' : '';})()}
+      </section>
+
+      ${usedPastCompareCardV0942019_(d, noUsedData, purchaseAbs, salesAbs)}
+    </div>`;
+  updateTopMeta_(d);
+}
+
+function renderProfitDashboard(d){
+  d = d || {};
+  updateTopMeta_(d);
+  const totalRevenueText = d.totalRevenueText || profitWonText_(profitNum_(d.postpaidTotal) + profitNum_(d.usedTotal));
+  const totalExpenseText = d.totalExpenseText || profitWonText_(profitNum_(d.fixedExpense) + profitNum_(d.variableExpense) + profitNum_(d.specialExpense));
+  const totalRevenueDiff = profitTotalRevenueDiff_(d);
+  const totalExpenseDiff = profitTotalExpenseDiff_(d);
+  const totalRevenueDiffText = profitDeltaPhrase_(totalRevenueDiff);
+  const totalExpenseDiffText = profitDeltaPhrase_(totalExpenseDiff);
+  const totalRevenueDiffClass = profitDeltaClass_(totalRevenueDiff);
+  const totalExpenseDiffClass = profitDeltaClass_(totalExpenseDiff);
+  const postShare = d.postpaidPositiveShareText || profitShareText_(d.postpaidPositiveShare || 0.5);
+  const usedShare = d.usedPositiveShareText || profitShareText_(d.usedPositiveShare || 0.5);
+  const postAmountText = profitAbsManwon_(d.postpaidTotal);
+  const usedAmountText = profitAbsManwon_(d.usedTotal);
+  const postDiffCls = profitRevenueDiffClass_(d.postpaidDiff);
+  const usedDiffCls = profitRevenueDiffClass_(d.usedDiff);
+  const postWidth = Math.max(1, Math.min(99, profitNum_(d.postpaidPositiveShare || 0.5) * 100));
+  const usedWidth = Math.max(1, 100 - postWidth);
+  const incRows = profitCostRows_(d,'increase');
+  const decRows = profitCostRows_(d,'decrease');
+  const flowRows = profitRecentRows_(d);
+  const bullets = profitFinalBullets_(d);
+  document.getElementById('content').innerHTML = `<div class="profit-page">
+    <section class="profit-summary-card profit-compare-card">
+      <div>
+        <div class="profit-compare-title">수익·비용 비교</div>
+      </div>
+      <div class="profit-compare-grid">
+        <div class="profit-compare-box income"><span class="profit-compare-label">총수익</span><strong class="profit-compare-value">${escapeHtml(totalRevenueText)}</strong><span class="profit-compare-delta income ${totalRevenueDiffClass}"><span class="delta-value">${escapeHtml(totalRevenueDiffText)}</span></span></div>
+        <div class="profit-compare-box expense"><span class="profit-compare-label">총비용</span><strong class="profit-compare-value">${escapeHtml(totalExpenseText)}</strong><span class="profit-compare-delta expense ${totalExpenseDiffClass}"><span class="delta-value">${escapeHtml(totalExpenseDiffText)}</span></span></div>
+      </div>
+      <div class="profit-compare-result">
+        <div class="profit-compare-result-label">이달 순이익</div>
+        <div class="profit-compare-result-value">${escapeHtml(d.totalProfitText || profitWonText_(d.totalProfit))}</div>
+      </div>
+      <div class="profit-summary-insight profit-compare-insight"><span>!</span><div>${escapeHtml(profitIncomeCostCompareLine_(d))}</div></div>
+    </section>
+    <section class="profit-analysis-card income">
+      <div class="profit-card-head no-icon"><div class="profit-card-title">수익 분석</div></div>
+      <div class="profit-revenue-box"><div class="profit-revenue-grid">
+        <div class="profit-rev-col no-icon"><div><div class="profit-rev-label">후불수익</div><div class="profit-rev-value">${escapeHtml(postShare)}</div><div class="profit-rev-amount"><span class="profit-amount-label">이달수익</span><strong>${escapeHtml(postAmountText)}</strong></div></div></div>
+        <div class="profit-rev-col no-icon"><div><div class="profit-rev-label">중고+현금수익</div><div class="profit-rev-value">${escapeHtml(usedShare)}</div><div class="profit-rev-amount"><span class="profit-amount-label">이달수익</span><strong>${escapeHtml(usedAmountText)}</strong></div></div></div>
+      </div><div class="profit-ratio-bar" style="grid-template-columns:${postWidth}fr ${usedWidth}fr"><span>${escapeHtml(postShare)}</span><span>${escapeHtml(usedShare)}</span></div></div>
+      <div class="profit-info-strip blue"><div class="profit-info-icon">i</div><div class="profit-info-texts"><div>${escapeHtml(profitRevenueInsightLine_(d))}</div><div class="profit-count-lines">${profitRevenueCountInsightLines_(d).map(line=>`<div class="profit-count-line">${escapeHtml(line)}</div>`).join('')}</div></div></div>
+    </section>
+    <section class="profit-analysis-card expense">
+      <div class="profit-card-head no-icon with-action"><div class="profit-card-title">비용 분석</div><button class="profit-card-action" type="button" onclick="openMore('costAll')">상세보기</button></div>
+      <div class="profit-cost-box"><div class="profit-cost-col"><div class="profit-cost-col-title">비용증가항목 <span class="profit-cost-chip up">↑</span></div><div class="profit-cost-list">${profitCostRowsHtml_(incRows,'increase')}</div></div><div class="profit-cost-col"><div class="profit-cost-col-title">비용감소항목 <span class="profit-cost-chip down">↓</span></div><div class="profit-cost-list">${profitCostRowsHtml_(decRows,'decrease')}</div></div></div>
+      <div class="profit-info-strip blue"><div class="profit-info-icon">↗</div><div>${profitInsightLine_(d)}</div></div>
+    </section>
+    <section class="profit-analysis-card flow">
+      <div class="profit-card-head no-icon"><div class="profit-card-title">최근 손익 흐름</div></div>
+      <div class="profit-flow-grid">${profitFlowHtml_(flowRows)}</div>
+      <div class="profit-info-strip blue"><div class="profit-info-icon">↗</div><div>${escapeHtml(profitTrendText_(flowRows))}</div></div>
+    </section>
+    <section class="profit-summary-bottom"><div class="profit-bottom-icon">☑</div><div class="profit-bullets">${bullets.map(b=>`<div class="profit-bullet"><div>${escapeHtml(b)}</div></div>`).join('')}</div><div class="profit-final"><span>★</span><span>${escapeHtml(profitFinalHeadline_(d))}</span></div></section>
+  </div>`;
+  document.querySelector('.app').scrollIntoView({behavior:'smooth', block:'start'});
 }
 
 function insightStatus_(d){
@@ -2814,6 +2994,405 @@ function detailRow(item, sheetType){
   return `<div class="detail-row${tone}${accent}"><div><div class="detail-label">${escapeHtml(item.label || '-')}</div><div class="detail-note">${escapeHtml(item.note || '')}</div></div><div class="detail-value${neg}">${escapeHtml(item.value || '-')}</div></div>`;
 }
 
+function usedNumericAbs_(value, text){
+  let n = usedParseNumber_(value);
+  if(isNaN(n)) n = usedParseNumber_(text);
+  return isNaN(n) ? 0 : Math.abs(n);
+}
+
+function isUsedDataMissing_(d){
+  const status = d.usedLinkStatus || {};
+  if(status.exists === false || status.dataExists === false) return true;
+  return !status.profit && !status.purchase && !status.sales &&
+    !d.usedLinkHasSales && !d.usedLinkHasPurchase && !d.usedLinkHasStock &&
+    Number(d.usedTotal || 0) === 0 &&
+    Number(d.usedCashIncome || 0) === 0 &&
+    Number(d.usedMonthlyPurchase || 0) === 0 &&
+    Number(d.usedMonthlySales || 0) === 0;
+}
+
+function usedMissingBlock_(d, noUsedData){
+  if(!noUsedData) return '';
+  const recent = d.latestUsedLinkMonth || '';
+  const recentLabel = d.latestUsedLinkMonthLabel || recent;
+  const recentBtn = recent && recent !== d.month ? `<button class="used-action" onclick="switchMonthAndOpenUsed_('${escapeAttr(recent)}')">${escapeHtml(recentLabel)} 보기</button>` : '';
+  const actions = recentBtn ? `<div class="used-empty-actions">${recentBtn}<button class="used-action neutral" onclick="openInputPrep()">중고 입력</button></div>` : `<div class="used-empty-actions"><button class="used-action neutral" onclick="openInputPrep()">중고 입력</button></div>`;
+  const recentText = recent && recent !== d.month ? `최근 중고 데이터: ${recentLabel}` : '해당 월 중고 데이터가 아직 없습니다.';
+  return `<section class="used-section used-empty"><div class="used-empty-title">${escapeHtml(d.monthLabel || d.month)} 중고 데이터 없음</div><div class="used-empty-text">${escapeHtml(recentText)}</div>${actions}</section>`;
+}
+
+function usedReliabilityInfo_(d, noUsedData, longStockLinked){
+  const status = d.usedLinkStatus || {};
+  if(noUsedData) return { ok:false, text:'확인 필요', level:'warn' };
+  const checks = [
+    !!(status.profit || status.integratedProfit || Number(d.usedTotal || 0) !== 0),
+    !!(status.cashIncome || Number(d.usedCashIncome || 0) !== 0),
+    !!(status.purchase || d.usedLinkHasPurchase),
+    !!(status.sales || d.usedLinkHasSales),
+    !!d.usedLinkHasStock
+  ];
+  const okCount = checks.filter(Boolean).length;
+  if(okCount >= 3) return { ok:true, text:'정상', level:'ok' };
+  if(okCount >= 1) return { ok:false, text:'일부 확인', level:'warn' };
+  return { ok:false, text:'확인 필요', level:'warn' };
+}
+
+function usedConnectionInfo_(d, noUsedData){
+  const status = d.usedLinkStatus || {};
+  const s = String(status.status || status.statusText || '').trim();
+  if(noUsedData) return { ok:false, text:'확인 필요', level:'warn' };
+  if(/정상/.test(s) || status.ok || status.complete) return { ok:true, text:'정상', level:'ok' };
+  if(/부분|일부/.test(s) || status.coreReady) return { ok:false, text:'일부 확인', level:'warn' };
+  if(status.exists || status.dataExists) return { ok:false, text:'확인', level:'warn' };
+  return { ok:false, text:'확인 필요', level:'warn' };
+}
+
+function usedSyncTimeShort_(value){
+  const s = String(value || '').trim();
+  if(!s || s === '-') return '';
+  const m = s.match(/(\d{1,2})[\/-](\d{1,2}).*?(\d{1,2}:\d{2})/);
+  if(m) return `${m[1].padStart(2,'0')}/${m[2].padStart(2,'0')} ${m[3]}`;
+  const hm = s.match(/(\d{1,2}:\d{2})/);
+  if(hm && s.length > 12) return hm[1];
+  return s.replace(/:\d{2}$/, '');
+}
+
+function usedStatusClass_(status){
+  const s = String(status || '').trim();
+  if(/정상/.test(s)) return 'ok';
+  if(/부분/.test(s)) return 'partial';
+  if(/데이터 없음|없음/.test(s)) return 'none';
+  return 'warn';
+}
+
+function usedKpi_(label, value, note, money, full){
+  const raw = String(value || '').trim();
+  const missing = /연동 전|미입력|데이터 없음/.test(raw);
+  const neg = raw.startsWith('-') ? ' neg' : '';
+  const display = missing ? `<span class="used-badge ${usedBadgeClass_(raw)}">${escapeHtml(raw || '연동 전')}</span>` : escapeHtml(raw || '-');
+  const noteHtml = note ? `<div class="used-kpi-note">${escapeHtml(note || '')}</div>` : '';
+  return `<article class="used-kpi ${money?'warm':''} ${full?'full':''}"><div class="used-kpi-label">${escapeHtml(label)}</div><div class="used-kpi-value${neg}">${display}</div>${noteHtml}</article>`;
+}
+
+function usedFlowRow_(name, valueText, valueAbs, maxValue, color){
+  const missing = /연동 전|미입력|데이터 없음/.test(String(valueText||''));
+  const n = Math.abs(Number(valueAbs || 0));
+  const max = Math.max(Math.abs(Number(maxValue || 0)), 1);
+  const rawPct = missing || n <= 0 ? 0 : (n / max) * 100;
+  const pct = Math.max(0, Math.min(100, Math.round(rawPct * 10) / 10));
+  const neg = String(valueText||'').trim().startsWith('-') ? ' neg' : '';
+  const display = missing ? `<span class="used-badge ${usedBadgeClass_(valueText)}">${escapeHtml(valueText || '미입력')}</span>` : escapeHtml(valueText || '-');
+  return `<div class="used-flow-row"><div class="used-flow-name">${escapeHtml(name)}</div><div class="used-flow-bar ${color==='accent'?'accent':''}"><span style="width:${pct}%"></span></div><div class="used-flow-value${neg}">${display}</div></div>`;
+}
+
+function usedPastCompareCardV0942019_(d, noUsedData, purchaseAbs, salesAbs){
+  const currentText = noUsedData ? '데이터 없음' : (d.usedTotalText || '0원');
+  const usedDiff = Number(d.usedDiff || 0);
+  const prevUsed = Number(d.usedPrevTotal || (Number(d.usedTotal || 0) - usedDiff));
+  const diffText = noUsedData ? '데이터 없음' : (d.usedDiffText || usedSignedWonTextV0942019_(usedDiff));
+  const diffRateText = noUsedData ? '' : (d.usedDiffRateText || usedSignedRateTextV0942019_(usedDiff, prevUsed));
+  const diffDisplay = diffRateText ? diffText + ' (' + diffRateText + ')' : diffText;
+  const avgText = noUsedData ? '데이터 없음' : (d.usedPastAverageText || '기준 부족');
+  const flowText = noUsedData ? '데이터 없음' : (d.usedPastFlowText || '기준 부족');
+  const trade = usedTradeGapTextV0942019_(purchaseAbs, salesAbs, noUsedData);
+  const basisText = d.usedPastBasisText ? '기준: ' + d.usedPastBasisText : '과거 표준자료 기준 · 현재 재고 계산에는 미사용';
+  return `<section class="used-section used-past-card">
+    <div class="used-section-head"><div><div class="used-section-title">과거 기준 대비</div><div class="used-section-sub">전월 · 과거 월평균 · 매입차이</div></div></div>
+    <div class="used-past-list">
+      <div class="used-past-row"><div class="used-past-label">중고+현금수익</div><div class="used-past-value main">${escapeHtml(currentText)}</div></div>
+      <div class="used-past-row"><div class="used-past-label">전월대비</div><div class="used-past-value ${usedCompareToneV0942019_(usedDiff)}">${escapeHtml(diffDisplay)}</div></div>
+      <div class="used-past-row"><div class="used-past-label">과거 월평균</div><div class="used-past-value">${escapeHtml(avgText)}</div></div>
+      <div class="used-past-row"><div class="used-past-label">현재 흐름</div><div class="used-past-value ${usedFlowToneV0942019_(flowText)}">${escapeHtml(flowText)}</div></div>
+      <div class="used-past-divider"></div>
+      <div class="used-past-row"><div class="used-past-label">매입 - 판매</div><div class="used-past-value ${trade.tone}">${escapeHtml(trade.text)}</div></div>
+    </div>
+    <div class="used-past-note">${escapeHtml(basisText)}</div>
+  </section>`;
+}
+
+function profitWonText_(v){
+  const n = Math.round(profitNum_(v));
+  return n.toLocaleString('ko-KR') + '원';
+}
+
+function profitNum_(v){
+  if(v === null || v === undefined || v === '') return 0;
+  const n = Number(String(v).replace(/,/g,'').replace(/원/g,'').replace(/대/g,'').replace(/[^0-9.-]/g,''));
+  return isNaN(n) ? 0 : n;
+}
+
+function profitTotalRevenueDiff_(d){
+  d = d || {};
+  return profitNum_(d.postpaidDiff) + profitNum_(d.usedDiff);
+}
+
+function profitTotalExpenseDiff_(d){
+  d = d || {};
+  return profitNum_(d.fixedExpenseDiff) + profitNum_(d.variableExpenseDiff) + profitNum_(d.specialExpenseDiff);
+}
+
+function profitDeltaPhrase_(v){
+  const n = Math.round(profitNum_(v));
+  if(!n) return '전월과 비슷';
+  const amount = profitAbsManwon_(n);
+  return '전월보다 ' + amount + (n > 0 ? ' 증가' : ' 감소');
+}
+
+function profitDeltaClass_(v){
+  const n = profitNum_(v);
+  if(n > 0) return 'up';
+  if(n < 0) return 'down';
+  return 'flat';
+}
+
+function profitShareText_(ratio){
+  const n = Number(ratio || 0);
+  if(!isFinite(n) || n <= 0) return '0.0%';
+  return (n * 100).toFixed(1) + '%';
+}
+
+function profitAbsManwon_(v){
+  const n = Math.abs(Math.round(profitNum_(v)));
+  if(!n) return '0원';
+  if(n >= 10000) return Math.floor(n / 10000).toLocaleString('ko-KR') + '만원';
+  return n.toLocaleString('ko-KR') + '원';
+}
+
+function profitRevenueDiffClass_(v){
+  const n = profitNum_(v);
+  if(!n) return 'muted';
+  // 수익 분석 전월대비는 증감 방향과 무관하게 비교용 블루로 통일
+  return 'blue';
+}
+
+function profitCostRows_(d, type){
+  const NOISE_LIMIT = 1000; // 이 금액 미만 증감은 노이즈로 숨김
+  const items = (((d || {}).costDetails || {}).items || []).filter(r => r && !r.excludedFromProfit && profitNum_(r.diff) !== 0);
+  const dirItems = items.filter(r => type === 'increase' ? profitNum_(r.diff) > 0 : profitNum_(r.diff) < 0);
+  const mainItems = dirItems.filter(r => Math.abs(profitNum_(r.diff)) >= NOISE_LIMIT);
+  const hiddenCount = dirItems.length - mainItems.length;
+  let rows = mainItems
+    .sort((a,b) => Math.abs(profitNum_(b.diff)) - Math.abs(profitNum_(a.diff)))
+    .slice(0,5)
+    .map((r,idx) => ({label:profitCleanLabel_(r.label), value:profitSignedManwon_(r.diff), icon:idx===0?'↻':'▦'}));
+  if(rows.length){
+    if(hiddenCount > 0) rows = rows.concat([{note:'1,000원 미만 변동 ' + hiddenCount + '건 숨김'}]);
+    return rows;
+  }
+  if(dirItems.length && hiddenCount === dirItems.length){
+    return [{note:'1,000원 미만 변동 ' + hiddenCount + '건 숨김'}];
+  }
+  const fallback = [];
+  if(type === 'increase'){
+    if(profitNum_(d.variableExpenseDiff) > 0) fallback.push({label:'변동지출', value:profitSignedManwon_(d.variableExpenseDiff), icon:'▥'});
+    if(profitNum_(d.fixedExpenseDiff) > 0) fallback.push({label:'고정비용', value:profitSignedManwon_(d.fixedExpenseDiff), icon:'▦'});
+    if(profitNum_(d.specialExpenseDiff) > 0) fallback.push({label:'특수비', value:profitSignedManwon_(d.specialExpenseDiff), icon:'!'});
+  } else {
+    if(profitNum_(d.variableExpenseDiff) < 0) fallback.push({label:'변동지출', value:profitSignedManwon_(d.variableExpenseDiff), icon:'▥'});
+    if(profitNum_(d.fixedExpenseDiff) < 0) fallback.push({label:'고정비용', value:profitSignedManwon_(d.fixedExpenseDiff), icon:'▦'});
+    if(profitNum_(d.specialExpenseDiff) < 0) fallback.push({label:'특수비', value:profitSignedManwon_(d.specialExpenseDiff), icon:'!'});
+  }
+  if(fallback.length) return fallback.slice(0,5);
+  return type === 'increase' ? [{label:'비용증가항목', value:'없음', icon:'·'}] : [{label:'비용감소항목', value:'없음', icon:'·'}];
+}
+
+function profitRecentRows_(d){
+  let rows = (d && (d.profitRecentFlow || d.recentFlow)) || [];
+  if(!rows.length){
+    rows = [{label:'이달', totalProfit:d.totalProfit || 0, totalProfitText:d.totalProfitText || '0원', barPercent:100}];
+  }
+  const max = Math.max.apply(null, rows.map(r => Math.abs(profitNum_(r.totalProfit))).concat([1]));
+  return rows.slice(-3).map(r => {
+    const pct = Number(r.barPercent || (max ? Math.round(Math.abs(profitNum_(r.totalProfit))/max*100) : 0));
+    return {label:r.label || shortMonthLabelFromKey_(r.month), text:r.totalProfitText || profitWonText_(r.totalProfit), value:profitNum_(r.totalProfit), pct:Math.max(6, Math.min(100, pct || 6))};
+  });
+}
+
+function profitFinalBullets_(d){
+  d = d || {};
+  const profit = profitNum_(d.totalProfit);
+  const diff = profitNum_(d.profitDiff);
+  const revenueDiff = profitNum_(d.postpaidDiff) + profitNum_(d.usedDiff);
+  const expenseDiff = profitNum_(d.fixedExpenseDiff) + profitNum_(d.variableExpenseDiff) + profitNum_(d.specialExpenseDiff);
+  const postShare = profitNum_(d.postpaidPositiveShare);
+  const usedShare = profitNum_(d.usedPositiveShare);
+  const inc = profitCostRows_(d,'increase').filter(r => r.value !== '없음').slice(0,2);
+  const dec = profitCostRows_(d,'decrease').filter(r => r.value !== '없음').slice(0,2);
+  const flowRows = profitRecentRows_(d);
+  const allPositiveFlow = flowRows && flowRows.length >= 2 && flowRows.every(r => profitNum_(r.value) >= 0);
+
+  let profitLine = '이달 순이익은 전월 수준.';
+  if(profit < 0) profitLine = '이달 순이익은 마이너스.';
+  else if(diff > 0) profitLine = '이달 순이익은 전월보다 개선.';
+  else if(diff < 0) profitLine = '이달 순이익은 흑자지만 전월보다 감소.';
+
+  let causeLine = '수익·비용 흐름은 안정권.';
+  if(profit < 0){
+    causeLine = '수익보다 나간 돈이 더 컸음.';
+  } else if(revenueDiff > 0 && revenueDiff >= Math.max(expenseDiff, 0)){
+    causeLine = '수익 증가가 비용 증가보다 큼.';
+  } else if(expenseDiff > 0 && expenseDiff > Math.max(revenueDiff, 0)){
+    causeLine = inc.length ? '늘어난 비용: ' + inc.map(r=>r.label).join('·') + ' 확인.' : '늘어난 비용 항목 확인.';
+  } else if(revenueDiff < 0 && Math.abs(revenueDiff) > Math.max(expenseDiff, 0)){
+    causeLine = '수익 감소 흐름 확인.';
+  } else if(!inc.length && dec.length){
+    causeLine = '비용 증가는 크지 않음.';
+  } else if(usedShare >= 0.6){
+    causeLine = '중고수익 비중이 높은 달.';
+  }
+
+  let flowLine = '최근 손익 흐름 확인.';
+  if(profit < 0) flowLine = '특수비·일회성 지출 확인.';
+  else if(diff < 0 && expenseDiff > 0) flowLine = '비용 부담으로 순이익 감소.';
+  else if(diff < 0 && revenueDiff < 0) flowLine = '수익 감소 흐름 확인.';
+  else if(usedShare >= 0.6) flowLine = '중고수익 흐름 확인.';
+  else if(allPositiveFlow) flowLine = '운영 흐름은 안정권.';
+
+  return [profitLine, causeLine, flowLine];
+}
+
+function profitIncomeCostCompareLine_(d){
+  d = d || {};
+  const info = d.monthRangeInfo || {};
+  const rangeType = String(info.type || '').toLowerCase();
+  if(rangeType === 'blank') return '공백월. 수익·비용 비교는 참고용.';
+  if(rangeType === 'transition') return '전환월. 수익·비용 흐름만 확인.';
+
+  const revDiff = profitTotalRevenueDiff_(d);
+  const expDiff = profitTotalExpenseDiff_(d);
+  const profitDiff = profitNum_(d.profitDiff);
+  const revText = profitDirectionText_(revDiff, '총수익 증가', '총수익 감소');
+  const expText = profitDirectionText_(expDiff, '총비용 증가', '총비용 감소');
+
+  if(revDiff > 0 && expDiff < 0) return '전월대비 총수익 증가 · 총비용 감소. 좋은 흐름.';
+  if(revDiff < 0 && expDiff > 0) return '전월대비 총수익 감소 · 총비용 증가. 재점검 필요.';
+  if(revDiff > 0 && expDiff > 0){
+    if(revDiff > expDiff && profitDiff >= 0) return '전월대비 총수익 증가 · 총비용도 증가. 수익 증가가 더 큼.';
+    return '전월대비 총수익 증가 · 총비용 증가. 지출 원인 확인.';
+  }
+  if(revDiff < 0 && expDiff < 0){
+    if(Math.abs(expDiff) > Math.abs(revDiff) && profitDiff >= 0) return '전월대비 총수익 감소 · 총비용도 감소. 순이익은 방어됨.';
+    return '전월대비 총수익 감소 · 총비용 감소. 수익 흐름 확인.';
+  }
+  if(revDiff > 0) return `전월대비 ${revText} · ${expText}. 순이익 흐름 확인.`;
+  if(expDiff > 0) return `전월대비 ${revText} · ${expText}. 비용 원인 확인.`;
+  if(profitDiff > 0) return '전월대비 순이익 개선. 수익·비용 흐름 양호.';
+  if(profitDiff < 0) return '전월대비 순이익 감소. 수익·비용 원인 확인.';
+  return '전월과 비슷한 흐름. 수익·비용 구조 확인.';
+}
+
+function profitRevenueInsightLine_(d){
+  d = d || {};
+  const postTotal = profitNum_(d.postpaidTotal);
+  const usedTotal = profitNum_(d.usedTotal);
+  const postCount = Math.max(0, Math.round(profitNum_(d.postpaidCount)));
+  const usedCount = Math.max(0, Math.round(profitNum_(d.usedCount)));
+  if(postTotal + usedTotal <= 0) return '수익 입력 부족. 후불·중고 수익 확인 필요.';
+  const postAvg = postCount > 0 ? Math.round(postTotal / postCount) : 0;
+  const usedAvg = usedCount > 0 ? Math.round(usedTotal / usedCount) : 0;
+  const postAvgText = postAvg ? profitAbsManwon_(postAvg) + '/건' : '확인필요';
+  const usedAvgText = usedAvg ? profitAbsManwon_(usedAvg) + '/건' : '확인필요';
+  return `후불 평균 ${postAvgText} · 중고 평균 ${usedAvgText}.`;
+}
+
+function profitRevenueCountInsightLines_(d){
+  d = d || {};
+  if(d.countPrevAvailable === false) return ['전월 건수 비교 없음. 후불·중고 판매 건수 확인.'];
+  const postCount = Math.max(0, Math.round(profitNum_(d.postpaidCount)));
+  const usedCount = Math.max(0, Math.round(profitNum_(d.usedCount)));
+  if((d.usedLinkMissing && usedCount === 0) || (postCount === 0 && usedCount === 0)) return ['건수 확인 필요. 후불·중고 판매 건수를 확인.'];
+  return [
+    profitCountTrendTone_(postCount, d.postpaidCountDiff, '후불'),
+    profitCountTrendTone_(usedCount, d.usedCountDiff, '중고')
+  ];
+}
+
+function profitCostRowsHtml_(rows, type){
+  const cls = type === 'increase' ? 'increase' : 'decrease';
+  return (rows || []).map(r => {
+    if(r && r.note) return `<div class="profit-cost-note">${escapeHtml(r.note)}</div>`;
+    return `<div class="profit-cost-row"><span class="profit-cost-dot ${cls}"></span><div class="profit-cost-label">${escapeHtml(r.label)}</div><div class="profit-cost-value ${cls}">${escapeHtml(r.value)}</div></div>`;
+  }).join('');
+}
+
+function profitInsightLine_(d){
+  d = d || {};
+  const s = profitCostChangeSummary_(d);
+  const profitDiff = profitNum_(d.profitDiff);
+  const revenueDiff = profitNum_(d.postpaidDiff) + profitNum_(d.usedDiff);
+  const expenseDiff = profitNum_(d.fixedExpenseDiff) + profitNum_(d.variableExpenseDiff) + profitNum_(d.specialExpenseDiff);
+  const fixedMove = Math.abs(profitNum_(d.fixedExpenseDiff));
+  const totalExpense = Math.max(Math.abs(profitNum_(d.fixedExpense) + profitNum_(d.variableExpense) + profitNum_(d.specialExpense)), 1);
+  const smallInc = s.incTotal <= 100000 || s.incTotal <= totalExpense * 0.03;
+  const bigInc = s.incTotal >= 500000 || s.incTotal >= totalExpense * 0.12;
+  const bigDec = s.decTotal >= 300000 || s.decTotal > s.incTotal * 1.5;
+  const fixedText = fixedMove >= 300000 ? '고정비 변동도 같이 확인.' : '고정비는 대체로 안정적.';
+
+  if(!s.incTotal){
+    if(s.decTotal) return '비용 증가는 없음. 줄어든 항목이 지출 부담 줄임.';
+    return '이달 비용 증가는 크지 않음. 기본 흐름 확인.';
+  }
+  if(s.incTotal && bigDec && s.decTotal > s.incTotal){
+    return '비용 증가는 작음. 감소 항목이 지출 부담 줄임.';
+  }
+  if(smallInc){
+    return '비용 증가는 크지 않음. 지출 흐름은 안정권.';
+  }
+  if(bigInc && profitDiff < 0 && expenseDiff > Math.max(revenueDiff, 0)){
+    return `순이익대비 비용이 큼. 비용증가항목 중 ${escapeHtml(s.topIncLabel || '증가 항목')} 확인필요.`;
+  }
+  if(expenseDiff > 0 && revenueDiff > expenseDiff && profitDiff > 0){
+    return '비용은 늘었지만 수익 증가가 더 큼. 흐름 유지.';
+  }
+  if(bigInc){
+    return `이달 비용 증가는 ${escapeHtml(s.topIncLabel || '증가 항목')} 영향이 큼. ${fixedText}`;
+  }
+  return '비용 증가는 보통 수준. 늘어난 항목만 확인.';
+}
+
+function profitFlowHtml_(rows){
+  return (rows || []).map(r => `<div class="profit-flow-item"><div class="profit-flow-month">${escapeHtml(r.label)}</div><div class="profit-flow-value ${r.value < 0 ? 'negative':'positive'}">${escapeHtml(r.text)}</div><div class="profit-flow-bar${r.value < 0 ? ' negative':''}"><span style="height:${Math.max(5, r.pct)}%"></span></div>${r.value < 0 ? '<div class="profit-flow-flag">적자</div>' : ''}</div>`).join('');
+}
+
+function profitTrendText_(rows){
+  if(!rows || rows.length < 2) return '최근 손익 흐름은 참고값 기준.';
+  const last = rows[rows.length-1], prev = rows[rows.length-2];
+  const lastValue = profitNum_(last.value);
+  const prevValue = profitNum_(prev.value);
+  const diff = lastValue - prevValue;
+  if(diff >= 0) return `${last.label}은 전월 대비 개선.`;
+
+  const dropAbs = Math.abs(diff);
+  const dropRate = prevValue ? (dropAbs / Math.max(Math.abs(prevValue), 1)) : 1;
+  if(lastValue < 0 || dropRate >= 0.30 || dropAbs >= 1000000){
+    return `${last.label}은 전월 대비 크게 감소. 특수월 여부 확인.`;
+  }
+  return `${last.label}은 전월 대비 소폭 감소.`;
+}
+
+function profitFinalHeadline_(d){
+  d = d || {};
+  const info = d.monthRangeInfo || {};
+  const rangeType = String(info.type || '').toLowerCase();
+  const profit = profitNum_(d.totalProfit);
+  const diff = profitNum_(d.profitDiff);
+  const revenueDiff = profitNum_(d.postpaidDiff) + profitNum_(d.usedDiff);
+  const expenseDiff = profitNum_(d.fixedExpenseDiff) + profitNum_(d.variableExpenseDiff) + profitNum_(d.specialExpenseDiff);
+  const usedShare = profitNum_(d.usedPositiveShare);
+  const inc = profitCostRows_(d,'increase').filter(r => r.value !== '없음');
+
+  // v09.4.19.1: 최고 상태 최종멘트는 앱 문구형 장사 판단 톤으로 표시한다.
+  if(rangeType === 'blank') return '이달은 데이터부터 확인하면 됨.';
+  if(rangeType === 'transition') return '이달은 전환월. 흐름만 보면 됨.';
+  if(profit < 0) return '이달은 통장 방어가 먼저임.';
+  if(diff < 0) return '이달은 순이익 감소. 감소 원인 재점검.';
+  if(expenseDiff > 1000000 && expenseDiff > Math.max(revenueDiff, 0)) return '이달은 비용 부담 큼. 비용증가항목 확인.';
+  if(usedShare >= 0.6) return '이달은 중고가 일 좀 했음. 흐름 이어가면 됨.';
+  if(diff > 0 && revenueDiff >= Math.max(expenseDiff, 0)) return '이달은 수익 흐름 좋음. 크게 손댈 것 없음.';
+  if(inc.length && expenseDiff > 300000) return '벌긴 벌었는데 비용도 같이 달림. 비용만 한번 보면 됨.';
+  return '이달은 안정권. 욕심만 안 내면 됨.';
+}
+
 function usedParseNumber_(value){
   const raw = String(value ?? '').replace(/,/g,'').replace(/원/g,'').replace(/대/g,'').replace(/[^0-9.-]/g,'').trim();
   if(raw === '' || raw === '-') return NaN;
@@ -2910,11 +3489,1412 @@ function detailAccentClass_(item, sheetType){
   if(/이달매입|당월매입금액|매입금액/.test(label)) return ' title-accent-expense';
   return '';
 }
+
+function switchMonthAndOpenUsed_(month){
+  if(!month) return;
+  const sel = document.getElementById('monthSelect');
+  if(sel) sel.value = month;
+  persistSelectedMonth_(month);
+  const usedBtn = Array.from(document.querySelectorAll('.nav')).find(btn => (btn.textContent || '').includes('중고'));
+  if(usedBtn) setActiveNav(usedBtn);
+  loadDashboard(month);
+}
+
+function openInputPrep(btn){
+  setSheetHelp_('');
+  setInputSheetMode_(true);
+  setActiveNav(btn);
+  const month = document.getElementById('monthSelect')?.value || (currentData && currentData.month) || '';
+  inputFormOpenedMonth = month;
+  perfV37.inputOpenAt = perfNowV37_();
+  document.getElementById('sheetTitle').textContent = '입력/수정';
+  document.getElementById('moreSheet').classList.add('open');
+  syncInputKeyboardViewport_();
+
+  const cached = getInputCacheEntry_(month);
+  if(cached){
+    currentInputForm = cached.data;
+    currentInputGroup = (cached.data.groups && cached.data.groups[0] && cached.data.groups[0].name) || '후불';
+    setInputReadyState_(false, 'checking');
+    renderInputForm();
+    if(!inputFormLoading[month]) fetchInputFormAndRender_(month, { preserveGroup:true, fromCache:true });
+    return;
+  }
+
+  currentInputForm = null;
+  currentInputGroup = '후불';
+  setInputReadyState_(false, 'checking');
+  document.getElementById('sheetBody').innerHTML = inputFormLoading[month]
+    ? '<div class="input-empty">최신 입력값 확인중</div>'
+    : '<div class="input-empty">입력창 여는 중 · 최신값 확인중</div>';
+
+  if(inputFormLoading[month]) return;
+  fetchInputFormAndRender_(month, { preserveGroup:false });
+}
+
+function usedBadgeClass_(text){
+  const s = String(text || '').trim();
+  if(/데이터 없음/.test(s)) return 'none';
+  if(/미입력|연동 전|기록 없음/.test(s)) return 'missing';
+  if(/정상/.test(s)) return 'ok';
+  return '';
+}
+
+function usedSignedWonTextV0942019_(value){
+  const n = Math.round(Number(value || 0));
+  if(!n) return '+0원';
+  return (n > 0 ? '+' : '-') + Math.abs(n).toLocaleString('ko-KR') + '원';
+}
+
+function usedSignedRateTextV0942019_(diff, base){
+  const b = Math.abs(Number(base || 0));
+  if(!b) return '';
+  const rate = Math.round((Number(diff || 0) / b * 100) * 10) / 10;
+  return (rate > 0 ? '+' : '') + rate.toFixed(1) + '%';
+}
+
+function usedTradeGapTextV0942019_(purchaseAbs, salesAbs, noUsedData){
+  if(noUsedData) return { text:'데이터 없음', tone:'muted' };
+  const diff = Math.round(Number(purchaseAbs || 0) - Number(salesAbs || 0));
+  if(diff > 0) return { text: Math.abs(diff).toLocaleString('ko-KR') + '원 매입 초과', tone:'warn' };
+  if(diff < 0) return { text: Math.abs(diff).toLocaleString('ko-KR') + '원 판매 초과', tone:'pos' };
+  return { text:'매입·판매 균형', tone:'muted' };
+}
+
+function usedCompareToneV0942019_(value){
+  const n = Number(value || 0);
+  if(n > 0) return 'pos';
+  if(n < 0) return 'neg';
+  return 'muted';
+}
+
+function usedFlowToneV0942019_(text){
+  const s = String(text || '');
+  if(/좋음|양호/.test(s)) return 'pos';
+  if(/낮음|약함|부족/.test(s)) return 'warn';
+  if(/기준/.test(s)) return 'muted';
+  return 'muted';
+}
+
+function profitCleanLabel_(label){
+  const s = String(label || '').trim();
+  const map = {'케이스액세서리':'액세서리','케이스/액세서리':'액세서리','케이스,액세서리':'액세서리','케이스, 액세서리':'액세서리','중고수익':'중고','후불수익':'후불'};
+  return map[s] || s || '항목';
+}
+
+function profitSignedManwon_(v){
+  const n = Math.round(profitNum_(v));
+  if(!n) return '0원';
+  const sign = n > 0 ? '+' : '-';
+  const abs = Math.abs(n);
+  if(abs >= 10000) return sign + Math.floor(abs / 10000).toLocaleString('ko-KR') + '만원';
+  return sign + abs.toLocaleString('ko-KR') + '원';
+}
+
+function shortMonthLabelFromKey_(m){
+  const s = String(m || '');
+  const mm = s.match(/-(\d{1,2})$/);
+  return mm ? Number(mm[1]) + '월' : s;
+}
+
+function profitDirectionText_(v, posWord, negWord){
+  const n = profitNum_(v);
+  if(n > 0) return posWord;
+  if(n < 0) return negWord;
+  return '전월 수준';
+}
+
+function profitCountTrendTone_(count, diff, label){
+  const c = Math.max(0, Math.round(profitNum_(count)));
+  const d = Math.round(profitNum_(diff));
+  const abs = Math.abs(d);
+  const rate = c > 0 ? abs / Math.max(c - d, 1) : 0;
+  const base = `${label} ${c}건, 전월대비 ${profitCountDiffText_(d)}.`;
+  if(d > 0) return `${base} ${label} 흐름 양호.`;
+  if(d === 0) return `${base} 전월 수준 유지.`;
+  if(abs >= 11 || rate >= 0.20) return `${base} ${label === '중고' ? '중고 판매 흐름' : '후불 흐름'} 재점검.`;
+  return `${base} ${label === '중고' ? '중고 흐름' : '후불 흐름'} 확인.`;
+}
+
+function profitCostChangeSummary_(d){
+  d = d || {};
+  const items = (((d || {}).costDetails || {}).items || []).filter(r => r && !r.excludedFromProfit && profitNum_(r.diff) !== 0);
+  let incTotal = 0;
+  let decTotal = 0;
+  let topInc = null;
+  if(items.length){
+    items.forEach(r => {
+      const diff = profitNum_(r.diff);
+      if(diff > 0){
+        incTotal += diff;
+        if(!topInc || diff > profitNum_(topInc.diff)) topInc = r;
+      } else if(diff < 0){
+        decTotal += Math.abs(diff);
+      }
+    });
+  } else {
+    [d.fixedExpenseDiff, d.variableExpenseDiff, d.specialExpenseDiff].forEach(v => {
+      const diff = profitNum_(v);
+      if(diff > 0) incTotal += diff;
+      else if(diff < 0) decTotal += Math.abs(diff);
+    });
+    const candidates = [
+      {label:'고정비용', diff:profitNum_(d.fixedExpenseDiff)},
+      {label:'변동지출', diff:profitNum_(d.variableExpenseDiff)},
+      {label:'특수비', diff:profitNum_(d.specialExpenseDiff)}
+    ].filter(r => r.diff > 0).sort((a,b) => b.diff - a.diff);
+    topInc = candidates[0] || null;
+  }
+  return {incTotal, decTotal, topIncLabel:topInc ? profitCleanLabel_(topInc.label) : ''};
+}
+
+function persistSelectedMonth_(month){
+  if(!month) return;
+  try { localStorage.setItem(LAST_SELECTED_MONTH_KEY, month); } catch(e) {}
+}
+
+function perfNowV37_(){ try{ return Math.round(performance.now()); }catch(_){ return 0; } }
+
+function syncInputKeyboardViewport_(){
+  const vv = window.visualViewport;
+  const h = vv ? vv.height : window.innerHeight;
+  const top = vv ? vv.offsetTop : 0;
+  const layoutH = window.innerHeight || h;
+  const keyboard = vv ? Math.max(0, layoutH - h - top) : 0;
+  const safeKeyboard = keyboard > 80 ? Math.min(360, Math.floor(keyboard)) : 0;
+  document.documentElement.style.setProperty('--input-vvh', Math.max(320, Math.floor(h)) + 'px');
+  document.documentElement.style.setProperty('--input-keyboard-space', safeKeyboard + 'px');
+  document.body.classList.toggle('input-keyboard-open', safeKeyboard > 0 && isInputSheetOpen_());
+}
+
+function getInputCacheEntry_(month){
+  const entry = inputFormCache[month];
+  if(entry && entry.data && isInputFormCacheFresh_(entry.ts)) return Object.assign({source:'memory'}, entry);
+  if(entry) delete inputFormCache[month];
+  const local = readLocalInputCache_(month);
+  if(local){
+    inputFormCache[month] = { data: local.data, ts: local.ts };
+    return local;
+  }
+  return null;
+}
+
+function setInputReadyState_(ready, mode){
+  inputFormReadyToSave = !!ready;
+  inputFormCacheDisplayMode = mode || (ready ? 'ready' : 'checking');
+  applyInputReadyState_();
+}
+
+function renderInputForm(){
+  if(!currentInputForm){ return; }
+  const closeStatus = currentInputForm.monthCloseStatus || {};
+  if(closeStatus.closed){
+    document.getElementById('sheetTitle').textContent = '입력/수정 · ' + (currentInputForm.monthLabel || closeStatus.monthLabel || '');
+    document.getElementById('sheetBody').innerHTML = `
+      <div class="input-form">
+        <div class="input-empty" style="text-align:left;line-height:1.7">
+          <b>${escapeHtml(closeStatus.monthLabel || currentInputForm.monthLabel || '')} 마감 완료</b><br>
+          입력 수정이 차단됩니다.<br>
+          관리 메뉴에서 마감 해제 후 수정하세요.
+        </div>
+        <div class="savebar"><button class="save-btn" type="button" disabled style="opacity:.45">마감월 저장 차단</button></div>
+      </div>`;
+    return;
+  }
+  const groups = normalizeInputGroups_(currentInputForm.groups || []);
+  const active = groups.find(g => g.name === currentInputGroup) || groups[0] || {name:'후불',items:[]};
+  currentInputGroup = active.name;
+  const tabs = groups.map(g => `<button type="button" class="input-tab ${g.name===active.name?'active':''}" onclick="switchInputGroup('${escapeAttr(g.name)}')">${escapeHtml(g.name)}</button>`).join('');
+  const manualCount = (active.items || []).filter(i => i.editable).length;
+  const prefilledCount = (active.items || []).filter(i => i && i.prefilled).length;
+  const prefillLine = prefilledCount ? `<div class="input-prefill-line">전월 고정비 ${prefilledCount}개 자동입력 · 확인 후 저장</div>` : '';
+  const hasManual = manualCount > 0;
+  let autoDividerAdded = false;
+  const items = (active.items || []).map(item => {
+    if(!item.editable && hasManual && !autoDividerAdded){
+      autoDividerAdded = true;
+      return '<div class="input-auto-divider">자동값</div>' + formRow(item);
+    }
+    return formRow(item);
+  }).join('') || '<div class="input-empty">표시할 항목이 없습니다</div>';
+  document.getElementById('sheetTitle').textContent = '입력/수정 · ' + currentInputForm.monthLabel;
+  document.getElementById('sheetBody').innerHTML = `
+    <div class="input-form">
+      <div class="input-tabs">${tabs}</div>
+      <div class="input-summary"><div class="input-summary-top"><div class="input-summary-main"><b>${escapeHtml(active.name)}</b><span>수동 ${manualCount}개</span></div><button type="button" class="refresh-btn" onclick="refreshInputForm(true)">최신값 다시 불러오기</button></div>${prefillLine}</div>
+      <div class="form-list">${items}</div>
+      <div class="savebar"><button class="save-btn${inputFormReadyToSave ? '' : ' waiting'}" type="button" onclick="saveInputForm()" ${inputFormReadyToSave ? '' : 'disabled'}>${inputFormReadyToSave ? '저장' : '최신 확인중'}</button><div class="save-status show" id="inputSaveStatus">${escapeHtml(inputReadyStatusText_())}</div></div>
+    </div>`;
+  setInputSheetMode_(true);
+  applyInputReadyState_();
+  setTimeout(syncInputKeyboardViewport_, 60);
+}
+
+function fetchInputFormAndRender_(month, options){
+  options = options || {};
+  const token = inputFormToken[month] || 0;
+  inputFormLoading[month] = true;
+  google.script.run.withSuccessHandler(res => {
+    inputFormLoading[month] = false;
+    if((inputFormToken[month] || 0) !== token) return;
+    if(!res || res.status !== 'success'){
+      if(currentInputForm && inputFormOpenedMonth === month){
+        setInputReadyState_(false, 'failed');
+        toast(res && res.message ? res.message : '최신값 확인 실패');
+        return;
+      }
+      document.getElementById('sheetBody').innerHTML = `<div class="input-empty">${escapeHtml(res && res.message ? res.message : '입력 화면 조회 실패')}</div>`;
+      return;
+    }
+    setInputCache_(month, res.data);
+    if(perfV37.inputOpenAt && PERF_REPORT_ENABLED_V37 && perfV37.inputSent < 3){
+      perfV37.inputSent++;
+      const inputMarksV37 = [{n:'input_open', t:perfV37.inputOpenAt}, {n:'input_ready', t:perfNowV37_(), x:{m:month, cached: options.fromCache ? 1 : 0}}];
+      setTimeout(() => perfSendV37_('input_open', inputMarksV37, month), 0);
+      perfV37.inputOpenAt = 0;
+    }
+    const prevGroup = currentInputGroup;
+    currentInputForm = res.data;
+    const groups = normalizeInputGroups_(res.data.groups || []);
+    currentInputGroup = options.preserveGroup && groups.some(g => g.name === prevGroup)
+      ? prevGroup
+      : ((groups[0] && groups[0].name) || '후불');
+    setInputReadyState_(true, 'ready');
+    renderInputForm();
+  }).withFailureHandler(err => {
+    inputFormLoading[month] = false;
+    if(currentInputForm && inputFormOpenedMonth === month){
+      setInputReadyState_(false, 'failed');
+      toast(err && err.message ? err.message : '최신값 확인 실패');
+      return;
+    }
+    document.getElementById('sheetBody').innerHTML = `<div class="input-empty">${escapeHtml(err && err.message ? err.message : err)}</div>`;
+  }).appGetInputForm(month, currentData ? JSON.stringify(currentData) : null);
+}
+
+function profitCountDiffText_(v){
+  const n = Math.round(profitNum_(v));
+  if(!n) return '0건';
+  return (n > 0 ? '+' : '') + n + '건';
+}
+
+function isInputSheetOpen_(){
+  const sheet = document.getElementById('moreSheet');
+  const panel = sheetPanel_();
+  return !!(sheet && panel && sheet.classList.contains('open') && panel.classList.contains('input-sheet'));
+}
+
+function isInputFormCacheFresh_(ts){ return !!ts && (Date.now() - Number(ts)) <= INPUT_FORM_CLIENT_TTL_MS; }
+
+function readLocalInputCache_(month){
+  if(!month) return null;
+  try {
+    const raw = localStorage.getItem(inputFormCacheKey_(month));
+    if(!raw) return null;
+    const parsed = JSON.parse(raw);
+    if(!parsed || !parsed.data || !isInputFormCacheFresh_(parsed.ts || parsed.savedAt)){
+      localStorage.removeItem(inputFormCacheKey_(month));
+      return null;
+    }
+    return { data: parsed.data, ts: Number(parsed.ts || parsed.savedAt), source: 'local' };
+  } catch(e) { return null; }
+}
+
+function applyInputReadyState_(){
+  const btn = document.querySelector('.save-btn');
+  if(btn && !isInputSaving){
+    btn.disabled = !inputFormReadyToSave;
+    btn.textContent = inputFormReadyToSave ? '저장' : '최신 확인중';
+    btn.classList.toggle('waiting', !inputFormReadyToSave);
+  }
+  document.querySelectorAll('.input-field').forEach(el => { el.disabled = !inputFormReadyToSave || isInputSaving; });
+  const status = document.getElementById('inputSaveStatus');
+  if(status){
+    status.textContent = isInputSaving ? (status.textContent || '저장 중입니다. 잠시만 기다려 주세요.') : inputReadyStatusText_();
+    status.classList.add('show');
+  }
+}
+
+function normalizeInputGroups_(groups){
+  const order = ['후불','중고','현금'];
+  return (groups || [])
+    .filter(g => g && g.name !== '현황')
+    .map(g => {
+      let items = (g.items || [])
+        .filter(item => !shouldHideInputItem_(item))
+        .map(item => normalizeInputItemLabel_(Object.assign({}, item)));
+
+      items = dedupeInputItems_(items, g.name);
+      if(g.name === '중고') items = expandUsedProfitAdjustItems_(items);
+      items = items.slice().sort((a,b) => sortInputItems_(a, b, g.name));
+
+      return Object.assign({}, g, {
+        items,
+        manualCount: items.filter(i => i.editable).length,
+        readonlyCount: items.filter(i => !i.editable).length
+      });
+    })
+    .filter(g => g.items.length || order.includes(g.name))
+    .sort((a,b) => {
+      const ia = order.indexOf(a.name), ib = order.indexOf(b.name);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    });
+}
+
+function switchInputGroup(name){ currentInputGroup = name; renderInputForm(); }
+
+function formRow(item){
+  const modeCls = item.editable ? 'manual' : '';
+  const badge = `<span class="mode-badge ${modeCls}">${escapeHtml(item.mode || (item.editable?'수동':'자동'))}</span>`;
+  const prefillBadge = item && item.prefilled ? `<span class="mode-badge prefill">전월값</span>` : '';
+  const head = `<div class="form-head"><div class="form-name">${escapeHtml(item.label)}</div><div class="mode-badges">${badge}${prefillBadge}</div></div>`;
+  if(item.editable){
+    const memo = isMemoField(item.sourceField, item.label);
+    const isCost = isCostField_(item.label, item.sourceField, item.group);
+    const isAdjust = !!item.adjustKind;
+    const value = memo ? (item.value ?? '') : formatEditableNumber_(isCost ? Math.abs(parseInputNumber_(item.value)) : item.value);
+    const inputmode = memo ? 'text' : 'decimal';
+    const placeholder = getInputPlaceholder_(item, isCost, memo);
+    const baseOriginal = item.originalValue !== undefined ? item.originalValue : item.value;
+    const originalForInput = isAdjust ? (item.value ?? '') : (baseOriginal ?? '');
+    const disabledAttr = inputFormReadyToSave ? '' : ' disabled';
+    const prefilledClass = item && item.prefilled ? ' prefilled' : '';
+    return `<div class="form-row${prefilledClass}"><div class="form-label">${head}</div><input class="form-input input-field" data-source-sheet="${escapeAttr(item.sourceSheet)}" data-source-field="${escapeAttr(item.sourceField)}" data-label="${escapeAttr(item.label)}" data-original-label="${escapeAttr(item.originalLabel || item.label)}" data-group="${escapeAttr(item.group)}" data-cost="${isCost ? 'Y' : 'N'}" data-adjust-kind="${escapeAttr(item.adjustKind || '')}" data-adjust-key="${escapeAttr(item.adjustKey || '')}" data-original="${escapeAttr(originalForInput)}" data-prefilled="${item && item.prefilled ? 'Y' : 'N'}" data-prefill-source-month="${escapeAttr(item && item.prefillSourceMonth || '')}" value="${escapeAttr(value)}" placeholder="${escapeAttr(placeholder)}" inputmode="${inputmode}" oninput="handleInputTyping(this)" onblur="handleInputBlur(this)"${disabledAttr} /></div>`;
+  }
+  return `<div class="form-row readonly"><div class="form-label">${head}</div><div class="form-value">${escapeHtml(item.valueText || '-')}</div></div>`;
+}
+
+function refreshInputForm(force){
+  const month = (currentInputForm && currentInputForm.month) || inputFormOpenedMonth || document.getElementById('monthSelect')?.value || (currentData && currentData.month) || '';
+  if(!month){ toast('불러올 월이 없습니다'); return; }
+  if(isInputSaving){ toast('저장 중에는 다시 불러올 수 없습니다'); return; }
+  const fields = Array.from(document.querySelectorAll('.input-field'));
+  const changes = buildInputChangePreview_(fields);
+  const doRefresh = () => {
+    invalidateInputCache_(month);
+    currentInputForm = null;
+    currentInputGroup = '후불';
+    setInputReadyState_(false, 'checking');
+    document.getElementById('sheetTitle').textContent = '입력/수정';
+    document.getElementById('sheetBody').innerHTML = '<div class="input-empty">최신값 다시 불러오는 중</div>';
+    fetchInputFormAndRender_(month, { preserveGroup:false });
+  };
+  if(force && changes.length){
+    showAppConfirm({
+      title:'최신값 다시 불러오기',
+      sub:'저장하지 않은 변경값이 있습니다.',
+      body:`<div class="confirm-note">최신값을 다시 불러오면 입력 중인 값이 사라집니다.<br>그래도 다시 불러올까요?</div>`,
+      okText:'다시 불러오기',
+      cancelText:'취소',
+      onOk:doRefresh
+    });
+    return;
+  }
+  doRefresh();
+}
+
+function saveInputForm(){
+  if(!currentInputForm || isInputSaving){ return; }
+  if(!inputFormReadyToSave){ toast('최신값 확인 후 저장 가능합니다'); return; }
+  const fields = Array.from(document.querySelectorAll('.input-field'));
+  const monthLabel = currentInputForm.monthLabel || currentInputForm.month;
+  const changes = buildInputChangePreview_(fields);
+  if(!changes.length){ toast('변경된 입력값이 없습니다'); return; }
+  const rowsHtml = changes.slice(0, 8).map(c => `
+    <div class="confirm-row"><div class="confirm-label">${escapeHtml(c.label)}</div><div class="confirm-value">${escapeHtml(c.preview)}</div></div>
+  `).join('') + (changes.length > 8 ? `<div class="confirm-more">외 ${changes.length - 8}개 변경</div>` : '');
+  showAppConfirm({
+    title:'저장 확인 · ' + monthLabel,
+    sub:'변경 항목 확인',
+    body:`<div class="confirm-list">${rowsHtml}</div>`,
+    okText:'저장',
+    cancelText:'취소',
+    onOk:() => performSaveInput_(changes.map(c => c.el))
+  });
+}
+
+function inputReadyStatusText_(){
+  if(inputFormReadyToSave) return '최신 입력값 확인완료 · 저장 가능';
+  if(inputFormCacheDisplayMode === 'failed') return '최신 확인 실패 · 다시 불러오기 필요';
+  return '최근 입력값 표시중 · 최신 확인중';
+}
+
+function setInputCache_(month, data){
+  if(!month || !data) return;
+  const ts = Date.now();
+  inputFormCache[month] = { data, ts };
+  writeLocalInputCache_(month, data, ts);
+}
+
+function perfSendV37_(reason, marks, month){
+  try{
+    google.script.run.withSuccessHandler(() => {}).withFailureHandler(() => {})
+      .appReportPerfV37(JSON.stringify({ reason: reason, month: month || '', marks: marks }));
+  }catch(_){ }
+}
+
+function sheetPanel_(){ return document.querySelector('#moreSheet .sheet-panel'); }
+
+function inputFormCacheKey_(month){ return INPUT_FORM_LOCAL_CACHE_PREFIX + String(month || ''); }
+
+function shouldHideInputItem_(item){
+  const s = `${item && item.label || ''} ${item && item.sourceField || ''} ${item && item.sourceSheet || ''}`;
+  return /증감|입력합계/.test(s);
+}
+
+function normalizeInputItemLabel_(item){
+  const label = String(item && item.label || '');
+  if(/케이스\s*\/?\s*액세서리|케이스액세서리|악세사리/.test(label)){
+    item.label = '케이스/액세서리';
+  }
+  return item;
+}
+
+function dedupeInputItems_(items, groupName){
+  const seen = new Set();
+  return (items || []).filter(item => {
+    const labelKey = String(item && item.label || '').replace(/\s+/g,'').trim();
+    const fieldKey = String(item && item.sourceField || '').replace(/\s+/g,'').trim();
+    const sheetKey = String(item && item.sourceSheet || '').replace(/\s+/g,'').trim();
+    let key;
+    if(groupName === '중고'){
+      // 중고 입력 탭은 화면 표시명 기준으로 중복 제거한다.
+      // 비용항목설정에서 같은 항목이 다른 원본키로 중복되어도 한 번만 보여준다.
+      key = labelKey || fieldKey || sheetKey;
+    } else {
+      key = `${item && item.group || groupName || ''}|${sheetKey}|${fieldKey}|${labelKey}`;
+    }
+    if(seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function expandUsedProfitAdjustItems_(items){
+  const out = [];
+  (items || []).forEach(item => {
+    const s = `${item && item.label || ''} ${item && item.sourceField || ''}`;
+    if(item && item.editable && /순이익조정/.test(s)){
+      const raw = parseInputNumber_(item.value);
+      const base = Object.assign({}, item, { originalLabel:'순이익조정', mode:'수동' });
+      out.push(Object.assign({}, base, {
+        label:'순이익 추가등록',
+        value: raw > 0 ? raw : '',
+        adjustKind:'plus',
+        adjustKey:`${item.group || '중고'}|${item.sourceSheet || ''}|${item.sourceField || ''}`
+      }));
+      out.push(Object.assign({}, base, {
+        label:'순이익 삭제등록',
+        value: raw < 0 ? Math.abs(raw) : '',
+        adjustKind:'minus',
+        adjustKey:`${item.group || '중고'}|${item.sourceSheet || ''}|${item.sourceField || ''}`
+      }));
+    } else {
+      out.push(item);
+    }
+  });
+  return out;
+}
+
+function sortInputItems_(a, b, groupName){
+  const ae = a && a.editable ? 0 : 1;
+  const be = b && b.editable ? 0 : 1;
+  if(ae !== be) return ae - be;
+
+  if(groupName === '중고' && ae === 0){
+    const pa = getUsedManualInputPriority_(a);
+    const pb = getUsedManualInputPriority_(b);
+    if(pa !== pb) return pa - pb;
+  }
+  return Number(a.order || 0) - Number(b.order || 0);
+}
+
+function isMemoField(field, label){ return String(field||'').includes('메모') || String(label||'').includes('메모'); }
+
+function isCostField_(label, field, group){
+  const s = `${label||''} ${field||''} ${group||''}`;
+  const costWords = ['월세','관리비','세무사','세금','자동이체','이자','가개통','환수','식대','케이스','액세서리','매장용품','이자비용','기타비용','미수금'];
+  return costWords.some(w => s.includes(w));
+}
+
+function formatEditableNumber_(v){
+  if(v === null || v === undefined || String(v).trim() === '') return '';
+  const raw = String(v).replace(/,/g,'').replace(/원/g,'').trim();
+  if(raw === '-' || raw === '') return raw;
+  const n = Number(raw);
+  if(isNaN(n)) return String(v);
+  return Math.round(n).toLocaleString('ko-KR');
+}
+
+function parseInputNumber_(v){
+  const s = String(v||'').replace(/,/g,'').replace(/원/g,'').trim();
+  if(s === '' || s === '-') return 0;
+  const n = Number(s);
+  return isNaN(n) ? 0 : n;
+}
+
+function getInputPlaceholder_(item, isCost, memo){
+  const s = `${item && item.label || ''} ${item && item.sourceField || ''}`;
+  if(/순이익\s*추가등록/.test(s)) return '추가 금액';
+  if(/순이익\s*삭제등록/.test(s)) return '삭제 금액';
+  if(/순이익조정/.test(s)) return '± 조정금액';
+  if(memo) return '메모';
+  return '';
+}
+
+function handleInputTyping(el){
+  if(isMemoField(el.dataset.sourceField, el.dataset.label)) return;
+  const startNeg = String(el.value).trim().startsWith('-');
+  let s = String(el.value).replace(/[^0-9.-]/g,'');
+  s = s.replace(/(?!^)-/g,'').replace(/\..*$/,'');
+  if(startNeg && !s.startsWith('-')) s = '-' + s;
+  if(s === '-' || s === '') { el.value = s; return; }
+  const n = Number(s);
+  if(!isNaN(n)) el.value = Math.round(n).toLocaleString('ko-KR');
+}
+
+function handleInputBlur(el){ handleInputTyping(el); }
+
+function buildInputChangePreview_(fields){
+  const changes = [];
+  fields.forEach(el => {
+    const isMemo = isMemoField(el.dataset.sourceField, el.dataset.label);
+    const next = normalizePreviewValue_(el.value, el.dataset.cost === 'Y', isMemo, el.dataset.label, el.dataset.sourceField);
+    const prev = normalizePreviewValue_(el.dataset.original || '', el.dataset.cost === 'Y', isMemo, el.dataset.label, el.dataset.sourceField);
+    if(String(next.norm) !== String(prev.norm)) {
+      changes.push({ label: el.dataset.label, preview: `${prev.text || '미입력'} → ${next.text || '미입력'}${el.dataset.cost === 'Y' && next.text ? ' 저장' : ''}`, el });
+    }
+  });
+  return changes;
+}
+
+function invalidateInputCache_(month){
+  if(month){
+    delete inputFormCache[month];
+    try { localStorage.removeItem(inputFormCacheKey_(month)); } catch(e) {}
+    inputFormToken[month] = (inputFormToken[month] || 0) + 1;
+    return;
+  }
+  inputFormCache = {}; inputFormToken = {};
+  try {
+    Object.keys(localStorage || {}).forEach(k => { if(String(k).startsWith(INPUT_FORM_LOCAL_CACHE_PREFIX)) localStorage.removeItem(k); });
+  } catch(e) {}
+}
+
+function showAppConfirm(opts){
+  opts = opts || {};
+  appConfirmCallback = typeof opts.onOk === 'function' ? opts.onOk : null;
+  document.getElementById('confirmTitle').textContent = opts.title || '확인';
+  document.getElementById('confirmSub').textContent = opts.sub || '';
+  document.getElementById('confirmBody').innerHTML = opts.body || '';
+  document.getElementById('confirmOk').textContent = opts.okText || '확인';
+  document.getElementById('confirmCancel').textContent = opts.cancelText || '취소';
+  const modal = document.getElementById('appConfirm');
+  modal.classList.remove('keyboard-open');
+  modal.classList.add('open');
+  bindConfirmKeyboardSafe_();
+  updateConfirmViewport_();
+}
+
+function performSaveInput_(fields){
+  if(isMutationBusyV36_()){ reportSaveBlockedV48_('save'); toast('동기화·저장이 끝난 뒤 저장해 주세요'); return; }
+  clearTimeout(foregroundFreshnessTimerV35);
+  clearTimeout(inputPrefetchTimerV36);
+  const month = currentInputForm && currentInputForm.month;
+  if(!month){ toast('저장할 월이 없습니다'); return; }
+  setInputSaving_(true, '저장 중입니다. 잠시만 기다려 주세요.');
+  const items = buildSaveItemsFromFields_(fields);
+  google.script.run.withSuccessHandler(res => {
+    if(!res || res.status !== 'success') {
+      setInputSaving_(false);
+      toast(res && res.message ? res.message : '저장 실패');
+      return;
+    }
+    const changed = typeof res.changed === 'number' ? res.changed : (res.saved || 0);
+    const selected = res.month || (currentInputForm && currentInputForm.month) || document.getElementById('monthSelect').value;
+    markMutationV48_(); // v48
+    clearRuntimeViewCache_(selected, true);
+    setInputSaving_(false);
+    const secText = res.saveSeconds !== undefined && res.saveSeconds !== '' ? ` · ${res.saveSeconds}초` : '';
+    const refresh = res.standardMonthlyRefresh || {};
+    const refreshText = refresh.status === 'error' ? ' · 표준요약 확인필요' : '';
+    toast(`저장 완료 · 변경 ${changed}개${secText}${refreshText}`);
+    closeMore(true);
+    document.getElementById('monthSelect').value = selected;
+    const patched = applyDashboardPatchAfterSave_(selected, res.dashboardPatch);
+    document.getElementById('status-sub').textContent = patched ? '저장 완료 · 화면 반영됨' : '저장 완료 · 최신화 대기';
+    softReloadDashboardAfterSave_(selected);
+  }).withFailureHandler(err => {
+    setInputSaving_(false);
+    toast(err && err.message ? err.message : String(err));
+  }).appSaveInputData({ month, items });
+}
+
+function writeLocalInputCache_(month, data, ts){
+  if(!month || !data) return;
+  try { localStorage.setItem(inputFormCacheKey_(month), JSON.stringify({ts: ts || Date.now(), data})); } catch(e) {}
+}
+
+function getUsedManualInputPriority_(item){
+  const s = `${item && item.label || ''} ${item && item.sourceField || ''}`;
+  if(/케이스|액세서리|악세사리/.test(s)) return 10;
+  if(/식대/.test(s)) return 20;
+  if(/매장용품/.test(s)) return 30;
+  if(/이자비용|이자/.test(s)) return 40;
+  if(/기타비용/.test(s)) return 50;
+  if(/미수금/.test(s)) return 60;
+  if(/메모/.test(s)) return 70;
+  if(/순이익\s*추가등록/.test(s)) return 80;
+  if(/순이익\s*삭제등록/.test(s)) return 81;
+  return 75;
+}
+
+function normalizePreviewValue_(value, isCost, isMemo, label, field){
+  if(isMemo){ const s = String(value || '').trim(); return {norm:s, text:s}; }
+  const unit = getPreviewUnit_(label, field);
+  const raw = String(value || '').replace(/,/g,'').replace(/원/g,'').replace(/대/g,'').trim();
+  if(raw === '') return {norm:'', text:''};
+  const n = Number(raw);
+  if(isNaN(n)) return {norm:raw, text:raw};
+  const saved = isCost && n > 0 ? -n : n;
+  return {norm:String(saved), text:Math.round(saved).toLocaleString('ko-KR') + unit};
+}
+
+function bindConfirmKeyboardSafe_(){
+  if(confirmKeyboardSafeBound) return;
+  confirmKeyboardSafeBound = true;
+  if(window.visualViewport){
+    window.visualViewport.addEventListener('resize', updateConfirmViewport_);
+    window.visualViewport.addEventListener('scroll', updateConfirmViewport_);
+  }
+  window.addEventListener('resize', updateConfirmViewport_);
+  const modal = document.getElementById('appConfirm');
+  if(modal){
+    modal.addEventListener('focusin', e => {
+      if(isConfirmTextControl_(e.target)){
+        updateConfirmViewport_();
+        scrollConfirmInputIntoView_(e.target);
+      }
+    });
+    modal.addEventListener('focusout', () => {
+      setTimeout(updateConfirmViewport_, 160);
+    });
+  }
+}
+
+function updateConfirmViewport_(){
+  const vv = window.visualViewport;
+  const h = vv ? vv.height : window.innerHeight;
+  const top = vv ? vv.offsetTop : 0;
+  document.documentElement.style.setProperty('--app-vvh', Math.max(320, Math.floor(h)) + 'px');
+  document.documentElement.style.setProperty('--app-vvoffset-top', Math.max(0, Math.floor(top)) + 'px');
+
+  const modal = document.getElementById('appConfirm');
+  if(!modal) return;
+  const active = document.activeElement;
+  const activeInModal = modal.classList.contains('open') && modal.contains(active) && isConfirmTextControl_(active);
+  const keyboardLikely = !!(vv && window.innerHeight && h < window.innerHeight * 0.82);
+  modal.classList.toggle('keyboard-open', !!(activeInModal && keyboardLikely));
+}
+
+function isMutationBusyV36_() {
+  return isUsedTabSyncing || isForegroundFreshnessRunningV35 || isInputSaving || isMonthCloseRunning;
+}
+
+function reportSaveBlockedV48_(kind){
+  try{
+    if(!PERF_REPORT_ENABLED_V37) return;
+    if(Date.now() - saveBlockedLastV48 < 20000) return;
+    saveBlockedLastV48 = Date.now();
+    const why = isForegroundFreshnessRunningV35 ? 'fresh' : (isUsedTabSyncing ? 'usedsync' : (isInputSaving ? 'saving' : (isMonthCloseRunning ? 'close' : 'other')));
+    const rep = JSON.stringify({ reason: 'save_blocked_v48', month: selectedMonthForFreshnessV35_(), marks: [{ n: 'blocked', t: Math.round(perfNowV37_()), x: { k: String(kind || 'save'), w: why } }] });
+    google.script.run.withSuccessHandler(() => {}).withFailureHandler(() => {}).appReportPerfV37(rep);
+  }catch(_){ }
+}
+
+function setInputSaving_(saving, message){
+  isInputSaving = !!saving;
+  const btn = document.querySelector('.save-btn');
+  if(btn){
+    btn.disabled = !!saving || !inputFormReadyToSave;
+    btn.textContent = saving ? '저장 중' : (inputFormReadyToSave ? '저장' : '최신 확인중');
+    btn.classList.toggle('waiting', !inputFormReadyToSave && !saving);
+  }
+  document.querySelectorAll('.input-field').forEach(el => { el.disabled = !!saving || !inputFormReadyToSave; });
+  document.querySelectorAll('.refresh-btn,.input-tab').forEach(el => { el.disabled = !!saving; });
+  const status = document.getElementById('inputSaveStatus');
+  if(status){
+    status.textContent = saving ? (message || '저장 중입니다. 잠시만 기다려 주세요.') : inputReadyStatusText_();
+    status.classList.add('show');
+  }
+}
+
+function buildSaveItemsFromFields_(fields){
+  const adjustKeys = new Set();
+  const items = [];
+
+  (fields || []).forEach(el => {
+    if(el.dataset.adjustKind){
+      adjustKeys.add(el.dataset.adjustKey || `${el.dataset.group}|${el.dataset.sourceSheet}|${el.dataset.sourceField}`);
+      return;
+    }
+    items.push({
+      group: el.dataset.group,
+      label: el.dataset.label,
+      sourceSheet: el.dataset.sourceSheet,
+      sourceField: el.dataset.sourceField,
+      value: el.value,
+      cost: el.dataset.cost
+    });
+  });
+
+  if(adjustKeys.size){
+    const allFields = Array.from(document.querySelectorAll('.input-field'));
+    adjustKeys.forEach(key => {
+      const pair = allFields.filter(el => (el.dataset.adjustKey || `${el.dataset.group}|${el.dataset.sourceSheet}|${el.dataset.sourceField}`) === key);
+      if(!pair.length) return;
+      const plus = pair.find(el => el.dataset.adjustKind === 'plus');
+      const minus = pair.find(el => el.dataset.adjustKind === 'minus');
+      const ref = plus || minus || pair[0];
+      const plusValue = plus ? Math.abs(parseInputNumber_(plus.value)) : 0;
+      const minusValue = minus ? Math.abs(parseInputNumber_(minus.value)) : 0;
+      const finalAdjust = plusValue - minusValue;
+      items.push({
+        group: ref.dataset.group || '중고',
+        label: ref.dataset.originalLabel || '순이익조정',
+        sourceSheet: ref.dataset.sourceSheet,
+        sourceField: ref.dataset.sourceField,
+        value: String(finalAdjust),
+        cost: ''
+      });
+    });
+  }
+
+  return items;
+}
+
+function markMutationV48_(){
+  try{
+    FRESH_V48.mutationAt = Date.now();
+    const p = FRESH_V48.pending;
+    if(p && (p.sentAt || 0) < FRESH_V48.mutationAt){
+      // 저장 전 계산일 수 있는 보관 결과는 버리고, 저장 후 화면 반영(약 1.2초 뒤 재조회)이 끝난 다음 새로 확인한다.
+      FRESH_V48.pending = null;
+      perfMarkV37_('fg_discard', {w: 'mutation'});
+      delete FRESH_V48.lastSuccessAt[p.month];
+      scheduleForegroundFreshnessCheckV35_(p.month, 8000, 'after_mutation');
+    }
+  }catch(_){ }
+}
+
+function clearRuntimeViewCache_(month, preserveDashboard){
+  invalidateDashboardRequestsV36_();
+  if(month) invalidateDashboardCache_(month);
+  invalidateInputCache_(month);
+  if(!preserveDashboard) currentData = null;
+  lastManagementData = null;
+}
+
+function applyDashboardPatchAfterSave_(month, patch){
+  if(!patch || !month) return false;
+  if(storedViewV40) return false; // v40: 저장된 화면 위에는 패치를 합치지 않는다. 호출한 쪽이 기존대로 최신 재조회로 이어간다.
+  const currentMonth = currentData && currentData.month;
+  if(currentMonth && currentMonth !== month) return false;
+  const base = currentData && currentData.month === month ? currentData : { month, monthLabel: patch.monthLabel || month };
+  const merged = Object.assign({}, base, patch);
+  if(base.standardMonthlyStatus || patch.standardMonthlyStatus){
+    merged.standardMonthlyStatus = Object.assign({}, base.standardMonthlyStatus || {}, patch.standardMonthlyStatus || {});
+  }
+  if(base.usedLinkStatus || patch.usedLinkStatus){
+    merged.usedLinkStatus = Object.assign({}, base.usedLinkStatus || {}, patch.usedLinkStatus || {});
+  }
+  // 패치에 없는 상세/흐름 데이터는 기존 화면값을 유지한다.
+  ['costDetails','fixedTop3','variableTop3','specialTop3','detailSections','memoLines','recentFlow','profitRecentFlow','monthCloseStatus'].forEach(k => {
+    if(merged[k] === undefined && base[k] !== undefined) merged[k] = base[k];
+  });
+  currentData = merged;
+  cacheDashboardData_(merged);
+  renderActiveDashboardView_(merged);
+  updateTopMeta_(merged, '성공');
+  return true;
+}
+
+function softReloadDashboardAfterSave_(month){
+  if(!month) return;
+  const target = month;
+  setTimeout(() => {
+    const selectedNow = document.getElementById('monthSelect')?.value || (currentData && currentData.month) || '';
+    if(selectedNow !== target) return;
+    requestDashboardDataV36_(target, res => {
+      const selectedLatest = document.getElementById('monthSelect')?.value || '';
+      if(selectedLatest !== target) return;
+      if(!res || res.status !== 'success' || !res.data) return;
+      currentData = res.data;
+      cacheDashboardData_(res.data);
+      renderActiveDashboardView_(res.data);
+      updateTopMeta_(res.data);
+      scheduleInputPrefetch(res.data.month || target);
+    }, err => {
+      // 저장은 이미 성공했으므로 후속 재조회 실패는 조용히 둔다.
+      try { console.warn('softReloadDashboardAfterSave_ failed', err); } catch(e) {}
+    });
+  }, 1200);
+}
+
+function getPreviewUnit_(label, field){
+  const s = `${label || ''} ${field || ''}`;
+  if(/판매댓수|판매대수|중고판매대수|매입수량|중고매입수량|장기재고|장기재고대수|수량|대수/.test(s)) return '대';
+  return '원';
+}
+
+function isConfirmTextControl_(el){
+  if(!el || !el.tagName) return false;
+  return /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+}
+
+function scrollConfirmInputIntoView_(el){
+  if(!el) return;
+  setTimeout(() => {
+    try { el.scrollIntoView({block:'center', inline:'nearest', behavior:'smooth'}); } catch(e) {}
+    updateConfirmViewport_();
+  }, 120);
+}
+
+function selectedMonthForFreshnessV35_(){
+  return document.getElementById('monthSelect')?.value || (currentData && currentData.month) || getStoredMonth_() || '';
+}
+
+function perfMarkV37_(name, extra){
+  try{
+    const mk = { n: String(name || '').slice(0, 24), t: perfNowV37_() };
+    if(extra && typeof extra === 'object') mk.x = extra;
+    perfV37.marks.push(mk);
+    if(perfV37.marks.length > 24) perfV37.marks.shift();
+    console.log('[YM37]', mk.n, mk.t, extra ? JSON.stringify(extra) : '');
+  }catch(_){ }
+}
+
+function scheduleForegroundFreshnessCheckV35_(month, delayMs, reason){
+  const target = month || selectedMonthForFreshnessV35_();
+  if(!target || target !== seoulCurrentMonthKeyV35_()) { renderFreshV48_(); return; }
+  if(FRESH_V48.inFlight) return; // 진행 중인 최신화가 끝나면 그 결과를 쓴다
+  const last = FRESH_V48.lastSuccessAt[target] || 0;
+  if(reason !== 'manual' && last && (Date.now() - last) < FRESH_DUP_GUARD_MS_V48) return; // 방금 성공했으면 중복 요청하지 않는다
+  clearTimeout(foregroundFreshnessTimerV35);
+  foregroundFreshnessTimerV35 = setTimeout(() => runForegroundFreshnessCheckV35_(target, reason || 'scheduled'), Math.max(0, Number(delayMs || 0)));
+}
+
+function invalidateDashboardRequestsV36_() {
+  dashboardReadEpochV36++;
+  dashboardRequestToken++;
+}
+
+function invalidateDashboardCache_(month){
+  if(!month) return;
+  try { localStorage.removeItem(dashboardCacheKey_(month)); } catch(e) {}
+}
+
+function cacheDashboardData_(data){
+  if(!data || !data.month) return;
+  if(storedViewV40 && data.month === storedViewV40.month) clearStoredViewV40_(); // v40: 최신 데이터가 도착했으므로 저장본 안내를 끈다
+  try {
+    localStorage.setItem(dashboardCacheKey_(data.month), JSON.stringify({savedAt:Date.now(), data:data}));
+  } catch(e) {}
+}
+
+function renderActiveDashboardView_(d){
+  if(shouldRenderUsedAfterLoad_()) renderUsedDashboard(d);
+  else if(shouldRenderProfitAfterLoad_()) renderProfitDashboard(d);
+  else renderDashboard(d);
+}
+
+function requestDashboardDataV36_(month, onSuccess, onFailure) {
+  const key = String(month) + '|' + dashboardReadEpochV36;
+  const waiting = dashboardRequestsV36[key];
+  if(waiting){ waiting.callbacks.push({onSuccess,onFailure}); return; }
+  const entry = {epoch:dashboardReadEpochV36, callbacks:[{onSuccess,onFailure}]};
+  dashboardRequestsV36[key] = entry;
+  function finish(res, err){
+    delete dashboardRequestsV36[key];
+    const stale = entry.epoch !== dashboardReadEpochV36;
+    const failure = stale ? {message:'데이터 변경 후 다시 조회가 필요합니다'} : err;
+    entry.callbacks.forEach(cb => {
+      try {
+        if(failure){ if(typeof cb.onFailure === 'function') cb.onFailure(failure); }
+        else if(typeof cb.onSuccess === 'function') cb.onSuccess(res);
+      }catch(e){ try{ console.warn('dashboard callback', e); }catch(_){} }
+    });
+  }
+  google.script.run.withSuccessHandler(res => finish(res, null)).withFailureHandler(err => finish(null, err || {message:'화면 조회 실패'})).appGetDashboardData(month);
+}
+
+function scheduleInputPrefetch(month){
+  // v37: 입력폼 자동 선로딩 제거. 입력창을 열 때(openInputPrep) 조회한다.
+  if(!INPUT_PREFETCH_ENABLED_V37) return;
+  if(!month || !currentData) return;
+  // v09.4.19.1: 과거/공백월을 넘겨볼 때 입력폼 자동 선로딩이 계속 붙어 속도 로그가 커졌다.
+  // 입력은 주로 현재 운영월에서 쓰므로 과거/공백월 자동 프리패치는 막고, 필요할 때만 입력 탭에서 불러온다.
+  const rangeType = inferMonthRangeType_(currentData);
+  if(rangeType === 'real' || rangeType === 'blank') return;
+  if(getInputCacheEntry_(month) || inputFormLoading[month]) return;
+  clearTimeout(inputPrefetchTimerV36);
+  inputPrefetchTimerV36 = setTimeout(() => {
+    if(!currentData || currentData.month !== month) return;
+    if(document.hidden || isMutationBusyV36_() || currentDashboardReadPendingV36_(month)) return;
+    if(getInputCacheEntry_(month) || inputFormLoading[month]) return;
+    prefetchInputForm_(month);
+  }, 1800);
+}
+
+function getStoredMonth_(){
+  try { return localStorage.getItem(LAST_SELECTED_MONTH_KEY) || ''; } catch(e) { return ''; }
+}
+
+function seoulCurrentMonthKeyV35_(){
+  try{
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone:'Asia/Seoul', year:'numeric', month:'2-digit'
+    }).formatToParts(new Date());
+    const y = parts.find(p => p.type === 'year')?.value || '';
+    const m = parts.find(p => p.type === 'month')?.value || '';
+    return y && m ? `${y}-${m}` : '';
+  }catch(_){
+    const now = new Date();
+    return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2,'0');
+  }
+}
+
+function runForegroundFreshnessCheckV35_(month, reason){
+  const target = month || selectedMonthForFreshnessV35_() || seoulCurrentMonthKeyV35_();
+  const why = freshBlockReasonV48_(target);
+  if(why){
+    perfMarkV37_('fg_skip', {r: String(reason || '').slice(0, 10), w: why});
+    if(why === 'busy' && FRESH_V48.skipCount < FRESH_SKIP_RETRY_MAX_V48){
+      FRESH_V48.skipCount++;
+      clearTimeout(foregroundFreshnessTimerV35);
+      foregroundFreshnessTimerV35 = setTimeout(() => runForegroundFreshnessCheckV35_(target, 'busy_retry'), FRESH_SKIP_RETRY_MS_V48);
+    }
+    // hidden: 화면으로 돌아오면 visibilitychange에서 다시 시도한다. inflight: 진행 중인 요청 결과를 쓴다.
+    return;
+  }
+  FRESH_V48.skipCount = 0;
+  clearTimeout(foregroundFreshnessTimerV35);
+  clearTimeout(FRESH_V48.retryTimer);
+  clearTimeout(inputPrefetchTimerV36);
+  FRESH_V48.inFlight = true;
+  FRESH_V48.inFlightMonth = target;
+  const sentAtV48 = Date.now();
+  FRESH_V48.sentAt = sentAtV48;
+  FRESH_V48.everRan = true;
+  isForegroundFreshnessRunningV35 = true;
+  setLastForegroundFreshnessAtV35_(target, Date.now());
+  setFreshStateV48_(target, 'checking');
+  const traceId = 'FG48-' + Date.now().toString(36).toUpperCase() + '-' + String(reason || 'check').slice(0,12);
+  perfV37.sawSync = true;
+  perfMarkV37_('sync_sent', {r: String(reason || '').slice(0, 12)});
+  const guardV38 = bundleGuardV38_();
+  const done = () => { FRESH_V48.inFlight = false; FRESH_V48.inFlightMonth = ''; isForegroundFreshnessRunningV35 = false; };
+  google.script.run.withSuccessHandler(res => {
+    const guardOkV38 = bundleGuardOkV38_(guardV38); // 응답을 받은 즉시 확인한다.
+    done();
+    const dg = (res && res.diagV37) || {};
+    const bg = (res && res.diagV38) || {};
+    perfMarkV37_('sync_done', {ok: res && res.status === 'success' ? 1 : 0, ch: dg.changedCount, hit: dg.cacheHit ? 1 : 0, age: dg.cacheAgeMinutes, rep: dg.summaryRepaired ? 1 : 0, att: dg.summaryRefreshAttempted ? 1 : 0, ms: dg.serverMs, bd: bg.included ? 1 : 0, bms: bg.ms, berr: bg.error ? 1 : 0});
+    if(!res || res.status !== 'success'){ onFreshFailV48_(target, res); return; }
+    FRESH_V48.failCount = 0;
+    const warning = usedSyncWarningV36_(res);
+    if(warning) toast(warning);
+    applyFreshResultV48_(target, res, guardV38, guardOkV38, 'foreground', sentAtV48);
+  }).withFailureHandler(err => {
+    done();
+    try{ console.warn('foreground freshness check failed', err); }catch(_){ }
+    onFreshFailV48_(target, err);
+  }).appPullUsedAppData(target, traceId, false, SYNC_DASHBOARD_BUNDLE_ENABLED_V38);
+}
+
+function dashboardCacheKey_(month){ return DASHBOARD_CACHE_PREFIX + String(month || ''); }
+
+function clearStoredViewV40_(){
+  if(storedViewV40 && storedViewV40.timer) clearTimeout(storedViewV40.timer);
+  storedViewV40 = null;
+  renderStoredBannerV40_();
+}
+
+function shouldRenderUsedAfterLoad_(){
+  const active = document.querySelector('.nav.active');
+  return !!active && (active.textContent || '').includes('중고');
+}
+
+function shouldRenderProfitAfterLoad_(){
+  const active = document.querySelector('.nav.active');
+  return !!active && (active.textContent || '').includes('손익');
+}
+
+function renderDashboard(d){
+  renderDashboardBaseV49_(d);
+  try{ costSimpleV49_(d); }catch(_){ }
+  try{ nowAnalysisApplyV49_(d); }catch(_){ }
+}
+
+function finish(res, err){
+    delete dashboardRequestsV36[key];
+    const stale = entry.epoch !== dashboardReadEpochV36;
+    const failure = stale ? {message:'데이터 변경 후 다시 조회가 필요합니다'} : err;
+    entry.callbacks.forEach(cb => {
+      try {
+        if(failure){ if(typeof cb.onFailure === 'function') cb.onFailure(failure); }
+        else if(typeof cb.onSuccess === 'function') cb.onSuccess(res);
+      }catch(e){ try{ console.warn('dashboard callback', e); }catch(_){} }
+    });
+  }
+
+function inferMonthRangeType_(d){
+  const info = (d && d.monthRangeInfo) || {};
+  const fromServer = String(info.type || '').trim();
+  if(fromServer) return fromServer;
+  const month = normalizeMonthKey_((d && d.month) || document.getElementById('monthSelect')?.value || '');
+  if(month >= '2024-07' && month <= '2025-12') return 'real';
+  if(month >= '2026-01' && month <= '2026-04') return 'blank';
+  if(month === '2026-05') return 'transition';
+  if(month >= '2026-06') return 'live';
+  return '';
+}
+
+function currentDashboardReadPendingV36_(month) {
+  return !!dashboardRequestsV36[String(month) + '|' + dashboardReadEpochV36];
+}
+
+function prefetchInputForm_(month){
+  if(!INPUT_PREFETCH_ENABLED_V37) return;
+  if(!month || !currentData || isMutationBusyV36_() || currentDashboardReadPendingV36_(month)) return;
+  if(getInputCacheEntry_(month) || inputFormLoading[month]) return;
+  const token = inputFormToken[month] || 0;
+  inputFormLoading[month] = true;
+  google.script.run.withSuccessHandler(res => {
+    inputFormLoading[month] = false;
+    if((inputFormToken[month] || 0) !== token) return;
+    if(!res || res.status !== 'success' || !res.data) return;
+    setInputCache_(month, res.data);
+    if(inputFormOpenedMonth === month && document.getElementById('moreSheet')?.classList.contains('open')){
+      const prevGroup = currentInputGroup;
+      currentInputForm = res.data;
+      const groups = normalizeInputGroups_(res.data.groups || []);
+      currentInputGroup = groups.some(g => g.name === prevGroup) ? prevGroup : ((groups[0] && groups[0].name) || '후불');
+      setInputReadyState_(true, 'ready');
+      renderInputForm();
+    }
+  }).withFailureHandler(() => {
+    inputFormLoading[month] = false;
+    if(inputFormOpenedMonth === month && document.getElementById('moreSheet')?.classList.contains('open')){
+      document.getElementById('sheetBody').innerHTML = '<div class="input-empty">미리 불러오기 실패 · 다시 여는 중</div>';
+      fetchInputFormAndRender_(month);
+    }
+  }).appGetInputForm(month, currentData ? JSON.stringify(currentData) : null);
+}
+
+function freshBlockReasonV48_(month){
+  if(!month || month !== seoulCurrentMonthKeyV35_()) return 'not_current';
+  if(FRESH_V48.inFlight) return 'inflight';
+  if(document.hidden) return 'hidden';
+  if(isUsedTabSyncing || isInputSaving || isMonthCloseRunning || isInputSheetOpen_() || inputFormLoading[month] || currentDashboardReadPendingV36_(month)) return 'busy';
+  return '';
+}
+
+function setLastForegroundFreshnessAtV35_(month, value){
+  try{ sessionStorage.setItem(foregroundFreshnessStorageKeyV35_(month), String(value || Date.now())); }catch(_){ }
+}
+
+function setFreshStateV48_(month, state, waitMs){
+  FRESH_V48.state = state;
+  FRESH_V48.stateMonth = month;
+  FRESH_V48.waitMs = waitMs || 0;
+  renderFreshV48_();
+}
+
+function bundleGuardV38_(){ return { epoch: dashboardReadEpochV36, token: dashboardRequestToken }; }
+
+function bundleGuardOkV38_(g){ return !!g && g.epoch === dashboardReadEpochV36 && g.token === dashboardRequestToken; }
+
+function onFreshFailV48_(target, err){
+  FRESH_V48.failCount++;
+  perfMarkV37_('fg_fail', {n: FRESH_V48.failCount});
+  if(FRESH_V48.failCount <= FRESH_FAIL_RETRY_MS_V48.length){
+    const wait = FRESH_FAIL_RETRY_MS_V48[FRESH_V48.failCount - 1];
+    setFreshStateV48_(target, 'retrywait', wait);
+    clearTimeout(FRESH_V48.retryTimer);
+    FRESH_V48.retryTimer = setTimeout(() => runForegroundFreshnessCheckV35_(target, 'fail_retry'), wait);
+  } else {
+    setFreshStateV48_(target, 'failed');
+  }
+}
+
+function usedSyncWarningV36_(res) {
+  return res && (res.warning || (res.result && res.result.summaryStatus === 'error' ? '표준요약 갱신 실패 · 다시 동기화해 주세요' : '')) || '';
+}
+
+function applyFreshResultV48_(target, res, guardV38, guardOkV38, source, sentAt){
+  if(sentAt && FRESH_V48.mutationAt && sentAt < FRESH_V48.mutationAt){
+    // 저장·마감이 이 동기화를 보낸 뒤에 성공했다: 저장 전 계산일 수 있으므로 쓰지 않고, 저장 후 화면을 기준으로 새로 확인한다.
+    perfMarkV37_('fg_discard', {w: 'after_mutation'});
+    delete FRESH_V48.lastSuccessAt[target];
+    scheduleForegroundFreshnessCheckV35_(target, 1500, 'after_mutation');
+    return;
+  }
+  const sel = document.getElementById('monthSelect');
+  const selected = (sel && sel.value) || (currentData && currentData.month) || '';
+  if(!selected){
+    // 최초 화면(월 목록)이 아직 없다: 결과를 보관했다가 앱 시작 응답 직후에 적용한다.
+    FRESH_V48.pending = { month: target, res: res, guard: guardV38, at: Date.now(), sentAt: sentAt || 0 };
+    perfMarkV37_('fg_pending', {w: 'no_month'});
+    return;
+  }
+  if(selected !== target){ renderFreshV48_(); return; } // 다른 월로 바꿨으면 쓰지 않는다
+  if(isInputSheetOpen_() || isInputSaving || isMonthCloseRunning){
+    // 입력창·저장·마감 중에는 화면을 바꾸지 않는다. 끝나면 적용한다.
+    FRESH_V48.pending = { month: target, res: res, guard: guardV38, at: Date.now(), sentAt: sentAt || 0 };
+    perfMarkV37_('fg_pending', {w: 'busy'});
+    watchPendingFreshV48_();
+    return;
+  }
+  if(applyBundledDashboardV38_(target, res, source, guardOkV38)){
+    FRESH_V48.pending = null;
+    markFreshOkV48_(target);
+    if(perfV37.sawSync) perfFlushV37_('after_sync_bundle');
+    return;
+  }
+  // 번들을 쓸 수 없으면(화면 조회 세대가 바뀜·기준일 불일치 등) 동기화 뒤 서버 데이터를 다시 조회한다.
+  FRESH_V48.pending = null;
+  FRESH_V48.awaitApply = target;
+  clearDashboardViewCacheV35_(target);
+  loadDashboard(target, null, {skipForegroundFreshness:true});
+}
+
+function renderStoredBannerV40_(){
+  const el = storedBannerElV40_();
+  if(!el) return;
+  if(!storedViewV40){ el.style.display = 'none'; el.textContent = ''; return; }
+  const v = storedViewV40;
+  const at = fmtSavedAtV40_(v.savedAt);
+  let msg;
+  if(v.state === 'failed') msg = '갱신 실패 · 이전 자료(저장된 화면) 표시 중 · 마지막 갱신 ' + at;
+  else if(v.state === 'slow') msg = '최신 확인이 오래 걸리는 중 · 저장된 화면 표시 중 · 마지막 갱신 ' + at;
+  else msg = '이전 자료(저장된 화면) · 최신 확인 중 · 마지막 갱신 ' + at;
+  if(v.dayStale) msg += ' · 일일 수치는 최신 확인 후 표시';
+  const subEl = document.getElementById('status-sub');
+  if(subEl && v.state === 'failed') subEl.textContent = '최신 확인 실패 · 저장된 화면';
+  else if(subEl && v.state === 'slow') subEl.textContent = '최신 확인 지연 · 저장된 화면';
+  el.innerHTML = '<span style="flex:1;min-width:0">' + escapeHtml(msg) + '</span>' +
+    (v.state === 'checking' ? '' : '<button type="button" onclick="retryLatestV40_()" style="flex:none;border:1px solid #D9B94A;background:#fff;color:#7A5B00;border-radius:12px;padding:4px 10px;font-size:11.5px;font-weight:800">다시 시도</button>');
+  el.style.display = 'flex';
+}
+
+function nowAnalysisApplyV49_(d){
+  if(!d || !d.month || d.month !== seoulCurrentMonthKeyV35_()) return;
+  const c = NOW_V49.cache[d.month];
+  if(c) nowPatchV49_(d, c.res);
+  else nowPatchLoadingV49_();
+  if(c && (Date.now() - c.at) < NOW_TTL_MS_V49) return;
+  if(typeof FRESH_V48 !== 'undefined' && FRESH_V48.inFlight){ // 최신화가 끝나면 화면이 다시 그려지며 이 함수가 다시 불린다. 실패 대비로 한 번 더 확인한다.
+    clearTimeout(NOW_V49.retryTimer);
+    NOW_V49.retryTimer = setTimeout(() => { if(currentData && currentData.month === d.month) nowAnalysisApplyV49_(currentData); }, 25000);
+    return;
+  }
+  nowFetchV49_(d.month);
+}
+
+function normalizeMonthKey_(value){
+  const s = String(value || '').trim();
+  let m = s.match(/^(\d{4})[-.\/년\s]?(\d{1,2})/);
+  if(!m) return '';
+  return `${m[1]}-${String(Number(m[2])).padStart(2,'0')}`;
+}
+
+function foregroundFreshnessStorageKeyV35_(month){
+  return FOREGROUND_FRESHNESS_KEY_PREFIX_V35 + String(month || '');
+}
+
+function watchPendingFreshV48_(){
+  if(FRESH_V48.pendingTimer) return;
+  FRESH_V48.pendingTimer = setInterval(() => {
+    const p = FRESH_V48.pending;
+    if(!p || (Date.now() - p.at) > 10 * 60 * 1000){ clearInterval(FRESH_V48.pendingTimer); FRESH_V48.pendingTimer = null; if(p){ FRESH_V48.pending = null; delete FRESH_V48.lastSuccessAt[p.month]; } return; }
+    if(isInputSheetOpen_() || isInputSaving || isMonthCloseRunning) return;
+    clearInterval(FRESH_V48.pendingTimer); FRESH_V48.pendingTimer = null;
+    if(selectedMonthForFreshnessV35_() !== p.month){ FRESH_V48.pending = null; return; }
+    applyPendingFreshV48_(p.month, 'after_busy');
+  }, 2000);
+}
+
+function applyBundledDashboardV38_(month, res, source, guardOk){
+  try{
+    if(!SYNC_DASHBOARD_BUNDLE_ENABLED_V38 || guardOk !== true || !res || res.status !== 'success') return false;
+    const b = res.dashboard;
+    if(!b || b.status !== 'success' || !b.data || b.data.month !== month) return false;
+    if(selectedMonthForFreshnessV35_() !== month) return false;
+    if(isInputSaving || isMonthCloseRunning) return false;
+    // 현재월 일평균 기준일이 오늘(한국시간)과 다르면 쓰지 않는다. (V37 기준일 검증과 같은 규칙)
+    if(isDashboardDayStaleV37_(b.data)) return false;
+    invalidateDashboardRequestsV36_(); // 진행 중이던 예전 조회 응답이 나중에 덮어쓰지 못하게 한다.
+    currentData = b.data;
+    persistSelectedMonth_(b.data.month || month);
+    const sel = document.getElementById('monthSelect');
+    if(sel && b.data.month) sel.value = b.data.month;
+    renderActiveDashboardView_(b.data);
+    cacheDashboardData_(b.data);
+    updateTopMeta_(b.data);
+    perfMarkV37_('render_bundled', Object.assign({s: String(source || '').slice(0, 12)}, perfDashExtraV37_(b.data)));
+    return true;
+  }catch(_){ return false; }
+}
+
+function markFreshOkV48_(month){
+  FRESH_V48.lastSuccessAt[month] = Date.now();
+  FRESH_V48.failCount = 0;
+  FRESH_V48.awaitApply = '';
+  setFreshStateV48_(month, 'ok');
+}
+
+function perfFlushV37_(reason){
+  try{
+    if(!PERF_REPORT_ENABLED_V37 || perfV37.sent || !perfV37.marks.length) return;
+    perfV37.sent = true;
+    // 화면 표시 뒤에 보내는 단방향 호출이다. 응답을 기다리지 않고 실패는 무시한다.
+    setTimeout(() => perfSendV37_(reason, perfV37.marks.slice(0, 20), (currentData && currentData.month) || ''), 0);
+  }catch(_){ }
+}
+
+function clearDashboardViewCacheV35_(month){
+  invalidateDashboardRequestsV36_();
+  if(month) invalidateDashboardCache_(month);
+  currentData = null;
+  lastManagementData = null;
+}
+
+function storedBannerElV40_(){
+  let el = document.getElementById('storedBannerV40');
+  if(el) return el;
+  const content = document.getElementById('content');
+  if(!content || !content.parentNode) return null;
+  el = document.createElement('div');
+  el.id = 'storedBannerV40';
+  el.style.cssText = 'display:none;align-items:center;gap:8px;padding:7px 14px;font-size:12px;font-weight:750;line-height:1.35;color:#7A5B00;background:#FFF6DB;border-bottom:1px solid #F0DFA8';
+  content.parentNode.insertBefore(el, content);
+  return el;
+}
+
+function fmtSavedAtV40_(ms){
+  try{
+    const p = new Intl.DateTimeFormat('ko-KR', { timeZone:'Asia/Seoul', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false }).formatToParts(new Date(ms));
+    const g = t => (p.find(x => x.type === t) || {}).value || '';
+    return g('month') + '/' + g('day') + ' ' + g('hour') + ':' + g('minute');
+  }catch(_){ const d = new Date(ms); return (d.getMonth()+1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); }
+}
+
+function retryLatestV40_(){
+  const m = storedViewV40 && storedViewV40.month;
+  if(!m) { clearStoredViewV40_(); return; }
+  if(storedViewV40.timer) clearTimeout(storedViewV40.timer);
+  const me = storedViewV40;
+  me.state = 'checking';
+  me.timer = setTimeout(() => { if(storedViewV40 === me && me.state === 'checking') setStoredStateV40_('slow'); }, STORED_VIEW_SLOW_MS_V40);
+  renderStoredBannerV40_();
+  loadDashboard(m);
+  // 부트스트랩이 실패해 월 목록이 아직 한 개뿐이면 월 목록도 다시 가져온다.
+  try{
+    const selR = document.getElementById('monthSelect');
+    if(selR && selR.options.length <= 1){
+      google.script.run.withSuccessHandler(r => {
+        if(r && r.status === 'success' && r.months && r.months.length){
+          const s2 = document.getElementById('monthSelect');
+          if(s2) populateMonthSelect_(r.months, s2.value || m);
+        }
+      }).withFailureHandler(() => {}).appGetMonths();
+    }
+  }catch(_){ }
+}
+
+function nowPatchLoadingV49_(){
+  const ins = document.getElementById('insight');
+  const fc = nowForecastElV49_();
+  if(fc) fc.innerHTML = '<div class="section-head"><div><div class="section-title">판매 흐름</div><div class="section-sub">불러오는 중</div></div></div>';
+  if(ins) ins.innerHTML = '<div class="insight-head"><div class="insight-title">지금 할 일</div></div><div class="check-list"><div class="check short"><span class="bullet gray"></span><span>불러오는 중</span></div></div>';
+}
+
+function nowFetchV49_(month){
+  if(NOW_V49.inFlight) return;
+  NOW_V49.inFlight = true;
+  google.script.run.withSuccessHandler(res => {
+    NOW_V49.inFlight = false;
+    if(!res || res.status !== 'success'){ if(!NOW_V49.cache[month]) nowRestoreV49_(); return; }
+    NOW_V49.cache[month] = { at: Date.now(), res: res };
+    if(currentData && currentData.month === month && document.getElementById('board')) nowPatchV49_(currentData, res);
+  }).withFailureHandler(() => { NOW_V49.inFlight = false; if(!NOW_V49.cache[month]) nowRestoreV49_(); }).appGetNowAnalysisV49(month);
+}
+
+function applyPendingFreshV48_(month, source){
+  const p = FRESH_V48.pending;
+  if(!p || p.month !== month) return false;
+  if(isInputSheetOpen_() || isInputSaving || isMonthCloseRunning){ watchPendingFreshV48_(); return false; }
+  FRESH_V48.pending = null;
+  if(FRESH_V48.mutationAt && (p.sentAt || 0) < FRESH_V48.mutationAt){
+    // 보관 중에 저장·마감이 성공했다: 보관 결과는 버리고 저장 후 화면 기준으로 새로 확인한다.
+    perfMarkV37_('fg_discard', {w: 'pending_after_mutation'});
+    delete FRESH_V48.lastSuccessAt[month];
+    scheduleForegroundFreshnessCheckV35_(month, 1500, 'after_mutation');
+    return false;
+  }
+  if(applyBundledDashboardV38_(month, p.res, source, bundleGuardOkV38_(p.guard))){ markFreshOkV48_(month); return true; }
+  // 적용하지 못했으면 다시 최신화한다(보관 결과는 버린다).
+  delete FRESH_V48.lastSuccessAt[month];
+  scheduleForegroundFreshnessCheckV35_(month, 300, 'pending_retry');
+  return false;
+}
+
+function isDashboardDayStaleV37_(d){
+  if(!d || !d.month || d.month !== seoulCurrentMonthKeyV35_()) return false;
+  const basis = Number(d.dailyBasisDays);
+  return !(basis > 0) || basis !== seoulDayOfMonthV37_();
+}
+
+function perfDashExtraV37_(d){
+  try{
+    d = d || {};
+    const g = d.diagV37 || {};
+    return { m: d.month || '', b: d.dailyBasisDays, rb: d.dailyBasisRowDays, rf: d.dailyBasisRefreshed ? 1 : 0, c: g.cache, ms: g.serverMs };
+  }catch(_){ return {}; }
+}
+
+function setStoredStateV40_(state){
+  if(!storedViewV40) return;
+  storedViewV40.state = state;
+  renderStoredBannerV40_();
+}
+
+function populateMonthSelect_(months, selected){
+  const sel = document.getElementById('monthSelect');
+  months = months || [];
+  sel.innerHTML = months.map(m => `<option value="${escapeAttr(m)}">${escapeHtml(m)}</option>`).join('');
+  if(selected) sel.value = selected;
+}
+
+function nowRestoreV49_(){
+  // 분석을 받지 못하면 기존 화면으로 되돌린다.
+  try{ if(currentData) renderDashboardBaseV49_(currentData); }catch(_){ }
+}
+
+function seoulDayOfMonthV37_(){
+  try{
+    const p = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Seoul', day:'numeric'}).formatToParts(new Date());
+    return Number((p.find(x => x.type === 'day') || {}).value) || 0;
+  }catch(_){ return new Date().getDate(); }
+}
     /* ===== 발췌 끝 ===== */
     return {
       render(d){ currentData = d; renderDashboardBaseV49_(d); try { costSimpleV49_(d); } catch (_) {} },
       patchNow(d, a){ nowPatchV49_(d, a); },
       openMore(t){ openMore(t); },
+      renderUsed(d){ currentData = d; renderUsedDashboard(d); },
+      renderProfit(d){ currentData = d; renderProfitDashboard(d); },
       closeMore
     };
   })();

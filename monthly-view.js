@@ -7,9 +7,9 @@
    스타일은 그림자 DOM 안에서만 적용돼 게시판 화면에 영향이 없다. */
 (() => {
   'use strict';
-  const VER = '20261204-4';
+  const VER = '20261204-5';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
-  const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', manual: false, lastDay: '', timer: null };
+  const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null };
 
   /* ---------- 공통 (월간 앱과 같은 규칙) ---------- */
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -305,15 +305,27 @@
     const months = S.data ? S.months : [];
     const opts = months.map(m => '<option value="' + escapeAttr(m) + '"' + (m === S.month ? ' selected' : '') + '>' + escapeHtml(m) + '</option>').join('');
     return '<div class="app"><div class="topbar"><div class="statusbar"></div><div class="topline">' +
-      '<div class="left"><div class="titlebox"><div class="title">월간 예스통신</div><div class="meta-row"><div class="sub" id="status-sub"></div></div>' +
+      '<div class="left"><div class="titlebox"><div class="meta-row"><div class="sub" id="status-sub"></div></div>' +
       (S.data && S.month && S.month !== curMonth() ? '<button type="button" class="mv-today" id="mv-today">이번 달로 ›</button>' : '') +
       '<div id="fresh-v48" style="display:none;margin-top:4px;font-size:12px;font-weight:800;align-items:center;gap:6px;flex-wrap:wrap;color:#1E7B3A"></div></div></div>' +
       '<div class="mv-month"><button type="button" class="mv-arrow" id="mv-prev" aria-label="이전 달"' + (months.indexOf(S.month) <= 0 ? ' disabled' : '') + '>‹</button>' +
       '<div class="month-wrap"><span class="month-icon">▣</span><select class="month-select" id="monthSelect">' + opts + '</select></div>' +
       '<button type="button" class="mv-arrow" id="mv-next" aria-label="다음 달"' + (months.indexOf(S.month) >= months.length - 1 ? ' disabled' : '') + '>›</button></div>' +
-      '</div></div><main class="safe" id="content">' + inner + '</main>' +
+      '</div></div>' + menuHtml() + '<main class="safe" id="content">' + inner + '</main>' +
       '<div class="sheet-backdrop" id="moreSheet"><div class="sheet-panel"><div class="sheet-head"><div class="sheet-title" id="sheetTitle">상세</div><button class="sheet-close" type="button" id="mv-sheet-close">×</button></div><div class="sheet-body" id="sheetBody"></div><div class="sheet-help" id="sheetHelp" style="display:none"></div></div></div>' +
       '</div>';
+  }
+
+  /* 메뉴 카드 — 종합·중고·손익 (입력·관리는 저장 전환 승인 전이라 잠금) */
+  const TABS = [
+    { k: 'home', t: '종합', i: '<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1v-9.5Z"/>' },
+    { k: 'used', t: '중고', i: '<path d="M8 2.75h6.5A2.75 2.75 0 0 1 17.25 5.5v13A2.75 2.75 0 0 1 14.5 21.25H8A2.75 2.75 0 0 1 5.25 18.5v-13A2.75 2.75 0 0 1 8 2.75Zm3.25 15.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"/>' },
+    { k: 'profit', t: '손익', i: '<path d="M5 20V10h3v10H5Zm5.5 0V4h3v16h-3ZM16 20v-7h3v7h-3Z"/>' },
+    { k: 'input', t: '입력', i: '<path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5Z"/>', off: true },
+    { k: 'manage', t: '관리', i: '<path d="M6 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Z"/>', off: true }
+  ];
+  function menuHtml(){
+    return '<nav class="mv-menu" aria-label="월간 메뉴">' + TABS.map(x => '<button type="button" class="mv-card' + (x.k === S.tab ? ' on' : '') + '" data-tab="' + x.k + '"' + (x.off ? ' disabled' : '') + ' aria-pressed="' + (x.k === S.tab) + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + x.i + '</svg><span>' + x.t + '</span></button>').join('') + '</nav>';
   }
 
   function paint(inner){
@@ -326,6 +338,7 @@
     if (nx) nx.addEventListener('click', () => step(1));
     if (td) td.addEventListener('click', () => go(curMonth()));
     bindSwipe(S.root.getElementById('content'));
+    S.root.querySelectorAll('.mv-card[data-tab]').forEach(b => b.addEventListener('click', () => { if (b.disabled || S.tab === b.dataset.tab) return; S.tab = b.dataset.tab; renderMonth(); }));
     const ms = S.root.getElementById('moreSheet'), mc = S.root.getElementById('mv-sheet-close');
     if (ms) ms.addEventListener('click', (e) => { if (e.target === ms) ms.classList.remove('open'); });
     if (mc) mc.addEventListener('click', () => ms.classList.remove('open'));
@@ -380,6 +393,8 @@
       if (core && findRow(S.data.tables['월별요약_표준'], month)) {
         const d = core.server.dashboard(month);
         paint('');
+        if (S.tab === 'used') { core.client.renderUsed(d); wireClicks(); applyTop(d0); return; }
+        if (S.tab === 'profit') { core.client.renderProfit(d); wireClicks(); applyTop(d0); return; }
         core.client.render(d);
         if (d0.isCur) {
           let a = null; try { a = core.server.analysis(month); } catch (e) { console.warn('월간 분석', e); }
