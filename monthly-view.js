@@ -9,7 +9,7 @@
      월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav). */
 (() => {
   'use strict';
-  const VER = '20261204-6';
+  const VER = '20261204-7';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null };
 
@@ -337,8 +337,12 @@
     }
     if (st) {
       const tl = d ? topLine(d) : null;
+      const time = !!(tl && /^\d{2}:\d{2}$/.test(tl.short || ''));
       st.className = 'nav-status' + (tl && tl.tone ? ' ' + tl.tone : '');
-      st.innerHTML = tl && tl.short ? '<i></i>' + escapeHtml(tl.short) : '';
+      /* 폰은 꾹은 `• 13:05`, 넓은 화면은 `최신 확인 13:05` — 같은 줄에 정보를 다 넣는다 */
+      st.innerHTML = tl && tl.short
+        ? '<i></i>' + (time ? '<span class="nav-status-k">최신 확인 </span>' : '') + '<span>' + escapeHtml(tl.short) + '</span>'
+        : '';
       st.hidden = !(tl && tl.short);
       if (tl && tl.text) st.title = tl.text; else st.removeAttribute('title');
     }
