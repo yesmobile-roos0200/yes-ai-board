@@ -1748,3 +1748,18 @@ body.input-keyboard-open .sheet-panel.input-sheet .form-list::after{
 .mv-sk{border-radius:8px;margin:6px 0;background:linear-gradient(90deg,#eceae6 0%,#f6f5f2 50%,#eceae6 100%);background-size:200% 100%;animation:mvSk 1.2s ease-in-out infinite}
 .mv-sk-card{border:1px solid var(--line);border-radius:18px;padding:12px;background:var(--card);min-height:84px}
 @keyframes mvSk{0%{background-position:100% 0}100%{background-position:-100% 0}}
+/* ===== 2026-12-04 (v11): 모바일 좌우 꽉 차게 =====
+   사장님 요청: "모바일 화면에 좀더 차게 만들수있지 않나?"
+   원인: 게시판 바깥 .wrap 좌우 패딩(모바일 12px) 위에 월간 앱의 main.safe 좌우 패딩(12px)이 겹쳐
+        카드 좌우가 24px씩 비었다. 게시판 카드(`방금 올라온 새 글 · 새 댓글` = .wrap 패딩 12px 그대로)와
+        같은 폭으로 맞추려고, 게시판 안(그림자 DOM)에서만 main.safe 좌우 패딩을 0으로 둔다.
+   · `main.safe` 로만 좁힌다 — 관리 화면의 `.manage-action.safe`(초록 버튼)에는 영향 없음
+   · `.mv-menu` 흰 바는 지금처럼 화면 끝까지(0~100%) 그대로 — 그 안 칩은 12px에서 시작해 카드와 선을 맞춘다
+   · 데스크톱(≥721px)과 다른 탭 레이아웃 규칙은 건드리지 않는다 */
+@media (max-width:720px){
+  main.safe{padding-left:0;padding-right:0}
+  /* 카드 안쪽 호흡: 넓어진 만큼 카드 사이 간격을 조금 벌리고, 안쪽 여백은 16px 그대로 둔다 */
+  .section{margin:8px 0}
+  .grid2{gap:10px}
+  .used-page,.profit-page{gap:9px}
+}
