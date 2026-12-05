@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d45b2c'/%3E%3Ctext x='32' y='44' font-size='34' font-family='sans-serif' font-weight='700' fill='white' text-anchor='middle'%3EY%3C/text%3E%3C/svg%3E">
 <meta name="theme-color" content="#fcfdff">
-<link rel="stylesheet" href="style.css?v=20261205-6">
+<link rel="stylesheet" href="style.css?v=20261205-7">
 </head>
 <body>
 
@@ -317,7 +317,7 @@
             <div class="ln-kpi"><dt>활성</dt><dd id="ln-sum-active">0</dd></div>
             <div class="ln-kpi"><dt>약정</dt><dd id="ln-sum-contract">0</dd></div>
             <div class="ln-kpi"><dt>가개통</dt><dd id="ln-sum-prepaid">0</dd></div>
-            <div class="ln-kpi is-due" id="ln-kpi-soon"><dt>30일 내</dt><dd id="ln-sum-soon">0</dd></div>
+            <div class="ln-kpi is-due" id="ln-kpi-soon" role="button" tabindex="0" aria-label="30일 안에 챙길 회선만 보기"><dt>30일 내</dt><dd id="ln-sum-soon">0</dd></div>
           </dl>
         </div>
         <button type="button" class="ln-alert" id="ln-alert" hidden>
@@ -797,7 +797,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="demo.js?v=20261203-2"></script>
 <script src="monthly-view.js?v=20261205-5"></script>
-<script src="app.js?v=20261205-6"></script>
+<script src="app.js?v=20261205-7"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')

@@ -2209,7 +2209,10 @@
       : next ? `<span class="lnc-dday ${ddayClass(next.diff)}">${esc(ddayText(next.diff))}</span>`
         : '<span class="lnc-dday is-far">날짜 없음</span>';
     const netCls = LINE_NET_CLASS[group] || '';
-    const dateChips = dates.slice(0, 2).map((d) => `<span class="lnc-date ${d.diff != null ? ddayClass(d.diff) : ''}"><i>${esc(d.label)}</i>${esc(fmtDot(d.date))}</span>`).join('');
+    const dateChips = dates.slice(0, 2).map((d) => {
+      const key = l.line_type === '약정' && d.label === '만기' ? ' is-key' : '';
+      return `<span class="lnc-date${key} ${d.diff != null ? ddayClass(d.diff) : ''}"><i>${esc(d.label)}</i>${esc(fmtDot(d.date))}</span>`;
+    }).join('');
     const aria = [owner, phone, done ? '완료' : next ? ddayText(next.diff) : '', l.line_type, provider, mgr, fee ? `월 ${won(fee)}` : '', addonFee ? `부가 ${won(addonFee)}` : ''].filter(Boolean).join(' ');
     return `<li class="ln-item lnc ${done ? 'is-done' : (next ? ddayClass(next.diff) : '')}" data-ln-open="${esc(l.id)}" tabindex="0" role="button" aria-label="${esc(aria)}">
       <div class="lnc-top">
@@ -2812,6 +2815,12 @@
       view.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         if (e.target.closest('[data-ln-copy]') || e.target.closest('input') || e.target.closest('select')) return;
+        if (e.target.closest('#ln-kpi-soon')) {
+          e.preventDefault();
+          state.linesFilter = state.linesFilter === '임박' ? '전체' : '임박';
+          renderLines();
+          return;
+        }
         const item = e.target.closest('[data-ln-open]');
         if (!item) return;
         e.preventDefault();

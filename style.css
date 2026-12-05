@@ -1539,6 +1539,11 @@ body.modal-open{overflow:hidden}
 #view-lines .lnc-date.is-r30 i{color:#c2663f}
 #view-lines .lnc-date.is-over{background:#fdecea;border-color:#f3c6c1;color:#b42318}
 #view-lines .lnc-date.is-over i{color:#c04a41}
+#view-lines .lnc-date.is-key{font-weight:800;background:#e9eefb;border-color:#d5deef;color:#26325c}
+#view-lines .lnc-date.is-key i{font-weight:700;color:#334378}
+#view-lines .lnc-date.is-key.is-r60{background:#fbf6e8;border-color:#eddfba;color:#8a6220}
+#view-lines .lnc-date.is-key.is-r30{background:#fdf1ec;border-color:#f5d3c4;color:#b4441f}
+#view-lines .lnc-date.is-key.is-over{background:#fdecea;border-color:#f3c6c1;color:#b42318}
 #view-lines .lnc-money{margin-left:auto;display:flex;align-items:baseline;gap:6px;white-space:nowrap}
 #view-lines .lnc-fee{font-size:14px;font-weight:800;color:#1b1f2c;font-variant-numeric:tabular-nums;letter-spacing:-.2px}
 #view-lines .lnc-addon{
