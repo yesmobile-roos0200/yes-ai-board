@@ -84,7 +84,9 @@
   /* 2026-11-28: 러버블 yescom-game-hq /missions·/history 의 2순위 장기 일정(issues) 통합.
      테이블은 같은 Supabase 프로젝트의 `issues`를 그대로 쓰고, 컬럼·값은 실측 그대로 맞춘다.
      · 분류: 고객예약·금전·법무·매장·세금·행정·재고·기타 · 상태: 대기·진행중·확인필요·완료(진행 목록에서 빠짐) · 중요도: 높음·보통·낮음 */
-  const ISSUE_CATEGORIES = ['고객예약', '금전', '법무', '매장', '세금·행정', '재고', '기타'];
+  /* 2026-12-05 예스물류 요청: `물류` 분류 추가(택배 약속일·세일/쿠폰 마감 등).
+     Supabase `issues_category_check` CHECK 제약도 같은 8종으로 맞춰 두었다(DB에 없으면 insert가 막힌다). */
+  const ISSUE_CATEGORIES = ['고객예약', '금전', '법무', '매장', '세금·행정', '재고', '물류', '기타'];
   const ISSUE_STATUSES = ['대기', '진행중', '확인필요', '완료'];
   const ISSUE_PRIORITIES = ['높음', '보통', '낮음'];
   const ISSUE_DONE = '완료';
@@ -95,6 +97,7 @@
     '매장': 'ic-store',
     '세금·행정': 'ic-tax',
     '재고': 'ic-stock',
+    '물류': 'ic-logi',
     '기타': 'ic-etc'
   };
 

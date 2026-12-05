@@ -404,6 +404,13 @@
       created_at: iso(-18), updated_at: iso(-10)
     },
     {
+      id: 8, title: '택배 집화 마감 전 발송 3건', category: '물류',
+      status: '대기', priority: '보통', due_date: ymd(0), scheduled_at: at(0, 16, 30),
+      next_action: '오늘 16:30 집화 전에 송장 출력', amount: null,
+      result_note: null, is_active: true, completed_at: null,
+      created_at: iso(-1), updated_at: iso(-1)
+    },
+    {
       id: 7, title: '10월 부가세 신고 제출', category: '세금·행정',
       status: '완료', priority: '보통', due_date: ymd(-25), scheduled_at: null,
       next_action: '신고서 제출', amount: null,

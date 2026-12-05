@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d45b2c'/%3E%3Ctext x='32' y='44' font-size='34' font-family='sans-serif' font-weight='700' fill='white' text-anchor='middle'%3EY%3C/text%3E%3C/svg%3E">
 <meta name="theme-color" content="#fcfdff">
-<link rel="stylesheet" href="style.css?v=20261205-7">
+<link rel="stylesheet" href="style.css?v=20261205-8">
 </head>
 <body>
 
@@ -290,6 +290,7 @@
             <button type="button" class="ln-filter" data-arch-hist-filter="매장" aria-pressed="false">매장</button>
             <button type="button" class="ln-filter" data-arch-hist-filter="세금·행정" aria-pressed="false">세금·행정</button>
             <button type="button" class="ln-filter" data-arch-hist-filter="재고" aria-pressed="false">재고</button>
+            <button type="button" class="ln-filter" data-arch-hist-filter="물류" aria-pressed="false">물류</button>
             <button type="button" class="ln-filter" data-arch-hist-filter="기타" aria-pressed="false">기타</button>
           </div>
         </div>
@@ -382,6 +383,7 @@
         <button type="button" class="ln-btn" data-iss-quick="고객예약">+ 고객예약</button>
         <button type="button" class="ln-btn" data-iss-quick="금전">+ 금전</button>
         <button type="button" class="ln-btn" data-iss-quick="법무">+ 법무</button>
+        <button type="button" class="ln-btn" data-iss-quick="물류">+ 물류</button>
         <button type="button" class="ln-btn" data-iss-quick="기타">+ 일반</button>
       </div>
 
@@ -396,6 +398,7 @@
           <button type="button" class="ln-filter" data-iss-filter="매장" aria-pressed="false">매장 <span class="ln-n">0</span></button>
           <button type="button" class="ln-filter" data-iss-filter="세금·행정" aria-pressed="false">세금·행정 <span class="ln-n">0</span></button>
           <button type="button" class="ln-filter" data-iss-filter="재고" aria-pressed="false">재고 <span class="ln-n">0</span></button>
+          <button type="button" class="ln-filter" data-iss-filter="물류" aria-pressed="false">물류 <span class="ln-n">0</span></button>
           <button type="button" class="ln-filter" data-iss-filter="기타" aria-pressed="false">기타 <span class="ln-n">0</span></button>
         </div>
       </div>
@@ -730,6 +733,7 @@
           <button type="button" data-iss-cat="매장" aria-pressed="false">매장</button>
           <button type="button" data-iss-cat="세금·행정" aria-pressed="false">세금·행정</button>
           <button type="button" data-iss-cat="재고" aria-pressed="false">재고</button>
+          <button type="button" data-iss-cat="물류" aria-pressed="false">물류</button>
           <button type="button" data-iss-cat="기타" aria-pressed="false">기타</button>
         </div>
       </div>
@@ -795,9 +799,9 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=20261203-2"></script>
+<script src="demo.js?v=20261205-8"></script>
 <script src="monthly-view.js?v=20261205-5"></script>
-<script src="app.js?v=20261205-7"></script>
+<script src="app.js?v=20261205-8"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')
