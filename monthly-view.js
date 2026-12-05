@@ -9,7 +9,7 @@
      월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav). */
 (() => {
   'use strict';
-  const VER = '20261205-2';
+  const VER = '20261205-3';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null };
 
@@ -496,7 +496,7 @@
     { k: 'home', t: '종합', i: '<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1v-9.5Z"/>' },
     { k: 'used', t: '중고', i: '<path d="M8 2.75h6.5A2.75 2.75 0 0 1 17.25 5.5v13A2.75 2.75 0 0 1 14.5 21.25H8A2.75 2.75 0 0 1 5.25 18.5v-13A2.75 2.75 0 0 1 8 2.75Zm3.25 15.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"/>' },
     { k: 'profit', t: '손익', i: '<path d="M5 20V10h3v10H5Zm5.5 0V4h3v16h-3ZM16 20v-7h3v7h-3Z"/>' },
-    { k: 'input', t: '입력', i: '<path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5Z"/>', off: true },
+    { k: 'input', t: '입력', i: '<path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5Z"/>' },
     { k: 'manage', t: '관리', i: '<path d="M6 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Z"/>', off: true }
   ];
   /* 2026-12-04: 큰 사각 아이콘 타일 → 게시판 `빠른 메뉴` 칩과 같은 1줄 칩 바.
@@ -553,7 +553,80 @@
 
   function loadingHtml(t){ return '<div class="loading"><div class="spinner"></div><div>' + escapeHtml(t || '대시보드 불러오는 중') + '</div></div>'; }
 
+  /* ---------- [입력] 10초 메모 (2026-12-05, 종훈 승인 #124) ----------
+     이번 달 후불 개통·현금지출을 '더하기'만 한다. 저장은 기존 월간 시트 저장 함수로만(중계 웹앱 → 월간 웹앱), 저장 뒤 바로 DB 복사. */
+  const INPUT_API = 'https://script.google.com/macros/s/AKfycbwOiL-xv6WhMAZVY0dTYFu7iel3BC6hkzr6xfxvxEu4rprUi-HW_2uKU0pcoRcSxC63/exec';
+  const EXP_CATS = [
+    { t: '식대', s: '중고판매_월간', f: '식대' },
+    { t: '케이스·부자재', s: '중고판매_월간', f: '케이스액세서리' },
+    { t: '매장용품', s: '중고판매_월간', f: '매장용품' },
+    { t: '가개통', s: '후불판매_월간', f: '가개통' },
+    { t: '보증보험', s: '중고판매_월간', f: '보증보험' },
+    { t: '기타', s: '중고판매_월간', f: '기타비용' }
+  ];
+  const IN = { cat: 0, busy: false, msg: '', err: '' };
+  function curInputVal(sheet, field){
+    const T = S.raw && S.raw[sheet]; if (!T) return 0;
+    const ix = T.headers.indexOf(field), im = T.headers.indexOf('월'); if (ix < 0) return 0;
+    const row = T.rows.find(c => normMonth(c[im]) === curMonth()); return row ? n_(row[ix]) : 0;
+  }
+  function renderInput(){
+    const m = curMonth(), mm = Number(m.slice(5, 7));
+    const ppN = curInputVal('후불판매_월간', '판매댓수'), ppW = curInputVal('후불판매_월간', '순이익세후');
+    const chips = EXP_CATS.map((c, i) => '<button type="button" class="in-chip' + (i === IN.cat ? ' on' : '') + '" data-cat="' + i + '">' + c.t + '</button>').join('');
+    const sums = EXP_CATS.map(c => ({ t: c.t, v: Math.abs(curInputVal(c.s, c.f)) })).filter(x => x.v).map(x => '<span>' + x.t + ' ' + formatWonClient_(x.v) + '</span>').join('');
+    paint(
+      '<section class="section in-card"><div class="section-head"><div><div class="section-title">후불 개통</div></div><div class="in-sum">' + mm + '월 ' + ppN + '대 · ' + formatWonClient_(ppW) + '</div></div>' +
+        '<div class="in-row"><div class="in-step"><button type="button" class="in-stepb" data-step="-1" aria-label="한 대 빼기">−</button><span id="in-pp-n">1</span>대<button type="button" class="in-stepb" data-step="1" aria-label="한 대 더하기">+</button></div>' +
+        '<input id="in-pp-w" class="in-money" inputmode="numeric" placeholder="세후 순이익" autocomplete="off"></div>' +
+        '<button type="button" class="in-go" id="in-pp-go">더하기</button></section>' +
+      '<section class="section in-card"><div class="section-head"><div><div class="section-title">지출</div></div></div>' +
+        '<div class="in-chips">' + chips + '</div>' +
+        '<div class="in-row"><input id="in-ex-w" class="in-money" inputmode="numeric" placeholder="금액" autocomplete="off"></div>' +
+        '<button type="button" class="in-go" id="in-ex-go">더하기</button>' +
+        (sums ? '<div class="in-sums">' + sums + '</div>' : '') + '</section>' +
+      '<div class="in-msg' + (IN.err ? ' err' : '') + '" id="in-msg"' + (IN.msg || IN.err ? '' : ' hidden') + '>' + escapeHtml(IN.err || IN.msg) + '</div>');
+    const R = S.root, $i = (id) => R.getElementById(id);
+    const money = (el) => el && el.addEventListener('input', () => { const d = el.value.replace(/[^0-9]/g, ''); el.value = d ? Number(d).toLocaleString('ko-KR') : ''; });
+    money($i('in-pp-w')); money($i('in-ex-w'));
+    R.querySelectorAll('.in-stepb').forEach(b => b.addEventListener('click', () => { const s = $i('in-pp-n'); s.textContent = String(Math.max(0, Math.min(20, Number(s.textContent) + Number(b.dataset.step)))); }));
+    R.querySelectorAll('.in-chip').forEach(b => b.addEventListener('click', () => { IN.cat = Number(b.dataset.cat); R.querySelectorAll('.in-chip').forEach(x => x.classList.toggle('on', x === b)); }));
+    $i('in-pp-go').addEventListener('click', () => {
+      const n = Number($i('in-pp-n').textContent) || 0, w = n_($i('in-pp-w').value);
+      const adds = []; if (n) adds.push({ sourceSheet: '후불판매_월간', sourceField: '판매댓수', amount: n }); if (w) adds.push({ sourceSheet: '후불판매_월간', sourceField: '순이익세후', amount: w });
+      if (!adds.length) return showInMsg('', '대수나 금액을 넣어 주세요');
+      sendInput(adds, '후불 ' + (n ? n + '대' : '') + (n && w ? ' · ' : '') + (w ? formatWonClient_(w) : ''));
+    });
+    $i('in-ex-go').addEventListener('click', () => {
+      const w = n_($i('in-ex-w').value), c = EXP_CATS[IN.cat];
+      if (!w) return showInMsg('', '금액을 넣어 주세요');
+      sendInput([{ sourceSheet: c.s, sourceField: c.f, amount: w }], c.t + ' ' + formatWonClient_(w));
+    });
+  }
+  function showInMsg(msg, err){ IN.msg = msg || ''; IN.err = err || ''; const el = S.root && S.root.getElementById('in-msg'); if (el) { el.textContent = IN.err || IN.msg; el.className = 'in-msg' + (IN.err ? ' err' : ''); el.hidden = !(IN.err || IN.msg); } }
+  async function sendInput(adds, label){
+    if (IN.busy) return;
+    IN.busy = true; S.root.querySelectorAll('.in-go').forEach(b => { b.disabled = true; b.textContent = '저장 중…'; }); showInMsg('', '');
+    try {
+      const { data } = await S.db.auth.getSession();
+      const tok = data && data.session && data.session.access_token;
+      if (!tok) throw new Error('로그인이 필요합니다');
+      const reqId = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      const r = await fetch(INPUT_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: tok, month: curMonth(), adds: adds, reqId: reqId }) });
+      const j = await r.json();
+      if (!j || j.status !== 'success') throw new Error((j && j.message) || '저장 실패');
+      IN.msg = '더했어: ' + label; IN.err = '';
+      IN.busy = false;
+      await load(true);
+    } catch (e) {
+      IN.busy = false;
+      S.root.querySelectorAll('.in-go').forEach(b => { b.disabled = false; b.textContent = '더하기'; });
+      showInMsg('', (e && e.message) || String(e));
+    }
+  }
+
   async function renderMonth(){
+    if (S.tab === 'input') { renderInput(); paintNav(buildData(S.month)); return; }
     const d0 = buildData(S.month);
     if (!d0) { paint('<div class="mv-err">이 달 자료가 없습니다</div>'); paintNav(null); return; }
     const month = S.month;
