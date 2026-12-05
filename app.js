@@ -235,6 +235,9 @@
     lines: null,          // 회선 { lines, addons, at }
     linesDirty: true,
     linesFilter: '전체',
+    linesGroup: '',       // 통신사 필터 ('' = 전체, SK/KT/LG/알뜰)
+    linesSort: 'due',     // due = 임박순 · fee = 유지비 높은순
+    linesQ: '',           // 이름·번호·관리명 검색
     lineOpenId: null,     // 상세 모달에 열린 회선 id
     lineFormId: null,     // 수정 중인 회선 id (신규면 null)
     issues: null,         // 일정 { list, at }
@@ -1941,8 +1944,10 @@
   }
   function ddayClass(diff) {
     if (diff == null) return '';
-    if (diff < 0 || diff === 0) return 'is-urgent';
-    return diff <= 7 ? 'is-soon' : '';
+    if (diff <= 0) return 'is-over';      // 지남·오늘 — 레드
+    if (diff <= 30) return 'is-r30';      // 30일 이내 — 코랄
+    if (diff <= 60) return 'is-r60';      // 60일 이내 — 앰버
+    return 'is-far';                      // 여유 — 차분한 슬레이트
   }
 
   /* --- 회선 데이터 헬퍼 --- */
@@ -2082,14 +2087,86 @@
     };
   }
 
+  /* 가개통 유지 진행률 — 개통일부터 유지일수까지 */
+  function lineProgress(l) {
+    if (l.line_type !== '가개통' || !l.activation_date) return null;
+    const passed = daysUntil(l.activation_date);
+    if (passed == null) return null;
+    const used = -passed;
+    if (used < 0) return null;
+    const goal = l.maintenance_days == null ? 0 : Number(l.maintenance_days);
+    if (!goal || goal <= 0) return { used, goal: 0, pct: 0, rest: null };
+    return { used, goal, pct: Math.max(2, Math.min(100, (used / goal) * 100)), rest: goal - used };
+  }
+  function lineProgressHtml(l) {
+    const p = lineProgress(l);
+    if (!p || !p.goal) return '';
+    const done = p.rest <= 0;
+    const restText = done ? (p.rest === 0 ? '오늘 유지 완료' : `${-p.rest}일 지남`) : `잔여 ${p.rest}일`;
+    return `<div class="lnc-prog${done ? ' is-done' : ''}">
+      <div class="lnc-prog-top">
+        <span class="lnc-prog-k">유지 <b>${p.used}일</b> / ${p.goal}일</span>
+        <span class="lnc-prog-r">${esc(restText)}</span>
+      </div>
+      <div class="lnc-bar"><span style="width:${Math.round(p.pct)}%"></span></div>
+    </div>`;
+  }
+
+  /* 전화번호 원터치 복사 (카드·상세 모달) */
+  function copyPhone(raw) {
+    const d = digitsOnly(raw);
+    if (!d) return;
+    const ok = () => toast('전화번호를 복사했어: ' + fmtPhone(d));
+    const fallback = () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = d;
+        ta.setAttribute('readonly', 'readonly');
+        ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+        document.body.appendChild(ta);
+        ta.select();
+        const done = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (done) ok(); else toast('복사가 막혔어. 번호를 길게 눌러 복사해 줘.');
+      } catch (err) {
+        toast('복사가 막혔어. 번호를 길게 눌러 복사해 줘.');
+      }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(d).then(ok).catch(fallback);
+    } else {
+      fallback();
+    }
+  }
+
   function linesForFilter() {
     const all = lineStore().lines;
     const active = all.filter((l) => !lineIsDone(l));
     const f = state.linesFilter || '전체';
-    const list = f === '완료' ? all.filter((l) => lineIsDone(l))
+    let list = f === '완료' ? all.filter((l) => lineIsDone(l))
       : f === '약정' ? active.filter((l) => l.line_type === '약정')
         : f === '가개통' ? active.filter((l) => l.line_type === '가개통')
-          : active;
+          : f === '임박' ? active.filter((l) => { const n = lineNextDate(l); return !!n && n.diff >= 0 && n.diff <= 30; })
+            : active;
+    const g = state.linesGroup || '';
+    if (g) list = list.filter((l) => String(l.provider_group || '') === g);
+    const q = (state.linesQ || '').trim().toLowerCase();
+    if (q) {
+      list = list.filter((l) => [l.owner_name, l.name, l.phone_number, fmtPhone(l.phone_number), l.provider_name, LINE_GROUP_LABEL[l.provider_group], l.memo]
+        .filter(Boolean).join(' ').toLowerCase().includes(q));
+    }
+    if (state.linesSort === 'fee') {
+      return [...list].sort((a, b) => {
+        const d = lineTotalFee(b) - lineTotalFee(a);
+        if (d) return d;
+        const na = lineNextDate(a);
+        const nb = lineNextDate(b);
+        return (na ? na.diff : 1e9) - (nb ? nb.diff : 1e9);
+      });
+    }
+    if (f === '완료') {
+      return [...list].sort((a, b) => new Date(b.completed_at || b.updated_at || 0).getTime() - new Date(a.completed_at || a.updated_at || 0).getTime());
+    }
     return [...list].sort((a, b) => {
       const na = lineNextDate(a);
       const nb = lineNextDate(b);
@@ -2102,14 +2179,18 @@
     });
   }
 
+  const LINE_NET_CLASS = { SK: 'is-sk', KT: 'is-kt', LG: 'is-lg', '알뜰': 'is-mvno' };
+
   function lineItemHtml(l) {
     const next = lineNextDate(l);
     const done = lineIsDone(l);
-    const cls = done || !next ? '' : ddayClass(next.diff);
+    const group = String(l.provider_group || '');
+    const provider = l.provider_name || LINE_GROUP_LABEL[group] || group;
     const owner = l.owner_name || l.name || '회선';
     const phone = fmtPhone(l.phone_number);
-    const provider = [l.provider_name || l.provider_group, l.network_provider ? `${l.network_provider}망` : ''].filter(Boolean).join(' · ');
-    const sub = l.name && l.name !== owner ? l.name : '';
+    const mgr = l.name && l.name !== owner ? l.name : '';
+    const fee = lineTotalFee(l);
+    const addonFee = lineAddonFee(l.id);
     const dates = [];
     if (l.line_type === '가개통') {
       if (l.plan_change_available_date) {
@@ -2123,25 +2204,48 @@
     } else if (l.contract_end_date) {
       dates.push({ label: '만기', date: l.contract_end_date, diff: daysUntil(l.contract_end_date) });
     }
-    const fee = lineTotalFee(l);
-    const addonFee = lineAddonFee(l.id);
-    const badge = done ? '<span class="ln-dday is-done">완료</span>' : next ? `<span class="ln-dday ${ddayClass(next.diff)}">${esc(ddayText(next.diff))}</span>` : '';
-    return `<li class="ln-item ${cls}" data-ln-open="${esc(l.id)}" tabindex="0" role="button">
-      <div class="ln-item-head">
-        <h3 class="ln-name">${esc(owner)}${phone ? `<span class="ln-phone">${esc(phone)}</span>` : ''}</h3>
+    const badge = done
+      ? '<span class="lnc-dday is-done">완료</span>'
+      : next ? `<span class="lnc-dday ${ddayClass(next.diff)}">${esc(ddayText(next.diff))}</span>`
+        : '<span class="lnc-dday is-far">날짜 없음</span>';
+    const netCls = LINE_NET_CLASS[group] || '';
+    const dateChips = dates.slice(0, 2).map((d) => `<span class="lnc-date ${d.diff != null ? ddayClass(d.diff) : ''}"><i>${esc(d.label)}</i>${esc(fmtDot(d.date))}</span>`).join('');
+    const aria = [owner, phone, done ? '완료' : next ? ddayText(next.diff) : '', l.line_type, provider, mgr, fee ? `월 ${won(fee)}` : '', addonFee ? `부가 ${won(addonFee)}` : ''].filter(Boolean).join(' ');
+    return `<li class="ln-item lnc ${done ? 'is-done' : (next ? ddayClass(next.diff) : '')}" data-ln-open="${esc(l.id)}" tabindex="0" role="button" aria-label="${esc(aria)}">
+      <div class="lnc-top">
+        <div class="lnc-who">
+          <span class="lnc-name">${esc(owner)}</span>
+          ${phone ? `<button type="button" class="lnc-phone" data-ln-copy="${esc(digitsOnly(l.phone_number))}" title="전화번호 복사" aria-label="${esc(phone)} 복사"><span class="lnc-phone-n">${esc(phone)}</span><span class="lnc-copy-i" aria-hidden="true">복사</span></button>` : ''}
+        </div>
         ${badge}
       </div>
-      <div class="ln-item-meta">
-        <span class="ln-tag is-type">${esc(l.line_type)}</span>
-        <span class="ln-tag is-state">${esc(lineStatusLabel(l))}</span>
-        ${provider ? `<span class="ln-tag is-net">${esc(provider)}</span>` : ''}
-        ${sub ? `<span class="ln-sub">${esc(sub)}</span>` : ''}
+      <div class="lnc-meta">
+        <span class="lnc-tag is-type ${l.line_type === '약정' ? 'is-contract' : 'is-prepaid'}">${esc(l.line_type)}</span>
+        ${provider ? `<span class="lnc-tag is-net ${netCls}">${esc(provider)}</span>` : ''}
+        ${mgr ? `<span class="lnc-mgr">${esc(mgr)}</span>` : ''}
+        ${done && l.completed_at ? `<span class="lnc-mgr is-done">종료 ${esc(fmtDot(l.completed_at))}</span>` : ''}
       </div>
-      <div class="ln-item-foot">
-        ${dates.length ? `<div class="ln-dates">${dates.slice(0, 2).map((d) => `<span class="ln-date ${d.diff != null ? ddayClass(d.diff) : ''}">${esc(d.label)} ${esc(fmtDot(d.date))}</span>`).join('')}</div>` : ''}
-        <span class="ln-fee">월 ${esc(won(fee))}${addonFee ? `<span class="ln-fee-sub">부가 ${esc(won(addonFee))}</span>` : ''}</span>
+      ${done ? '' : lineProgressHtml(l)}
+      <div class="lnc-foot">
+        <div class="lnc-dates">${dateChips}</div>
+        <div class="lnc-money"><span class="lnc-fee">월 ${esc(won(fee))}</span>${addonFee ? `<span class="lnc-addon">부가 ${esc(won(addonFee))}</span>` : ''}</div>
       </div>
     </li>`;
+  }
+
+  function renderLineGroupOptions() {
+    const sel = $('#ln-group');
+    if (!sel) return;
+    const all = lineStore().lines;
+    const base = state.linesFilter === '완료' ? all.filter((l) => lineIsDone(l)) : all.filter((l) => !lineIsDone(l));
+    const counts = {};
+    base.forEach((l) => { const g = String(l.provider_group || ''); if (g) counts[g] = (counts[g] || 0) + 1; });
+    const present = ['SK', 'KT', 'LG', '알뜰'].filter((g) => counts[g]);
+    if (state.linesGroup && present.indexOf(state.linesGroup) < 0) state.linesGroup = '';
+    sel.innerHTML = `<option value="">통신사 전체 ${base.length}</option>`
+      + present.map((g) => `<option value="${g}">${esc(LINE_GROUP_LABEL[g] || g)} ${counts[g]}</option>`).join('');
+    sel.value = state.linesGroup || '';
+    sel.hidden = present.length < 2;
   }
 
   function renderLines() {
@@ -2152,8 +2256,10 @@
     $('#ln-sum-soon').textContent = String(s.within30);
     $('#ln-sum-total').textContent = won(s.total);
     $('#ln-sum-split').textContent = `회선 ${won(s.lineFee)} · 부가 ${won(s.addonFee)}`;
+    const kpiSoon = $('#ln-kpi-soon');
+    if (kpiSoon) kpiSoon.classList.toggle('has-due', s.within30 > 0);
 
-    const counts = { '전체': s.active, '약정': s.contract, '가개통': s.prepaid, '완료': s.done };
+    const counts = { '전체': s.active, '임박': s.within30, '약정': s.contract, '가개통': s.prepaid, '완료': s.done };
     $$('#ln-filters .ln-filter').forEach((b) => {
       const key = b.dataset.lnFilter;
       const on = key === (state.linesFilter || '전체');
@@ -2163,11 +2269,44 @@
       if (n) n.textContent = String(counts[key] || 0);
     });
 
+    renderLineGroupOptions();
+    const sortSel = $('#ln-sort');
+    if (sortSel) sortSel.value = state.linesSort || 'due';
+    const qEl = $('#ln-q');
+    if (qEl && qEl.value !== (state.linesQ || '')) qEl.value = state.linesQ || '';
+    const cap = $('#ln-sum-cap');
+    if (cap) cap.textContent = state.linesSort === 'fee' ? '유지비 높은 순' : '만기·변경일 임박 순';
+
+    const dueSoon = lineStore().lines
+      .filter((l) => !lineIsDone(l))
+      .map((l) => ({ l, n: lineNextDate(l) }))
+      .filter((x) => x.n && x.n.diff >= 0 && x.n.diff <= 30)
+      .sort((a, b) => a.n.diff - b.n.diff);
+    const alert = $('#ln-alert');
+    const alertTx = $('#ln-alert-tx');
+    if (alert && alertTx) {
+      if (dueSoon.length) {
+        const top = dueSoon[0];
+        alertTx.textContent = `30일 안에 챙길 일 ${dueSoon.length}건 · ${top.l.owner_name || top.l.name || '회선'} ${top.n.label} ${ddayText(top.n.diff)}`;
+        alert.hidden = false;
+        alert.classList.toggle('is-over', top.n.diff <= 0);
+      } else {
+        alert.hidden = true;
+      }
+    }
+
     const list = linesForFilter();
     const ul = $('#ln-list');
     ul.innerHTML = list.map(lineItemHtml).join('');
     ul.hidden = list.length === 0;
-    $('#ln-empty').hidden = list.length > 0;
+    const empty = $('#ln-empty');
+    const narrowed = (state.linesFilter && state.linesFilter !== '전체') || !!state.linesGroup || !!(state.linesQ || '').trim();
+    if (empty) {
+      empty.hidden = list.length > 0;
+      empty.innerHTML = narrowed
+        ? '조건에 맞는 회선이 없어.'
+        : '등록된 회선이 없습니다. <b>+ 등록</b>으로 첫 회선을 넣어 보세요.';
+    }
     const foot = $('#ln-foot');
     if (foot) {
       foot.textContent = state.lines && state.lines.at
@@ -2301,13 +2440,27 @@
       <button type="button" class="ln-x" data-ln-close aria-label="닫기">×</button>
     </div>`;
 
-    const foot = `<div class="ln-sheet-foot">
+    const hero = `<div class="ln-dt-hero${done ? ' is-done' : ''}">
+      <div class="ln-dt-l">
+        <span class="ln-dt-k">월 총유지비</span>
+        <b class="ln-dt-v">${esc(won(lineTotalFee(l)))}</b>
+        <span class="ln-dt-s">회선 ${esc(won(l.monthly_fee))}${addonFee ? ` · 부가 ${esc(won(addonFee))}` : ''}</span>
+      </div>
+      <div class="ln-dt-r">
+        ${done ? '<span class="lnc-dday is-done">완료</span>' : next ? `<span class="lnc-dday ${ddayClass(next.diff)}">${esc(ddayText(next.diff))}</span>` : ''}
+        ${next ? `<span class="ln-dt-next">${esc(next.label)} ${esc(fmtDot(next.date))}</span>` : ''}
+        ${phone ? `<button type="button" class="ln-dt-copy" data-ln-copy="${esc(digitsOnly(l.phone_number))}">번호 복사</button>` : ''}
+      </div>
+    </div>
+    ${done ? '' : lineProgressHtml(l)}`;
+
+    const foot = `<div class="ln-sheet-foot is-detail">
       <button type="button" class="ln-btn" data-ln-close>닫기</button>
       ${done ? '' : `<button type="button" class="ln-btn" data-ln-edit="${esc(l.id)}">수정</button>
       <button type="button" class="ln-btn warn" data-ln-complete="${esc(l.id)}">종료 처리</button>`}
     </div>`;
 
-    $('#ln-detail-sheet').innerHTML = head + secs.join('') + foot;
+    $('#ln-detail-sheet').innerHTML = head + `<div class="ln-sheet-body">${hero}${secs.join('')}</div>` + foot;
   }
 
   /* --- 등록·수정 폼 --- */
@@ -2632,6 +2785,13 @@
     const view = $('#view-lines');
     if (view) {
       view.addEventListener('click', (e) => {
+        const cp = e.target.closest('[data-ln-copy]');
+        if (cp) {
+          e.preventDefault();
+          e.stopPropagation();
+          copyPhone(cp.dataset.lnCopy);
+          return;
+        }
         const f = e.target.closest('[data-ln-filter]');
         if (f) {
           state.linesFilter = f.dataset.lnFilter;
@@ -2639,22 +2799,44 @@
           return;
         }
         if (e.target.closest('#btn-line-new')) { openLineForm(null); return; }
+        if (e.target.closest('#ln-alert') || e.target.closest('#ln-kpi-soon')) {
+          state.linesFilter = state.linesFilter === '임박' ? '전체' : '임박';
+          renderLines();
+          const listEl = $('#ln-list');
+          if (listEl && listEl.scrollIntoView) listEl.scrollIntoView({ block: 'start', behavior: 'smooth' });
+          return;
+        }
         const item = e.target.closest('[data-ln-open]');
         if (item) openLineDetail(item.dataset.lnOpen);
       });
       view.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
+        if (e.target.closest('[data-ln-copy]') || e.target.closest('input') || e.target.closest('select')) return;
         const item = e.target.closest('[data-ln-open]');
         if (!item) return;
         e.preventDefault();
         openLineDetail(item.dataset.lnOpen);
       });
+      const sortSel = $('#ln-sort');
+      if (sortSel) sortSel.addEventListener('change', () => { state.linesSort = sortSel.value || 'due'; renderLines(); });
+      const groupSel = $('#ln-group');
+      if (groupSel) groupSel.addEventListener('change', () => { state.linesGroup = groupSel.value || ''; renderLines(); });
+      const qEl = $('#ln-q');
+      if (qEl) {
+        let qTimer = null;
+        qEl.addEventListener('input', () => {
+          clearTimeout(qTimer);
+          qTimer = setTimeout(() => { state.linesQ = qEl.value || ''; renderLines(); }, 160);
+        });
+      }
     }
 
     const detail = $('#line-modal');
     if (detail) {
       detail.addEventListener('click', (e) => {
         if (e.target.closest('[data-ln-close]') || e.target === detail) { closeModal('#line-modal'); return; }
+        const cp = e.target.closest('[data-ln-copy]');
+        if (cp) { e.preventDefault(); copyPhone(cp.dataset.lnCopy); return; }
         const edit = e.target.closest('[data-ln-edit]');
         if (edit) { closeModal('#line-modal'); openLineForm(edit.dataset.lnEdit); return; }
         const plan = e.target.closest('[data-ln-plan-change]');

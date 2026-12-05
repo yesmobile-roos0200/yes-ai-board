@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d45b2c'/%3E%3Ctext x='32' y='44' font-size='34' font-family='sans-serif' font-weight='700' fill='white' text-anchor='middle'%3EY%3C/text%3E%3C/svg%3E">
 <meta name="theme-color" content="#fcfdff">
-<link rel="stylesheet" href="style.css?v=20261205-5">
+<link rel="stylesheet" href="style.css?v=20261205-6">
 </head>
 <body>
 
@@ -304,30 +304,49 @@
       <section class="ln-summary" id="ln-summary" aria-label="회선 요약">
         <header class="ln-sum-head">
           <h2 class="ln-sum-title">회선 현황</h2>
-          <span class="ln-sum-cap">만기·변경일 임박 순</span>
+          <span class="ln-sum-cap" id="ln-sum-cap">만기·변경일 임박 순</span>
           <button type="button" class="btn btn-primary btn-sm ln-add" id="btn-line-new">+ 등록</button>
         </header>
-        <div class="ln-sum-body">
-          <div class="ln-sum-stats">
-            <div class="ln-sum-item"><span class="ln-sum-k">활성</span><b class="ln-sum-v" id="ln-sum-active">0</b></div>
-            <div class="ln-sum-item"><span class="ln-sum-k">약정</span><b class="ln-sum-v" id="ln-sum-contract">0</b></div>
-            <div class="ln-sum-item"><span class="ln-sum-k">가개통</span><b class="ln-sum-v" id="ln-sum-prepaid">0</b></div>
-            <div class="ln-sum-item"><span class="ln-sum-k">30일 내</span><b class="ln-sum-v" id="ln-sum-soon">0</b></div>
+        <div class="ln-sum-main">
+          <div class="ln-hero">
+            <span class="ln-hero-k">월 총 유지비</span>
+            <b class="ln-hero-v" id="ln-sum-total">0원</b>
+            <span class="ln-hero-s" id="ln-sum-split">회선 0원 · 부가 0원</span>
           </div>
-          <div class="ln-sum-total">
-            <span class="ln-sum-k">월 총 유지비</span>
-            <b class="ln-sum-v" id="ln-sum-total">0원</b>
-            <span class="ln-sum-sub" id="ln-sum-split">회선 0원 · 부가 0원</span>
-          </div>
+          <dl class="ln-kpis">
+            <div class="ln-kpi"><dt>활성</dt><dd id="ln-sum-active">0</dd></div>
+            <div class="ln-kpi"><dt>약정</dt><dd id="ln-sum-contract">0</dd></div>
+            <div class="ln-kpi"><dt>가개통</dt><dd id="ln-sum-prepaid">0</dd></div>
+            <div class="ln-kpi is-due" id="ln-kpi-soon"><dt>30일 내</dt><dd id="ln-sum-soon">0</dd></div>
+          </dl>
         </div>
+        <button type="button" class="ln-alert" id="ln-alert" hidden>
+          <span class="ln-alert-ic" aria-hidden="true">!</span>
+          <span class="ln-alert-tx" id="ln-alert-tx"></span>
+          <span class="ln-alert-go" aria-hidden="true">보기 ›</span>
+        </button>
       </section>
 
       <div class="ln-head">
         <div class="ln-filters" id="ln-filters" role="group" aria-label="회선 필터">
           <button type="button" class="ln-filter active" data-ln-filter="전체" aria-pressed="true">전체 <span class="ln-n">0</span></button>
+          <button type="button" class="ln-filter" data-ln-filter="임박" aria-pressed="false">30일 내 <span class="ln-n">0</span></button>
           <button type="button" class="ln-filter" data-ln-filter="약정" aria-pressed="false">약정 <span class="ln-n">0</span></button>
           <button type="button" class="ln-filter" data-ln-filter="가개통" aria-pressed="false">가개통 <span class="ln-n">0</span></button>
           <button type="button" class="ln-filter" data-ln-filter="완료" aria-pressed="false">완료 <span class="ln-n">0</span></button>
+        </div>
+        <div class="ln-tools">
+          <label class="ln-search">
+            <span class="ln-search-ic" aria-hidden="true">⌕</span>
+            <input type="search" id="ln-q" placeholder="이름·번호·관리명" aria-label="회선 검색" autocomplete="off" spellcheck="false">
+          </label>
+          <select class="ln-sel" id="ln-group" aria-label="통신사 필터">
+            <option value="">통신사 전체</option>
+          </select>
+          <select class="ln-sel" id="ln-sort" aria-label="정렬">
+            <option value="due">임박순</option>
+            <option value="fee">유지비 높은순</option>
+          </select>
         </div>
       </div>
 
@@ -778,7 +797,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="demo.js?v=20261203-2"></script>
 <script src="monthly-view.js?v=20261205-5"></script>
-<script src="app.js?v=20261205-5"></script>
+<script src="app.js?v=20261205-6"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')
