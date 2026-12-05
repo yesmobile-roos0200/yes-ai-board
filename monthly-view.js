@@ -9,7 +9,7 @@
      월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav). */
 (() => {
   'use strict';
-  const VER = '20261205-4';
+  const VER = '20261205-5';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null };
 
@@ -570,6 +570,113 @@
     const ix = T.headers.indexOf(field), im = T.headers.indexOf('월'); if (ix < 0) return 0;
     const row = T.rows.find(c => normMonth(c[im]) === curMonth()); return row ? n_(row[ix]) : 0;
   }
+
+  const FIXED_FIELDS_V58 = ['월세','관리비','세무사','자동이체','이자','건강보험','국민연금'];
+  const FI = { month:'',form:null,draft:null,attempted:false,loading:false,msg:'',err:'',conflict:false,pending:null };
+  function resetFixedMonthV58_(){
+    if(FI.month===curMonth())return;
+    Object.assign(FI,{month:curMonth(),form:null,draft:null,attempted:false,loading:false,msg:'',err:'',conflict:false,pending:null});
+  }
+  function parseFixedAmountV58_(v){
+    const s=String(v===null||v===undefined?'':v).trim().replace(/,/g,'');
+    if(!/^\d+$/.test(s))return null;
+    const n=Number(s);return Number.isSafeInteger(n)&&n<=50000000?n:null;
+  }
+  function fixedDraftV58_(form){
+    const out={};
+    FIXED_FIELDS_V58.forEach(f=>{const it=form.items.find(x=>x.sourceField===f);const v=it.value;
+      out[f]=v===null||v===undefined||v===''?'':String(Math.abs(Number(v)));});
+    return out;
+  }
+  function validateFixedFormV58_(form){
+    if(!form||form.month!==FI.month||!/^[a-f0-9]{64}$/.test(form.revision||'')||!Array.isArray(form.items)||form.items.length!==7)throw Error('고정비 응답을 확인해 줘');
+    if(new Set(form.items.map(x=>x.sourceField)).size!==7||FIXED_FIELDS_V58.some(f=>!form.items.some(x=>x.sourceField===f)))throw Error('고정비 7개를 불러오지 못했어');
+    return form;
+  }
+  function fixedTotalV58_(){return FIXED_FIELDS_V58.reduce((sum,f)=>sum+(parseFixedAmountV58_(FI.draft&&FI.draft[f])||0),0);}
+  function fixedHtmlV58_(){
+    resetFixedMonthV58_();
+    const disabled=IN.busy||FI.loading||!FI.form;
+    const rows=FIXED_FIELDS_V58.map(f=>{
+      const it=FI.form&&FI.form.items.find(x=>x.sourceField===f);
+      const hint=it?(it.prefilled?'지난달 '+escapeHtml(it.sourceMonth)+' 값':(it.currentValue===''||it.currentValue===null?'입력 전':'이번 달 저장값')):'불러오는 중';
+      const value=FI.draft&&FI.draft[f]!==undefined?FI.draft[f]:'';
+      return '<label class="fixed-row"><span class="fixed-label">'+escapeHtml(f)+'<small>'+hint+'</small></span><span class="fixed-value"><input class="in-money fixed-money" data-fixed-field="'+escapeAttr(f)+'" aria-label="고정비 '+escapeAttr(f)+'" inputmode="numeric" autocomplete="off" placeholder="금액" value="'+escapeAttr(value)+'"'+(disabled?' disabled':'')+'><span>원</span></span></label>';
+    }).join('');
+    return '<section class="section in-card fixed-card"><div class="section-head"><div class="section-title">고정비용</div><div class="in-sum" id="fixed-total">합계 '+formatWonClient_(fixedTotalV58_())+'</div></div>'+rows+
+      '<div class="fixed-note">이번 달 값이 있으면 그대로, 빈칸만 지난달 값으로 채웠어. 저장을 눌러야 반영돼.</div>'+
+      '<div class="fixed-actions"><button type="button" class="in-go" id="fixed-save"'+(disabled||FI.conflict?' disabled':'')+'>저장</button><button type="button" class="fixed-reload" id="fixed-reload"'+(IN.busy||FI.loading?' disabled':'')+'>최신 값 불러오기</button></div>'+
+      '<div class="fixed-status'+(FI.err?' err':'')+'" role="status" id="fixed-status">'+escapeHtml(FI.err||FI.msg||(FI.loading?'고정비를 불러오는 중…':''))+'</div></section>';
+  }
+  function setInputBusyV58_(busy){
+    IN.busy=busy;
+    const R=S.root;if(!R)return;
+    R.querySelectorAll('.in-go,.fixed-reload,.fixed-money').forEach(el=>{el.disabled=busy;});
+    const save=R.getElementById('fixed-save');if(save)save.disabled=busy||!FI.form||FI.conflict;
+    R.querySelectorAll('.fixed-money').forEach(el=>{el.disabled=busy||!FI.form;});
+  }
+  function fixedMessageV58_(msg,err){
+    FI.msg=msg||'';FI.err=err||'';
+    const el=S.root&&S.root.getElementById('fixed-status');if(el){el.textContent=FI.err||FI.msg;el.className='fixed-status'+(FI.err?' err':'');}
+  }
+  async function postFixedV58_(body){
+    const {data}=await S.db.auth.getSession();
+    const token=data&&data.session&&data.session.access_token;
+    if(!token)throw Error('로그인이 필요해');
+    const r=await fetch(INPUT_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({},body,{token}))});
+    if(!r.ok)throw Error('연결을 확인해 줘. 같은 요청으로 다시 시도할 수 있어');
+    return r.json();
+  }
+  async function getFixedV58_(explicit){
+    if(IN.busy||FI.loading)return;
+    resetFixedMonthV58_();
+    const month=FI.month;FI.attempted=true;FI.loading=true;setInputBusyV58_(true);fixedMessageV58_('고정비를 불러오는 중…','');
+    try{
+      const j=await postFixedV58_({mode:'fixed_get',month});
+      if(!j||j.status!=='success')throw Error(j&&j.message||'고정비를 불러오지 못했어');
+      if(month!==curMonth())throw Error('달이 바뀌었어. 다시 불러줘');
+      FI.form=validateFixedFormV58_(j.form);
+      if(explicit||!FI.draft)FI.draft=fixedDraftV58_(FI.form);
+      FI.pending=null;FI.conflict=false;FI.msg='';FI.err='';
+    }catch(e){fixedMessageV58_('',e.message||String(e));}
+    finally{FI.loading=false;setInputBusyV58_(false);if(S.tab==='input')renderInput();}
+  }
+  async function saveFixedV58_(){
+    if(IN.busy||FI.loading)return;
+    if(!FI.form||FI.month!==curMonth()){fixedMessageV58_('','최신 고정비를 먼저 불러줘');return;}
+    if(FI.conflict){fixedMessageV58_('','다른 곳에서 값이 바뀌었어. 최신 값 불러오기를 눌러줘');return;}
+    const values={};
+    for(const f of FIXED_FIELDS_V58){const n=parseFixedAmountV58_(FI.draft&&FI.draft[f]);if(n===null){fixedMessageV58_('',f+' 금액을 0원 이상 원 단위로 넣어줘. 빈칸은 저장할 수 없어');return;}values[f]=n;}
+    const fingerprint=JSON.stringify([FI.month,FI.form.revision,values]);
+    if(!FI.pending||FI.pending.fingerprint!==fingerprint)FI.pending={fingerprint,body:{mode:'fixed_set',month:FI.month,reqId:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,10),values,expectedRevision:FI.form.revision}};
+    const pending=FI.pending;setInputBusyV58_(true);fixedMessageV58_('저장 중…','');let reload=false;
+    try{
+      const j=await postFixedV58_(pending.body);
+      if(!j||j.status!=='success'){
+        if(j&&['CONFLICT','REQUEST_CONFLICT','CONFIG_CHANGED'].includes(j.errorCode))FI.conflict=true;
+        throw Error(j&&j.message||'저장 결과를 확인하지 못했어. 같은 요청으로 다시 시도할 수 있어');
+      }
+      if(j.needsReload||!j.form){FI.pending=null;FI.form=null;FI.conflict=true;FI.msg='시트 저장됨·최신 값 불러오기로 저장값을 확인해 줘';FI.err='';return;}
+      FI.form=validateFixedFormV58_(j.form);FI.draft=fixedDraftV58_(FI.form);FI.pending=null;FI.conflict=false;
+      const summaryWarn=j.standardMonthlyRefresh&&j.standardMonthlyRefresh.status==='error';
+      FI.msg=j.verificationWarning|| (j.copied===true?(summaryWarn?'시트 저장됨·표준요약 확인 필요':'고정비 저장됐어'):'시트 저장됨·화면 복사 지연');FI.err='';
+      reload=j.copied===true;
+    }catch(e){fixedMessageV58_('',e.message||String(e));}
+    finally{setInputBusyV58_(false);if(S.tab==='input')renderInput();}
+    if(reload)await load(true);
+  }
+  function bindFixedV58_(){
+    const R=S.root;
+    R.querySelectorAll('[data-fixed-field]').forEach(el=>el.addEventListener('input',()=>{
+      if(IN.busy)return;
+      if(!FI.draft)FI.draft={};FI.draft[el.dataset.fixedField]=el.value;
+      const total=R.getElementById('fixed-total');if(total)total.textContent='합계 '+formatWonClient_(fixedTotalV58_());
+    }));
+    R.getElementById('fixed-save').addEventListener('click',saveFixedV58_);
+    R.getElementById('fixed-reload').addEventListener('click',()=>getFixedV58_(true));
+    if(!FI.attempted&&!FI.loading&&!IN.busy)getFixedV58_(false);
+  }
+
   function renderInput(){
     const m = curMonth(), mm = Number(m.slice(5, 7));
     const ppN = curInputVal('후불판매_월간', '판매댓수'), ppW = curInputVal('후불판매_월간', '순이익세후');
@@ -585,6 +692,7 @@
         '<div class="in-row"><input id="in-ex-w" class="in-money" inputmode="numeric" placeholder="금액" autocomplete="off"></div>' +
         '<button type="button" class="in-go" id="in-ex-go">더하기</button>' +
         (sums ? '<div class="in-sums">' + sums + '</div>' : '') + '</section>' +
+      fixedHtmlV58_() +
       '<div class="in-msg' + (IN.err ? ' err' : '') + '" id="in-msg"' + (IN.msg || IN.err ? '' : ' hidden') + '>' + escapeHtml(IN.err || IN.msg) + '</div>');
     const R = S.root, $i = (id) => R.getElementById(id);
     const money = (el) => el && el.addEventListener('input', () => { const d = el.value.replace(/[^0-9]/g, ''); el.value = d ? Number(d).toLocaleString('ko-KR') : ''; });
@@ -602,11 +710,13 @@
       if (!w) return showInMsg('', '금액을 넣어 주세요');
       sendInput([{ sourceSheet: c.s, sourceField: c.f, amount: w }], c.t + ' ' + formatWonClient_(w));
     });
+    bindFixedV58_();
+    setInputBusyV58_(IN.busy);
   }
   function showInMsg(msg, err){ IN.msg = msg || ''; IN.err = err || ''; const el = S.root && S.root.getElementById('in-msg'); if (el) { el.textContent = IN.err || IN.msg; el.className = 'in-msg' + (IN.err ? ' err' : ''); el.hidden = !(IN.err || IN.msg); } }
   async function sendInput(adds, label){
     if (IN.busy) return;
-    IN.busy = true; S.root.querySelectorAll('.in-go').forEach(b => { b.disabled = true; b.textContent = '저장 중…'; }); showInMsg('', '');
+    setInputBusyV58_(true); showInMsg('', '');
     try {
       const { data } = await S.db.auth.getSession();
       const tok = data && data.session && data.session.access_token;
@@ -615,12 +725,11 @@
       const r = await fetch(INPUT_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: tok, month: curMonth(), adds: adds, reqId: reqId }) });
       const j = await r.json();
       if (!j || j.status !== 'success') throw new Error((j && j.message) || '저장 실패');
-      IN.msg = '더했어: ' + label; IN.err = '';
-      IN.busy = false;
+      IN.msg = j.copied === false ? '시트 저장됨·화면 복사 지연: ' + label : '더했어: ' + label; IN.err = '';
+      setInputBusyV58_(false);
       await load(true);
     } catch (e) {
-      IN.busy = false;
-      S.root.querySelectorAll('.in-go').forEach(b => { b.disabled = false; b.textContent = '더하기'; });
+      setInputBusyV58_(false);
       showInMsg('', (e && e.message) || String(e));
     }
   }
