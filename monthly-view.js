@@ -9,7 +9,7 @@
      월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav). */
 (() => {
   'use strict';
-  const VER = '20261205-3';
+  const VER = '20261205-4';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null };
 
@@ -558,7 +558,7 @@
   const INPUT_API = 'https://script.google.com/macros/s/AKfycbwOiL-xv6WhMAZVY0dTYFu7iel3BC6hkzr6xfxvxEu4rprUi-HW_2uKU0pcoRcSxC63/exec';
   const EXP_CATS = [
     { t: '식대', s: '중고판매_월간', f: '식대' },
-    { t: '케이스·부자재', s: '중고판매_월간', f: '케이스액세서리' },
+    /* 케이스·부자재(케이스액세서리)는 예스물류가 매일 18:30 그 달 누계로 덮어써서 여기서 더하면 지워짐(#110 448) — 3단계 전까지 예스물류만 입력 */
     { t: '매장용품', s: '중고판매_월간', f: '매장용품' },
     { t: '가개통', s: '후불판매_월간', f: '가개통' },
     { t: '보증보험', s: '중고판매_월간', f: '보증보험' },
