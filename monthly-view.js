@@ -9,7 +9,7 @@
      월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav). */
 (() => {
   'use strict';
-  const VER = '20261206-15';
+  const VER = '20261206-16';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null };
 

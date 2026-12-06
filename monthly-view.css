@@ -2023,9 +2023,9 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
   .in-sum{font-size:11px;padding:0 8px}
   .fixed-label{font-size:13.5px}
 }
-/* 넓은 화면: 위 두 카드는 내용 높이만큼, 고정비는 두 칸 폭을 다 쓰고 7칸을 2열로 나눈다 */
+/* 넓은 화면: 위 두 카드는 한 줄에, 고정비는 두 칸 폭을 다 쓰고 7칸을 2열로 나눈다.
+   저장 줄은 오른쪽으로 모아 폭 1,000px짜리 버튼이 되지 않게 한다. */
 @media (min-width:760px){
-  .safe > .in-card{align-self:start}
   .safe > .fixed-card{grid-column:1 / -1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:26px;row-gap:0;align-items:start}
   .safe > .fixed-card > .section-head,
   .safe > .fixed-card > .fixed-note,
@@ -2033,7 +2033,17 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
   .safe > .fixed-card > .fixed-status{grid-column:1 / -1}
   .fixed-row{padding:9px 0}
   .fixed-value{flex-basis:52%}
+  .fixed-actions{justify-content:flex-end}
+  .fixed-actions .in-go{flex:0 0 240px}
   .safe > .in-mirror.page{grid-column:1 / -1;margin:0}
+}
+/* 넓은 화면 손익: 왼쪽에 손익분기 카드, 오른쪽에 흐름·변동비를 위에서부터 쌓아
+   가운데가 비던 자리를 없앤다. */
+@media (min-width:760px){
+  .profit-page{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+  .pf-bep-card{grid-column:1;grid-row:1 / span 2}
+  .pf-flow-card{grid-column:2;grid-row:1}
+  .pf-var-card{grid-column:2;grid-row:2}
 }
 /* 중고·손익 카드도 같은 카드 토큰(웜 보더·22px·19px 제목)으로 */
 .used-flow-card,.used-high-stock,.used-past-card{border:1px solid var(--line)!important;border-radius:22px!important}
