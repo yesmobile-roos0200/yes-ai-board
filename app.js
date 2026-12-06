@@ -945,7 +945,8 @@
     /* 월간 화면: `월간` 줄과 `최신 확인·월 선택` 줄을 한 줄로 쓴다 (2026-12-04) */
     syncMonthlyNav(state.view === 'monthly' && !hide);
     if (hide) return;
-    setNav(state.view === 'dashboard');
+    /* 2026-12-06: 전체 글 목록에서도 네이버식 탭 줄을 펼쳐 둔다(말머리 탭이 바로 보이게) */
+    setNav(state.view === 'dashboard' || state.view === 'list');
   }
 
   /* 월간 화면 전용 상단 바 조각 — 상태 도트·시각과 월 선택기 자리만 보이거나 숨긴다.
@@ -1078,7 +1079,8 @@
   /* 탭은 두 줄로 나눠 만든다 — 주요 화면(전체 글·결산·자료실·회선·일정) / 말머리.
      2026-11-28: 펨코 모바일 스타일 칩 그리드로 바꿈 (flex-wrap · 둥근 칩). */
   function buildTabs() {
-    const listOn = state.view === 'list' && state.category === ALL;
+    /* 대시보드도 '전체 글' 탭을 켜 둔다 — 탭 줄에 선택된 자리가 없으면 비어 보인다 (2026-12-06) */
+    const listOn = (state.view === 'list' && state.category === ALL) || state.view === 'dashboard';
     const archOn = state.view === 'archive';
     const linesOn = state.view === 'lines';
     const issOn = state.view === 'issues';
