@@ -17,6 +17,7 @@
   var to = q.get('to') || 'dash';
   var hash = to === 'list' ? '#/list' : (to === 'monthly' ? '#/monthly' : (to === 'lines' ? '#/lines' : '#/'));
   var demo = q.get('demo') === '1' ? '&demo=1' : '';
+  var debug = q.get('debug') === '1' ? '&debug=1' : '';
   var f = document.getElementById('f');
   f.addEventListener('load', function(){
     try {
@@ -27,7 +28,7 @@
       if (y) f.contentWindow.scrollTo(0, y);
     } catch (e) {}
   });
-  f.src = 'index.html?cb=' + Date.now() + demo + hash;
+  f.src = 'index.html?cb=' + Date.now() + demo + debug + hash;
 </script>
 </body>
 </html>
