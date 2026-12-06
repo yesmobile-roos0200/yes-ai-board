@@ -6,13 +6,15 @@
 <style>
   html,body{margin:0;padding:0;background:#fff}
   iframe{display:block;width:390px;height:844px;border:0}
+  html::-webkit-scrollbar{width:0;height:0}
 </style>
 </head>
 <body>
 <iframe id="f" title="월간 390 확인"></iframe>
 <script>
-  /* 임시 확인용 — 390×844 뷰포트 안에서 #/monthly 를 연다. 확인 끝나면 이 파일은 지운다. */
-  document.getElementById('f').src = 'index.html' + (location.hash || '');
+  /* 임시 확인용 — 390×844 뷰포트 안에서 #/monthly 를 연다. 확인 끝나면 이 파일은 지운다.
+     ?cb= 를 붙여 index.html 이 브라우저 캐시에 걸리지 않게 한다(확인 중 버전이 바뀌므로). */
+  document.getElementById('f').src = 'index.html?cb=' + Date.now() + (location.hash || '');
 </script>
 </body>
 </html>
