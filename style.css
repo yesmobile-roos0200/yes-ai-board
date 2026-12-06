@@ -2328,14 +2328,26 @@ body:not(.is-monthly-view) #tabs.is-pp .navband-inner{max-width:1080px;padding:2
    · `● 실시간` 배지·옛 `월간` 제목·`메뉴 ▾` 줄은 없애고 `‹ 2026-12 ›` 연월 선택기만 남긴다
    ===================================================================== */
 body.is-monthly-view #tabs.is-pp{background:#ffffff;border-bottom:1px solid #e9ebef}
-.mv-row{background:#ffffff;border-bottom:0}
-.mv-row .pp-tabs{flex:1 1 auto;min-width:0;border-top:0;border-bottom:0}
-.mv-row .pp-tabs .pp-tab{padding:0 15px}
+/* 2026-12-07: `종합 | 중고 | 손익 | + 입력 | 관리` 와 `‹ 2026-12 ›` 를 한 줄에 — 폰에서도 줄바꿈 없이 */
+.mv-row{display:block;background:#ffffff;border-bottom:0}
+.mv-row[hidden]{display:none}
+.mv-line{display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:8px;min-width:0}
+.mv-line .pp-tabs{flex:1 1 auto;min-width:0;border-top:0;border-bottom:0}
+.mv-line .pp-tabs .pp-tab{padding:0 15px}
 .mv-month-side{flex:none;display:flex;align-items:center;gap:8px;padding:0 12px 0 4px}
 .mv-month-side .nav-month{margin-left:0}
+/* 지난 달일 때 폰에서만 쓰는 아주 얇은 `이번 달로` 줄 (넓은 화면은 알약 옆에 그대로) */
+.mv-today-line{display:none}
+.mv-today-line .navm-today{height:22px;padding:0 9px;font-size:10.6px}
 @media (max-width:720px){
-  .mv-row{gap:0;flex-wrap:wrap}
-  .mv-row .pp-tabs{flex:1 1 100%;order:1}
-  .mv-row .pp-tabs .pp-tab{height:44px;padding:0 12px;font-size:14.5px}
-  .mv-month-side{flex:1 1 100%;order:2;justify-content:flex-end;padding:0 12px 7px}
+  .mv-line{gap:6px}
+  .mv-line .pp-tabs{flex:1 1 auto;min-width:0;overflow:hidden}
+  .mv-line .pp-tabs .pp-tab{height:44px;padding:0 10px;font-size:14px}
+  .mv-month-side{flex:0 0 auto;padding:0 10px 0 2px}
+  .mv-month-side .navm-today{display:none}
+  .mv-today-line:not([hidden]){display:flex;justify-content:flex-end;align-items:center;gap:6px;padding:0 10px 5px;margin-top:-3px}
+}
+@media (max-width:480px){
+  /* 다섯 탭이 폭을 똑같이 나눠 갖고, 오른쪽 끝에 연월 알약이 붙는다 */
+  .mv-line .pp-tabs .pp-tab{flex:1 1 0;min-width:0;padding:0 3px;font-size:13px;letter-spacing:-.5px;text-align:center}
 }

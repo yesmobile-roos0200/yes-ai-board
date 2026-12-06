@@ -9,14 +9,15 @@
      월 선택은 app.js 가 넘긴 #nav-month 에 그린다(paintNav).
    v7(2026-12-07): 게시판 상단 기본틀(5×2 그리드)을 그대로 두고, 그 아래 소제목 탭(종합·중고·손익·+ 입력·관리)을
      app.js 가 넘긴 #nav-month-tabs 에 그린다(paintTabs) — 그림자 안 `.mv-menu` 는 그리지 않고, `● 실시간` 배지는 없앴다.
+     v7.1: 소제목 탭과 `< 2026-12 >` 를 한 줄에(390px 포함) — 지난 달의 `이번 달로`는 폰에서 아래 얇은 줄(#nav-month-today)로 내린다.
    v6(2026-12-06 3단계): 종합·손익을 시트 10분 복사본이 아니라 Supabase monthly_view_calc(DB 계산기)로 읽는다 —
      [+ 입력] 저장 후 1~2초 안에 반영. 과거월·시트 마감월은 frozen_row 값 그대로, DB 마감월은 마감 스냅샷.
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261207-1';
+  const VER = '20261207-15';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
-  const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
+  const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, todayEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
   /* ---------- 공통 (월간 앱과 같은 규칙) ---------- */
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -760,6 +761,16 @@
       const td = el.querySelector('.navm-today');
       if (td) td.addEventListener('click', () => go(cur));
     }
+    /* 2026-12-07: 폰에서는 `이번 달로`를 탭 줄 아래 아주 얇은 줄로 내려 탭·연월 한 줄을 건드리지 않는다.
+       (넓은 화면은 위 알약 옆 버튼 그대로 — 아래 줄은 CSS 로 숨김) */
+    const tl = S.todayEl;
+    if (tl) {
+      const need = !!(S.month && S.month !== cur);
+      tl.innerHTML = need ? '<button type="button" class="navm-today">이번 달로</button>' : '';
+      tl.hidden = !need;
+      const tb = tl.querySelector('.navm-today');
+      if (tb) tb.addEventListener('click', () => go(cur));
+    }
     /* 2026-12-07 종훈 님 지시: 상단 `● 실시간` 배지는 없앴다 — 연월 선택기만 남긴다.
        바깥 줄 상태글은 관리 탭·종합 히어로의 마감 표시에 그대로 남아 있다. */
     /* monthly-core.js 가 `monthSelect` 값을 읽는다 — 화면에 안 보이게 두고 값만 맞춘다 */
@@ -1428,6 +1439,7 @@
       S.navEl = nav.monthEl || S.navEl;
       S.statusEl = nav.statusEl || null;   /* 2026-12-07: `● 실시간` 배지는 없앴다 */
       if (nav.tabsEl !== undefined) S.tabsEl = nav.tabsEl || null;
+      if (nav.todayEl !== undefined) S.todayEl = nav.todayEl || null;
     }
     ensureCss().catch(() => {}); loadCoreScript().catch(() => {});
     paintTabs();

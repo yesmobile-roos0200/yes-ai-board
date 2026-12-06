@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d45b2c'/%3E%3Ctext x='32' y='44' font-size='34' font-family='sans-serif' font-weight='700' fill='white' text-anchor='middle'%3EY%3C/text%3E%3C/svg%3E">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="style.css?v=20261207-14">
+<link rel="stylesheet" href="style.css?v=20261207-15">
 </head>
 <body>
 
@@ -80,11 +80,15 @@
       <!-- 월간(#/monthly) 2026-12-07 통일: 그리드 아래 소제목 탭(종합·중고·손익·+ 입력·관리)
            + 오른쪽 `‹ 2026-12 ›` 연월 선택. 탭 내용은 monthly-view.js 가 그린다. -->
       <div class="pp-navrow mv-row" id="nav-month-row" hidden>
-        <div class="pp-tabs mv-tabs" id="nav-month-tabs" role="tablist" aria-label="월간 소제목"></div>
-        <div class="mv-month-side">
-          <!-- ‹ 2026-12 › · 이번 달로 (monthly-view.js 가 그린다) -->
-          <div class="nav-month" id="nav-month" hidden></div>
+        <div class="mv-line">
+          <div class="pp-tabs mv-tabs" id="nav-month-tabs" role="tablist" aria-label="월간 소제목"></div>
+          <div class="mv-month-side">
+            <!-- ‹ 2026-12 › · 이번 달로 (monthly-view.js 가 그린다) -->
+            <div class="nav-month" id="nav-month" hidden></div>
+          </div>
         </div>
+        <!-- 지난 달을 볼 때만: 폰에서는 `이번 달로`를 이 얇은 줄로 내려 한 줄을 지킨다 (2026-12-07) -->
+        <div class="mv-today-line" id="nav-month-today" hidden></div>
       </div>
       <div class="chips chips-main" id="tabs-main" role="group" aria-label="주요 화면"></div>
       <div class="chips chips-cats" id="tabs-cats" role="group" aria-label="말머리"></div>
@@ -810,8 +814,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="demo.js?v=20261207-6"></script>
-<script src="monthly-view.js?v=20261207-13"></script>
-<script src="app.js?v=20261207-13"></script>
+<script src="monthly-view.js?v=20261207-15"></script>
+<script src="app.js?v=20261207-15"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')

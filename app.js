@@ -1019,6 +1019,9 @@
       mo.hidden = !on;
       if (!on) mo.innerHTML = '';
     }
+    /* 지난 달 `이번 달로` 얇은 줄(폰) — 월간을 떠나면 비운다 (2026-12-07) */
+    const tl = $('#nav-month-today');
+    if (tl && !on) { tl.hidden = true; tl.innerHTML = ''; }
   }
 
   /* ☰ 메뉴의 `조직도` 항목 — 지금 조직도 화면이면 눌린(현재 위치) 모양으로 둔다 (2026-12-06) */
@@ -3265,7 +3268,7 @@
       host.innerHTML = '<p class="muted" style="padding:16px">' + (DEMO ? '체험 모드에서는 월간 화면을 볼 수 없습니다.' : '월간 화면을 불러오지 못했습니다. 새로고침해 주세요.') + '</p>';
       return;
     }
-    await window.YesMonthly.show(db, host, !!force, { monthEl: $('#nav-month'), tabsEl: $('#nav-month-tabs') });
+    await window.YesMonthly.show(db, host, !!force, { monthEl: $('#nav-month'), tabsEl: $('#nav-month-tabs'), todayEl: $('#nav-month-today') });
   }
 
   /* ---------- 조직도 (#/org) ----------
