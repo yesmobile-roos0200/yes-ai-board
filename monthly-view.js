@@ -12,7 +12,7 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261206-26';
+  const VER = '20261206-27';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
@@ -1189,9 +1189,8 @@
     } else if (st.closed) {
       const diff = (st.diff === null || st.diff === undefined) ? 0 : Number(st.diff);
       body =
-        '<div class="mg-line"><span class="mg-state on">마감 완료</span><span class="mg-src">' + (st.source === 'db' ? 'DB 마감' : '시트 마감 기록') + '</span></div>' +
         '<div class="mg-profit">' + formatWonClient_(st.profitAtClose) + ' <em>마감한 값</em></div>' +
-        '<div class="mg-note">' + escapeHtml(closeWhen_(st.closedAt)) + (st.closedBy ? ' · ' + escapeHtml(st.closedBy) : '') + '</div>' +
+        '<div class="mg-note">' + (st.source === 'db' ? 'DB 마감' : '시트 마감 기록') + (closeWhen_(st.closedAt) ? ' · ' + escapeHtml(closeWhen_(st.closedAt)) : '') + (st.closedBy ? ' · ' + escapeHtml(st.closedBy) : '') + '</div>' +
         (diff ? '<div class="mg-note warn">지금 계산과 ' + nowSignedV49_(diff) + ' 차이 · 시트가 바뀐 뒤야</div>' : '') +
         '<div class="mg-note">이 달은 고정돼 있어. 입력 저장도 막혀.' + (st.reopenReason ? ' · 마감 풀었던 적: ' + escapeHtml(st.reopenReason) : '') + '</div>' +
         (st.canReopen
@@ -1204,7 +1203,6 @@
     } else {
       const early = (isCur && today < dim) ? '이번 달이 아직 안 끝났어. 지금 마감하면 오늘(' + today + '일)까지 값으로 고정돼.' : '';
       body =
-        '<div class="mg-line"><span class="mg-state">미마감</span>' + (st.canClose ? '' : '<span class="mg-src">지난 달 · 시트 기록 없음</span>') + '</div>' +
         '<div class="mg-profit">' + formatWonClient_(st.profitNow) + ' <em>지금 계산</em></div>' +
         '<div class="mg-note">마감하면 이 달 숫자를 고정하고 저장을 막아. 시트가 나중에 바뀌어도 화면·계산은 마감 값으로 보여.</div>' +
         (early ? '<div class="mg-note warn">' + escapeHtml(early) + '</div>' : '') +
