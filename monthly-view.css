@@ -1935,6 +1935,7 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
   .cmp-note{font-size:10.8px}
 }
 @media (min-width:760px){
+  .cmp-card{align-self:start}
   .cmp-title{font-size:17px}
   .cmp-val{font-size:18px}
   .cmp-foot .cmp-val{font-size:17px}
