@@ -917,20 +917,18 @@
   }
 
   /* 2026-12-07 종훈 님 확정: 큰 알약 검색창은 헤더 돋보기(🔍)로 접어 두고, 눌렀을 때만 펼친다.
-     월간(#/monthly) 화면은 예전 그대로 검색창이 늘 보이게 둔다 — 월간은 손대지 않는다. */
+     2026-12-07 (2): 월간(#/monthly)도 같은 상단 기본틀을 쓴다 — 검색창도 다른 화면과 같게 접어 둔다. */
   function syncSearchStrip() {
     const strip = $('#top-search-strip');
     const btn = $('#btn-search-toggle');
     const board = $('#screen-board');
     const boardOn = !!(board && !board.hidden);
-    const monthly = state.view === 'monthly';
     const editing = state.view === 'write';
-    /* 월간은 예전처럼 늘 보이게(손대지 않음), 글쓰기에서는 접어 둔다 */
-    const open = boardOn && (monthly || (state.searchOpen && !editing));
+    const open = boardOn && (state.searchOpen && !editing);
     if (strip) strip.hidden = !open;
     if (btn) {
-      btn.hidden = !boardOn || monthly || editing;
-      btn.setAttribute('aria-expanded', String(!!state.searchOpen && !monthly && !editing));
+      btn.hidden = !boardOn || editing;
+      btn.setAttribute('aria-expanded', String(!!state.searchOpen && !editing));
       btn.setAttribute('aria-label', state.searchOpen ? '검색 접기' : '검색 열기');
     }
   }
@@ -1003,26 +1001,23 @@
     syncMonthlyNav(state.view === 'monthly' && !hide);
     syncSearchStrip();
     if (hide) return;
-    /* 2026-12-06: 전체 글 목록에서도 네이버식 탭 줄을 펼쳐 둔다(말머리 탭이 바로 보이게) */
-    setNav(state.view === 'dashboard' || state.view === 'list');
+    /* 2026-12-06: 전체 글 목록에서도 네이버식 탭 줄을 펼쳐 둔다(말머리 탭이 바로 보이게)
+       2026-12-07: 월간도 상단 기본틀(5×2 그리드 + 소제목 탭)을 펼쳐 둔다 */
+    setNav(state.view === 'dashboard' || state.view === 'list' || state.view === 'monthly');
   }
 
-  /* 월간 화면 전용 상단 바 조각 — 상태 도트·시각과 월 선택기 자리만 보이거나 숨긴다.
-     안쪽 내용은 monthly-view.js 가 자기 자료에 맞춰 그린다. */
+  /* 월간 화면 전용 상단 바 조각 — 연월 선택기(`‹ 2026-12 ›`) 자리만 보이거나 숨긴다.
+     안쪽 내용은 monthly-view.js 가 자기 자료에 맞춰 그린다.
+     2026-12-07 지시: `● 실시간` 배지는 없앴다 — 연월 선택기만 남긴다. */
   function syncMonthlyNav(on) {
     const nav = $('#tabs');
     if (nav) nav.classList.toggle('is-monthly', !!on);
     /* 2026-12-06: 월간 화면은 예전 바탕색(#f4f6fa)을 그대로 쓴다 — 게시판만 흰 바탕으로 바뀌었다 */
     document.body.classList.toggle('is-monthly-view', !!on);
-    const st = $('#nav-status');
     const mo = $('#nav-month');
     if (mo) {
       mo.hidden = !on;
       if (!on) mo.innerHTML = '';
-    }
-    if (st) {
-      st.hidden = !on || !st.textContent;
-      if (!on) { st.textContent = ''; st.className = 'nav-status'; st.removeAttribute('title'); }
     }
   }
 
@@ -1220,14 +1215,18 @@
     const linesOn = state.view === 'lines';
     const issOn = state.view === 'issues';
     const monOn = state.view === 'monthly';
-    /* 2026-12-07 뽐뿌 스타일: 대시보드·목록만 아이콘 그리드 + 탭 바. 나머지는 기존 칩 메뉴판 */
-    const pp = state.view === 'dashboard' || state.view === 'list';
+    /* 2026-12-07 뽐뿌 스타일: 대시보드·목록은 아이콘 그리드 + 3탭, 나머지는 기존 칩 메뉴판.
+       2026-12-07 (2) 종훈 님 지시: 월간도 같은 상단 기본틀을 쓴다 — 그리드를 그대로 두고,
+       그 아래 3탭 자리에 월간 소제목 탭(종합·중고·손익·+ 입력·관리)을 놓는다. */
+    const pp = state.view === 'dashboard' || state.view === 'list' || monOn;
     const nav = $('#tabs');
     if (nav) nav.classList.toggle('is-pp', pp);
     const gridEl = $('#nav-grid');
     const tabEl = $('#pp-tabs');
     const rowEl = $('#pp-navrow');
-    if (rowEl) rowEl.hidden = !pp;
+    if (rowEl) rowEl.hidden = !pp || monOn;
+    const mRow = $('#nav-month-row');
+    if (mRow) mRow.hidden = !monOn;
     if (gridEl && tabEl) {
       gridEl.hidden = !pp;
       if (pp) renderPpNav(gridEl, tabEl);
@@ -3266,7 +3265,7 @@
       host.innerHTML = '<p class="muted" style="padding:16px">' + (DEMO ? '체험 모드에서는 월간 화면을 볼 수 없습니다.' : '월간 화면을 불러오지 못했습니다. 새로고침해 주세요.') + '</p>';
       return;
     }
-    await window.YesMonthly.show(db, host, !!force, { monthEl: $('#nav-month'), statusEl: $('#nav-status') });
+    await window.YesMonthly.show(db, host, !!force, { monthEl: $('#nav-month'), tabsEl: $('#nav-month-tabs') });
   }
 
   /* ---------- 조직도 (#/org) ----------

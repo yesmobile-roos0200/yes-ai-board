@@ -12,9 +12,9 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261206-27';
+  const VER = '20261207-1';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
-  const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
+  const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
   /* ---------- 공통 (월간 앱과 같은 규칙) ---------- */
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -737,6 +737,7 @@
   const CHEV_R = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m9.5 6 6 6-6 6"/></svg>';
 
   function paintNav(d){
+    paintTabs();
     const el = S.navEl, st = S.statusEl;
     const months = S.months || [];
     const i = months.indexOf(S.month);
@@ -797,7 +798,33 @@
   /* 2026-12-04: 큰 사각 아이콘 타일 → 게시판 `빠른 메뉴` 칩과 같은 1줄 칩 바.
      아이콘은 작게 곁들이고, 활성은 S27 네이비 채움 + 흰 글씨, 준비 중(입력·관리)은 연한 비활성 칩. */
   function menuHtml(){
+    /* 2026-12-07 통일: 게시판이 상단 기본틀의 소제목 탭을 대신 그리면(paintTabs) 그림자 안 메뉴는 그리지 않는다 */
+    if (S.tabsEl) return '';
     return '<nav class="mv-menu" aria-label="월간 메뉴">' + TABS.map(x => '<button type="button" class="mv-card' + (x.k === S.tab ? ' on' : '') + '" data-tab="' + x.k + '"' + (x.off ? ' disabled title="준비 중" aria-disabled="true"' : '') + ' aria-pressed="' + (x.k === S.tab) + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + x.i + '</svg><span>' + x.t + '</span></button>').join('') + '</nav>';
+  }
+
+  /* 게시판 상단 기본틀(5×2 그리드 아래)의 월간 소제목 탭 — 종합·중고·손익·+ 입력·관리 (2026-12-07)
+     · app.js 가 넘긴 #nav-month-tabs 에 그린다. 글자·활성 표시는 게시판 `.pp-tab` 그대로. */
+  function tabText_(x){ return x.k === 'input' ? '+ 입력' : x.t; }
+  function selectTab_(k){
+    if (!k || S.tab === k) return;
+    S.tab = k;
+    /* 탭을 바꾸면 새 화면 맨 위부터 (앞 탭에서 내려 둔 위치에 그대로 서 있던 문제) */
+    try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (_) { window.scrollTo(0, 0); }
+    renderMonth();
+  }
+  function paintTabs(){
+    const el = S.tabsEl;
+    if (!el) return;
+    if (!el.__mvBound) {
+      el.__mvBound = true;
+      el.addEventListener('click', (e) => {
+        const b = e.target && e.target.closest ? e.target.closest('[data-mtab]') : null;
+        if (!b || !el.contains(b)) return;
+        selectTab_(b.getAttribute('data-mtab'));
+      });
+    }
+    el.innerHTML = TABS.map(x => '<button type="button" class="pp-tab' + (x.k === S.tab ? ' on' : '') + '" role="tab" aria-selected="' + (x.k === S.tab) + '" data-mtab="' + x.k + '"' + (x.off ? ' disabled aria-disabled="true"' : '') + '>' + escapeHtml(tabText_(x)) + '</button>').join('');
   }
 
   function paint(inner){
@@ -806,11 +833,8 @@
     /* 월 선택은 게시판 상단 바에 있다(paintNav) — 여기 숨은 select 는 monthly-core.js 용으로 값만 받는다 */
     bindSwipe(S.root.getElementById('content'));
     S.root.querySelectorAll('.mv-card[data-tab]').forEach(b => b.addEventListener('click', () => {
-      if (b.disabled || S.tab === b.dataset.tab) return;
-      S.tab = b.dataset.tab;
-      /* 탭을 바꾸면 새 화면 맨 위부터 (앞 탭에서 내려 둔 위치에 그대로 서 있던 문제, 2026-12-06) */
-      try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (_) { window.scrollTo(0, 0); }
-      renderMonth();
+      if (b.disabled) return;
+      selectTab_(b.dataset.tab);
     }));
     const ms = S.root.getElementById('moreSheet'), mc = S.root.getElementById('mv-sheet-close');
     if (ms) ms.addEventListener('click', (e) => { if (e.target === ms) ms.classList.remove('open'); });
@@ -1407,8 +1431,13 @@
   function show(db, host, force, nav){
     S.db = db;
     if (!S.root || S.host !== host) { S.host = host; S.root = host.shadowRoot || host.attachShadow({ mode: 'open' }); }
-    if (nav) { S.navEl = nav.monthEl || S.navEl; S.statusEl = nav.statusEl || S.statusEl; }
+    if (nav) {
+      S.navEl = nav.monthEl || S.navEl;
+      S.statusEl = nav.statusEl || null;   /* 2026-12-07: `● 실시간` 배지는 없앴다 */
+      if (nav.tabsEl !== undefined) S.tabsEl = nav.tabsEl || null;
+    }
     ensureCss().catch(() => {}); loadCoreScript().catch(() => {});
+    paintTabs();
     if (S.months && S.month) paintNav(buildData(S.month));
     return load(!!force);
   }

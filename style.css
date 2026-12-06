@@ -2124,21 +2124,22 @@ body.is-monthly-view{background:#f4f6fa}
 body:not(.is-monthly-view){background:#ffffff}
 body:not(.is-monthly-view) .wrap{padding-top:10px}
 
-/* ── 상단 검색: 둥근 알약 + 오른쪽 돋보기 ── */
-body:not(.is-monthly-view) .top-search-strip{background:#ffffff;padding:10px 18px 8px;border-bottom:0}
-body:not(.is-monthly-view) .top-search input{
+/* ── 상단 검색: 둥근 알약 + 오른쪽 돋보기 (월간도 같은 검색창을 쓴다 — 2026-12-07 통일) ── */
+.top-search-strip{background:#ffffff;padding:10px 18px 8px;border-bottom:0}
+.top-search input{
   height:46px;border:2px solid #6b7280;border-radius:999px;background:#ffffff;
   padding:0 52px 0 20px;font-size:15.5px;font-weight:500;color:#111318;letter-spacing:-.2px;
 }
-body:not(.is-monthly-view) .top-search input::placeholder{color:#9aa0aa;font-weight:500}
-body:not(.is-monthly-view) .top-search input:focus{border-color:#4b5563;box-shadow:0 0 0 3px rgba(107,114,128,.14)}
-body:not(.is-monthly-view) .top-search-btn{right:9px;width:36px;height:36px;border-radius:50%;color:#111318}
-body:not(.is-monthly-view) .top-search-btn:hover{background:#f2f3f5;color:#000}
+.top-search input::placeholder{color:#9aa0aa;font-weight:500}
+.top-search input:focus{border-color:#4b5563;box-shadow:0 0 0 3px rgba(107,114,128,.14)}
+.top-search-btn{right:9px;width:36px;height:36px;border-radius:50%;color:#111318}
+.top-search-btn:hover{background:#f2f3f5;color:#000}
 
 /* ── 메뉴 판: 뽐뿌 화면에서는 흰 바탕 + 그리드·탭만 (빠른 메뉴 줄은 감춘다) ── */
 body:not(.is-monthly-view) #tabs.is-pp{background:#ffffff;border-bottom:0}
 body:not(.is-monthly-view) #tabs.is-pp .navband-inner{max-width:1080px;padding:2px 18px 0}
-body:not(.is-monthly-view) #tabs.is-pp .navband-top{display:none}
+#tabs.is-pp .navband-top{display:none}
+#tabs.is-pp .navband-inner{max-width:1080px;padding:2px 18px 0}
 
 /* 5열×2행 아이콘 그리드 — 흰 둥근 사각 타일 + 모노톤 라인 아이콘 + 짧은 라벨 */
 .pp-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;max-width:760px;margin:8px 0 12px}
@@ -2237,10 +2238,10 @@ body:not(.is-monthly-view) #tabs.is-pp .navband-top{display:none}
 /* ── 390: 그리드·탭·공지·피드를 화면 폭 끝까지 ── */
 @media (max-width:720px){
   body:not(.is-monthly-view) .wrap{padding-top:0}
-  body:not(.is-monthly-view) .top-search-strip{padding:8px 12px 6px}
-  body:not(.is-monthly-view) .top-search input{height:44px;padding:0 48px 0 16px;font-size:15px}
+  .top-search-strip{padding:8px 12px 6px}
+  .top-search input{height:44px;padding:0 48px 0 16px;font-size:15px}
 
-  body:not(.is-monthly-view) #tabs.is-pp .navband-inner{padding:0}
+  #tabs.is-pp .navband-inner{padding:0}
   .pp-grid{margin:8px 12px 10px;gap:6px}
   .pp-tile{height:66px;border-radius:9px;font-size:11px;gap:4px}
   .pp-tile-ico svg{width:23px;height:23px}
@@ -2320,3 +2321,21 @@ body:not(.is-monthly-view) #tabs.is-pp .navband-top{display:none}
 
 /* 2026-12-07 종훈 님 지시: 숨긴 대시보드 칸(내 결정 필요 등) 다음 칸은 위 띠 없이 이어지게 */
 #view-dashboard .dash-block[hidden]+.dash-block{border-top:0}
+
+/* =====================================================================
+   2026-12-07 (3) 종훈 님 지시 — 월간(#/monthly)도 같은 상단 기본틀
+   · 헤더 + 5×2 아이콘 그리드(월간 활성) + 그 아래 월간 소제목 탭(종합·중고·손익·+ 입력·관리)
+   · `● 실시간` 배지·옛 `월간` 제목·`메뉴 ▾` 줄은 없애고 `‹ 2026-12 ›` 연월 선택기만 남긴다
+   ===================================================================== */
+body.is-monthly-view #tabs.is-pp{background:#ffffff;border-bottom:0}
+.mv-row{background:#ffffff}
+.mv-row .pp-tabs{flex:1 1 auto;min-width:0;border-top:0;border-bottom:0}
+.mv-row .pp-tabs .pp-tab{padding:0 15px}
+.mv-month-side{flex:none;display:flex;align-items:center;gap:8px;padding:0 12px 0 4px}
+.mv-month-side .nav-month{margin-left:0}
+@media (max-width:720px){
+  .mv-row{gap:0;flex-wrap:wrap}
+  .mv-row .pp-tabs{flex:1 1 100%;order:1}
+  .mv-row .pp-tabs .pp-tab{height:44px;padding:0 12px;font-size:14.5px}
+  .mv-month-side{flex:1 1 100%;order:2;justify-content:flex-end;padding:0 12px 7px}
+}
