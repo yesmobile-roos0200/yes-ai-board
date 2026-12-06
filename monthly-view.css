@@ -2071,3 +2071,39 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
 @media (min-width:760px){.safe > .in-hint{grid-column:1 / -1;margin:0}}
 /* 지출 입력 목록이 비어 있을 때(이번 달 입력 없음) 안내 한 줄 */
 .in-none{margin-top:10px;font-size:12px;font-weight:700;color:#8A94A6}
+
+/* ---------- 관리 탭: 월 마감(경고형 잠금) · 2026-12-06 3단계 ---------- */
+.mg-card{padding:16px 16px 14px}
+.mg-line{display:flex;align-items:center;gap:8px;margin:2px 0 8px}
+.mg-state{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;background:#F1F3F8;color:#5B6478;font-size:12px;font-weight:900;letter-spacing:-.2px}
+.mg-state.on{background:var(--expenseSoft);color:var(--expenseStrong)}
+.mg-src{font-size:11.5px;font-weight:750;color:#8A94A6}
+.mg-profit{font-size:24px;font-weight:950;letter-spacing:-.6px;color:#202633;line-height:1.2}
+.mg-profit em{font-style:normal;font-size:12px;font-weight:800;color:#8A94A6;margin-left:6px;letter-spacing:0}
+.mg-note{margin-top:7px;font-size:12.3px;font-weight:700;color:#7B8491;line-height:1.55;word-break:keep-all}
+.mg-note.warn{color:#B45309}
+.mg-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.mg-btn{flex:0 0 auto;min-height:42px;padding:0 16px;border:0;border-radius:12px;background:#334378;color:#fff;font:inherit;font-size:14px;font-weight:900;letter-spacing:-.3px;cursor:pointer;box-shadow:0 2px 6px rgba(51,67,120,.18)}
+.mg-btn:disabled{opacity:.5;cursor:default;box-shadow:none}
+.mg-btn.ghost{background:#fff;color:#454B5C;border:1px solid #E3E7F0;box-shadow:none}
+.mg-btn.danger{background:#B42318;box-shadow:0 2px 6px rgba(180,35,24,.18)}
+.mg-input{width:100%;margin-top:10px;height:44px;border:1px solid #E3E7F0;border-radius:12px;padding:0 12px;font:inherit;font-size:14px;color:#202633;background:#fff}
+.mg-input:focus{outline:none;border-color:#334378}
+.mg-warn{margin-top:12px;padding:12px 13px;border-radius:14px;background:#FFF8EE;border:1px solid #F3DFC2;color:#7A4B12;font-size:12.5px;font-weight:700;line-height:1.55;word-break:keep-all}
+.mg-warn strong{display:block;font-size:13.5px;font-weight:900;color:#6B3F0C;margin-bottom:3px}
+.mg-list{display:grid;gap:6px;margin-top:4px}
+.mg-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 2px;border-top:1px solid #F1F0EC}
+.mg-row:first-child{border-top:0}
+.mg-row-main{display:flex;align-items:center;gap:7px;min-width:0}
+.mg-row-main b{font-size:13.5px;font-weight:900;color:#202633;letter-spacing:-.2px}
+.mg-row-st{font-size:11px;font-weight:900;padding:3px 7px;border-radius:999px;background:#F1F3F8;color:#6B7383}
+.mg-row-st.on{background:var(--expenseSoft);color:var(--expenseStrong)}
+.mg-row-sub{font-size:11.5px;font-weight:750;color:#7B8491;text-align:right;white-space:nowrap}
+.mg-msg{margin-top:10px;padding:9px 11px;border-radius:12px;background:#ECFDF3;color:#166534;font-size:12.5px;font-weight:800;line-height:1.45}
+.mg-msg.err{background:#FFF3F1;color:#B42318}
+.mg-help{margin:2px 2px 0;font-size:11.5px;font-weight:700;color:#8A94A6;line-height:1.6;word-break:keep-all}
+.mv-close-tag{color:var(--expenseStrong)!important;font-weight:850}
+@media (min-width:760px){
+  .safe > .mg-help{grid-column:1 / -1;margin:0}
+  .safe > .in-hint{grid-column:1 / -1}
+}

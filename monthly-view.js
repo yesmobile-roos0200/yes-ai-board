@@ -6,12 +6,15 @@
    쓰기 없음. 게시판 app.js 와는 window.YesMonthly.show(db, host, force, nav) 하나로만 연결한다.
    스타일은 그림자 DOM 안에서만 적용되 게시판 화면에 영향이 없다.
    v5(2026-12-04): 상단 두 줄(`월간`/`메뉴` + `최신 확인`/`< 2026-12 >`)을 게시판 상단 바 한 줄로 통합 —
-     월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav). */
+     월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav).
+   v6(2026-12-06 3단계): 종합·손익을 시트 10분 복사본이 아니라 Supabase monthly_view_calc(DB 계산기)로 읽는다 —
+     [+ 입력] 저장 후 1~2초 안에 반영. 과거월·시트 마감월은 frozen_row 값 그대로, DB 마감월은 마감 스냅샷.
+     `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261206-23';
+  const VER = '20261206-25';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
-  const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null };
+  const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
   /* ---------- 공통 (월간 앱과 같은 규칙) ---------- */
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -138,6 +141,7 @@
   async function fetchAll(){
     const db = S.db;
     const curM = curMonth();
+    S.calc = null; S.calcSig = '';
     /* 중고 담당 래퍼(2026-12-05): used_t2_month_live = 이번 달 요약(jsonb), used_t2_returns_month = 그 달 반품·교환. 기준값은 used_t2_settings 'highage' */
     const liveP = db.rpc('used_t2_month_live', { p_month: curM }).then(r => r, e => ({ error: e }));
     const retOne = (m) => db.rpc('used_t2_returns_month', { p_month: m }).then(r => { if (r.error) throw r.error; return r.data || []; });
@@ -384,6 +388,81 @@
     return true;
   }
 
+  /* ---------- 종합·손익 DB 직결 (2026-12-06 3단계) ----------
+     monthly_view_calc(로그인 멤버) = monthly_calc(DB 계산기) + 마감 상태 + 이번 달 DB 입력값.
+     · 이번 달(source 'monthly_t1_copy+db_input')과 DB 마감월(source 'db_close')만 요약행을 DB 값으로 바꾼다.
+     · 과거월·시트 마감월은 frozen_row 값을 이미 시트 복사본이 갖고 있어 손대지 않는다.
+     이렇게 해서 [+ 입력]으로 저장하면 시트 10분 복사를 기다리지 않고 종합·손익이 1~2초 만에 맞는다. */
+  async function fetchViewCalc(month){
+    if (!month) return null;
+    if (S.calc && S.calc.month === month && Date.now() - S.calc.at < 30 * 1000) return S.calc.data;
+    const r = await S.db.rpc('monthly_view_calc', { p_month: month });
+    if (r && r.error) throw r.error;
+    const d = r ? (r.data || null) : null;
+    S.calc = { month, at: Date.now(), data: d };
+    return d;
+  }
+  /* 이번 달 DB 입력값(고정비·지출·후불)을 원본 시트 행에 그대로 앉힌다 — 비용 목록·손익 카드까지 같은 숫자 */
+  function applyCalcInputs_(inputs, month){
+    const out = [];
+    Object.keys(inputs || {}).forEach(sheet => {
+      const T = S.raw && S.raw[sheet]; if (!T) return;
+      const im = T.headers.indexOf('월'); if (im < 0) return;
+      const row = T.rows.find(c => normMonth(c[im]) === month); if (!row) return;
+      const fields = inputs[sheet] || {};
+      Object.keys(fields).forEach(f => { const i = T.headers.indexOf(f); if (i >= 0) { row[i] = n_(fields[f]); out.push(f + ':' + n_(fields[f])); } });
+    });
+    return out.join(',');
+  }
+  function applyCalcRow_(C, month, live){
+    if (!C || C.error) return '';
+    const T = S.raw && S.raw['월별요약_표준']; if (!T) return '';
+    const h = T.headers, ix = (k) => h.indexOf(k);
+    const row = T.rows.find(c => normMonth(c[ix('월')]) === month);
+    if (!row) return '';
+    const usedLive = (live && live.total_income_after_returns !== undefined && live.total_income_after_returns !== null) ? n_(live.total_income_after_returns) : null;
+    const used = usedLive !== null ? usedLive : n_(C.used_total);
+    const postpaid = n_(C.postpaid), fixed = Math.abs(n_(C.fixed)), variable = Math.abs(n_(C.variable)), special = Math.abs(n_(C.special));
+    const profit = postpaid + used - fixed - variable - special;
+    const vals = {
+      '후불수익': postpaid, '후불판매대수': n_(C.postpaid_count),
+      '중고수익': used, '중고판매대수': n_(C.used_count), '중고폰판매대수': n_(C.used_count),
+      '고정비용': fixed, '변동지출': variable, '특수비': special,
+      '이달순이익': profit, '표준순이익': profit,
+      '총판매대수': n_(C.postpaid_count) + n_(C.used_count),
+      '이달판매': n_(C.sales), '이달매입': n_(C.purchase), '매입비율': n_(C.purchase_rate),
+      '중고매입수량': n_(C.buy_count), '재고수량': n_(C.stock_count), '재고원가': n_(C.stock_cost), '장기재고수량': n_(C.long_stock),
+      '현금매출합계': n_(C.cash_income), '현금성건수': n_(C.cash_count), '중고폰판매이익': n_(C.used_phone_profit), '중고폰판매금액': n_(C.sales),
+      '기준일수': n_(C.days), '일일수익': n_(C.daily_sales), '일일비용': n_(C.daily_cost)
+    };
+    Object.keys(vals).forEach(k => { const i = ix(k); if (i >= 0) row[i] = vals[k]; });
+    const trow = (S.data && S.data.tables) ? findRow(S.data.tables['월별요약_표준'] || [], month) : null;
+    if (trow) Object.keys(vals).forEach(k => { if (k in trow) trow[k] = vals[k]; });
+    return month + '|' + [postpaid, used, fixed, variable, special, profit, n_(C.days)].join(',') + '|' + applyCalcInputs_(C.inputs, month);
+  }
+  async function syncCalcMonth_(month){
+    S.close = null;
+    let vc = null;
+    try { vc = await fetchViewCalc(month); } catch (e) { console.warn('월간 DB 계산기', e); S.calcApplied = false; return false; }
+    if (!vc) { S.calcApplied = false; return false; }
+    S.close = vc.close || null;
+    if (vc.source !== 'monthly_t1_copy+db_input' && vc.source !== 'db_close') { S.calcApplied = false; return false; }
+    const sig = applyCalcRow_(vc, month, (S.liveApplied && S.live) ? S.live : null);
+    if (sig && sig !== S.calcSig) { S.calcSig = sig; S.core = null; }
+    S.calcApplied = !!sig;
+    return !!sig;
+  }
+  /* 마감된 달 표시 — 히어로 위에 한 줄 */
+  function closeWhen_(v){ const s = String(v || '').replace('T', ' '); return s ? s.slice(5, 16) : ''; }
+  function paintCloseBadge_(){
+    const st = S.close; if (!st || !st.closed || !S.root) return;
+    const hero = S.root.querySelector('.hero-left'); if (!hero || hero.querySelector('.mv-close-tag')) return;
+    const d = document.createElement('div');
+    d.className = 'hero-meta mv-close-tag';
+    d.textContent = '마감 완료' + (closeWhen_(st.closedAt) ? ' · ' + closeWhen_(st.closedAt) : '') + (st.profitAtClose !== null && st.profitAtClose !== undefined ? ' · ' + formatWonClient_(st.profitAtClose) + ' 고정' : '');
+    hero.appendChild(d);
+  }
+
   /* 고가 장기 재고 '본 것' 기록 — 중고 탭에서 본 기기는 지금 할 일에서 접는다 */
   const SEEN_HS_KEY = 'yes-monthly-seen-hs';
   function seenHs(){ try { return JSON.parse(localStorage.getItem(SEEN_HS_KEY) || '{}') || {}; } catch (_) { return {}; } }
@@ -624,14 +703,23 @@
   function topLine(d){
     if (d.isCur) {
       const at = S.data.runAt ? new Date(S.data.runAt) : null;
-      if (!at) return { text: '최신 확인 기록 없음 · 중고 동기화 기록 없음', short: '기록 없음', tone: 'mute' };
-      const k = kst(at);
+      const closed = !!(S.close && S.close.closed);
+      const bk = at ? (() => { const k = kst(at); return '시트 백업 ' + k.hh + ':' + k.mi + ((Date.now() - at.getTime()) > 30 * 60 * 1000 ? ' · 30분 넘게 백업 안 됨' : ''); })() : '시트 백업 기록 없음';
+      if (closed) {
+        const st = S.close;
+        return { text: '마감 완료' + (closeWhen_(st.closedAt) ? ' · ' + closeWhen_(st.closedAt) : '') + (st.profitAtClose !== null && st.profitAtClose !== undefined ? ' · ' + formatWonClient_(st.profitAtClose) + ' 고정' : '') + ' · ' + bk, short: '마감', tone: 'mute' };
+      }
+      /* 3단계부터 이번 달은 DB 실시간(monthly_calc). 시트 복사본은 백업·과거자료라 늦어도 숫자는 맞다. */
       return {
-        /* 2026-12-05: 시트 복사본이 30분 넘게 갱신 안 되면 주황(후불·비용이 늦을 수 있음). 이번 달 중고는 DB에서 바로 읽음 */
-        text: '최신 확인 ' + k.hh + ':' + k.mi + ((Date.now() - at.getTime()) > 30 * 60 * 1000 ? ' · 30분 넘게 갱신 안 됨' : '') + (S.liveApplied ? ' · 중고 DB 바로' : (S.liveErr ? ' · 중고 DB 못 읽음(시트 값)' : '')) + (d.postpaidLastInput ? ' · 후불 입력 ' + nowMdV49_(d.postpaidLastInput) : ''),
-        short: k.hh + ':' + k.mi,
-        tone: (Date.now() - at.getTime()) > 30 * 60 * 1000 ? 'warn' : 'ok'
+        text: 'DB 실시간' + (S.calcApplied ? ' · 바로 반영' : '') + ' · ' + bk + (S.liveApplied ? ' · 중고 DB 바로' : (S.liveErr ? ' · 중고 DB 못 읽음(시트 값)' : '')) + (d.postpaidLastInput ? ' · 후불 입력 ' + nowMdV49_(d.postpaidLastInput) : ''),
+        short: '실시간',
+        tone: at && (Date.now() - at.getTime()) > 30 * 60 * 1000 ? 'warn' : 'ok'
       };
+    }
+    if (S.close && S.close.closed) {
+      const st = S.close;
+      const dv = (st.diff !== null && st.diff !== undefined && Number(st.diff)) ? ' · 지금 계산과 ' + nowSignedV49_(st.diff) : '';
+      return { text: '마감 완료' + (closeWhen_(st.closedAt) ? ' · ' + closeWhen_(st.closedAt) : '') + (st.profitAtClose !== null && st.profitAtClose !== undefined ? ' · ' + formatWonClient_(st.profitAtClose) : '') + dv, short: '마감', tone: 'mute' };
     }
     const t = rangeType_(d.month);
     const nowText = formatTopSyncTime_(new Date().toString());
@@ -698,13 +786,13 @@
       '</div>';
   }
 
-  /* 메뉴 칩 — 종합·중고·손익 (입력·관리는 저장 전환 승인 전이라 잠금) */
+  /* 메뉴 칩 — 종합·중고·손익·입력·관리 (관리 = 월 마감, 2026-12-06 3단계에서 열었다) */
   const TABS = [
     { k: 'home', t: '종합', i: '<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1v-9.5Z"/>' },
     { k: 'used', t: '중고', i: '<path d="M8 2.75h6.5A2.75 2.75 0 0 1 17.25 5.5v13A2.75 2.75 0 0 1 14.5 21.25H8A2.75 2.75 0 0 1 5.25 18.5v-13A2.75 2.75 0 0 1 8 2.75Zm3.25 15.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"/>' },
     { k: 'profit', t: '손익', i: '<path d="M5 20V10h3v10H5Zm5.5 0V4h3v16h-3ZM16 20v-7h3v7h-3Z"/>' },
     { k: 'input', t: '입력', i: '<path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5Z"/>' },
-    { k: 'manage', t: '관리', i: '<path d="M6 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Z"/>', off: true }
+    { k: 'manage', t: '관리', i: '<path d="M6 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Z"/>' }
   ];
   /* 2026-12-04: 큰 사각 아이콘 타일 → 게시판 `빠른 메뉴` 칩과 같은 1줄 칩 바.
      아이콘은 작게 곁들이고, 활성은 S27 네이비 채움 + 흰 글씨, 준비 중(입력·관리)은 연한 비활성 칩. */
@@ -968,8 +1056,9 @@
     const mirror = IN.dbi && IN.dbi.state ? mirrorStatusText_() : '';
     const mirrorPending = !!(IN.dbi && IN.dbi.state && Number(IN.dbi.state.pending || 0) > 0);
     const pastHint = (S.month && S.month !== m) ? '<div class="in-hint">' + escapeHtml(S.month) + ' 화면이야 · 입력은 항상 이번 달(' + mm + '월)에 들어가</div>' : '';
+    const closedHint = (S.close && S.close.closed && S.close.month === m) ? '<div class="in-hint">' + escapeHtml(m) + '은 마감됐어 · 입력하려면 <b>관리</b> 탭에서 마감을 먼저 풀어 줘</div>' : '';
     paint(
-      pastHint +
+      closedHint + pastHint +
       '<section class="section in-card"><div class="section-head"><div class="section-title">후불 개통</div><div class="in-sum">' + mm + '월 ' + ppN + '대 · ' + formatWonClient_(ppW) + '</div></div>' +
         '<div class="in-row"><div class="in-step"><button type="button" class="in-stepb" data-step="-1" aria-label="한 대 빼기">−</button><span id="in-pp-n">1</span><em>대</em><button type="button" class="in-stepb" data-step="1" aria-label="한 대 더하기">+</button></div>' +
         '<input id="in-pp-w" class="in-money" inputmode="numeric" placeholder="세후 순이익" aria-label="후불 개통 세후 순이익" autocomplete="off">' +
@@ -1067,8 +1156,118 @@
     }
   }
 
+  /* ---------- 관리: 월 마감(경고형 잠금) · 2026-12-06 3단계 ----------
+     · 마감 = 이 달 monthly_calc 값을 스냅샷으로 저장해 화면·계산을 그 값으로 고정하고 입력 저장을 막는다.
+     · 해제 = 사유(4자 이상)를 남겨야 풀린다. 풀면 다시 계산한다.
+     · 기존 시트 마감(월초 1일 자동 기록)은 세무자료로 그대로 두고, 여기서는 상태만 읽는다. */
+  const CL = { month: '', state: null, list: null, loaded: false, loading: false, busy: false, msg: '', err: '', mode: '', reason: '' };
+  function monthLabel_(m){ return m ? (m.slice(0, 4) + '년 ' + Number(m.slice(5, 7)) + '월') : ''; }
+  async function loadClose(force){
+    if (CL.loading) return;
+    if (!force && CL.loaded && CL.month === S.month) return;
+    CL.loading = true; CL.err = '';
+    try {
+      const [st, list] = await Promise.all([
+        inputRpc_('monthly_close_state', { p_month: S.month }),
+        inputRpc_('monthly_close_list', { p_limit: 24 })
+      ]);
+      CL.state = st || null; CL.list = Array.isArray(list) ? list : [];
+      CL.month = S.month; CL.loaded = !!st;
+      if (st) S.close = st;
+    } catch (e) { CL.err = (e && e.message) || String(e); CL.loaded = false; }
+    CL.loading = false;
+    if (S.tab === 'manage') renderManage();
+    else if (S.tab === 'home' || S.tab === 'profit') paintNav(buildData(S.month));
+  }
+  function manageHtml_(){
+    const st = CL.state, m = S.month;
+    const isCur = m === curMonth(), dim = daysIn(m), today = Number(kstYmd(new Date()).slice(8, 10));
+    let body;
+    if (!st) {
+      body = '<div class="fixed-status' + (CL.err ? ' err' : '') + '">' + escapeHtml(CL.err || (CL.loading ? '마감 상태를 불러오는 중…' : '마감 상태를 불러오지 못했어')) + '</div>' +
+        (CL.err ? '<div class="mg-actions"><button type="button" class="mg-btn ghost" id="mg-retry">다시 불러오기</button></div>' : '');
+    } else if (st.closed) {
+      const diff = (st.diff === null || st.diff === undefined) ? 0 : Number(st.diff);
+      body =
+        '<div class="mg-line"><span class="mg-state on">마감 완료</span><span class="mg-src">' + (st.source === 'db' ? 'DB 마감' : '시트 마감 기록') + '</span></div>' +
+        '<div class="mg-profit">' + formatWonClient_(st.profitAtClose) + ' <em>마감한 값</em></div>' +
+        '<div class="mg-note">' + escapeHtml(closeWhen_(st.closedAt)) + (st.closedBy ? ' · ' + escapeHtml(st.closedBy) : '') + '</div>' +
+        (diff ? '<div class="mg-note warn">지금 계산과 ' + nowSignedV49_(diff) + ' 차이 · 시트가 바뀐 뒤야</div>' : '') +
+        '<div class="mg-note">이 달은 고정돼 있어. 입력 저장도 막혀.' + (st.reopenReason ? ' · 마감 풀었던 적: ' + escapeHtml(st.reopenReason) : '') + '</div>' +
+        (st.canReopen
+          ? (CL.mode === 'reopen'
+              ? '<div class="mg-warn"><strong>마감을 풀면 이 달을 다시 고칠 수 있어.</strong><div>풀었다가 다시 마감하면 그때 값으로 고정돼. 사유는 기록에 남아.</div>' +
+                '<input class="mg-input" id="mg-reason" placeholder="마감을 푸는 사유 (4자 이상)" value="' + escapeAttr(CL.reason) + '" autocomplete="off">' +
+                '<div class="mg-actions"><button type="button" class="mg-btn danger" id="mg-reopen-go"' + (CL.busy ? ' disabled' : '') + '>마감 풀기</button><button type="button" class="mg-btn ghost" id="mg-cancel"' + (CL.busy ? ' disabled' : '') + '>취소</button></div></div>'
+              : '<div class="mg-actions"><button type="button" class="mg-btn ghost" id="mg-reopen">마감 풀기</button></div>')
+          : '<div class="mg-note">시트 마감 기록으로 잠긴 달이라 여기서는 못 풀어. 시트에서 풀어야 해.</div>');
+    } else {
+      const early = (isCur && today < dim) ? '이번 달이 아직 안 끝났어. 지금 마감하면 오늘(' + today + '일)까지 값으로 고정돼.' : '';
+      body =
+        '<div class="mg-line"><span class="mg-state">미마감</span>' + (st.canClose ? '' : '<span class="mg-src">지난 달 · 시트 기록 없음</span>') + '</div>' +
+        '<div class="mg-profit">' + formatWonClient_(st.profitNow) + ' <em>지금 계산</em></div>' +
+        '<div class="mg-note">마감하면 이 달 숫자를 고정하고 저장을 막아. 시트가 나중에 바뀌어도 화면·계산은 마감 값으로 보여.</div>' +
+        (early ? '<div class="mg-note warn">' + escapeHtml(early) + '</div>' : '') +
+        (CL.mode === 'close'
+          ? '<div class="mg-warn"><strong>' + escapeHtml(monthLabel_(m)) + '을 마감할까?</strong><div>지금 값 ' + formatWonClient_(st.profitNow) + '으로 고정되고, 입력이 막혀.</div>' +
+            '<input class="mg-input" id="mg-memo" placeholder="메모 (안 써도 돼)" value="' + escapeAttr(CL.reason) + '" autocomplete="off">' +
+            '<div class="mg-actions"><button type="button" class="mg-btn" id="mg-close-go"' + (CL.busy ? ' disabled' : '') + '>마감 확정</button><button type="button" class="mg-btn ghost" id="mg-cancel"' + (CL.busy ? ' disabled' : '') + '>취소</button></div></div>'
+          : '<div class="mg-actions"><button type="button" class="mg-btn" id="mg-close"' + (st.canClose && !CL.busy ? '' : ' disabled') + '>마감하기</button></div>');
+    }
+    const list = CL.list || [];
+    const rows = list.map(x => '<div class="mg-row"><div class="mg-row-main"><b>' + escapeHtml(x.month) + '</b><span class="mg-row-st' + (x.status === '마감' ? ' on' : '') + '">' + escapeHtml(x.status || '') + '</span></div>' +
+      '<div class="mg-row-sub">' + (x.profit !== null && x.profit !== undefined ? formatWonClient_(x.profit) : '—') +
+      ' · ' + (x.source === 'db' ? 'DB' : '시트') + (closeWhen_(x.closedAt) ? ' ' + escapeHtml(closeWhen_(x.closedAt)) : '') + '</div></div>').join('');
+    return '<section class="section in-card mg-card"><div class="section-head"><div class="section-title">' + escapeHtml(monthLabel_(m)) + ' 마감</div><div class="in-sum">' + escapeHtml(st && st.closed ? '마감됨' : '미마감') + '</div></div>' + body +
+      (CL.msg ? '<div class="mg-msg">' + escapeHtml(CL.msg) + '</div>' : '') +
+      (CL.err && st ? '<div class="mg-msg err">' + escapeHtml(CL.err) + '</div>' : '') + '</section>' +
+      '<section class="section in-card mg-card"><div class="section-head"><div class="section-title">마감 기록</div><div class="in-sum">' + (rows ? list.length + '개월' : '없음') + '</div></div>' +
+      (rows ? '<div class="mg-list">' + rows + '</div>' : '<div class="mg-note">아직 마감 기록이 없어.</div>') + '</section>' +
+      '<div class="mg-help">마감한 달은 고정돼. 값을 고치하려면 마감을 풀고 고친 뒤 다시 마감해. 시트 쪽 마감(월초 자동 기록)은 세무자료로 그대로 남아. 종합·손익은 이제 DB 계산으로 바로 반영돼.</div>';
+  }
+  function renderManage(){
+    if (S.month !== CL.month) { CL.loaded = false; CL.state = null; CL.list = null; CL.msg = ''; CL.err = ''; CL.mode = ''; CL.reason = ''; CL.month = S.month; }
+    if (!CL.loaded && !CL.loading && !CL.err) loadClose(true);
+    paint(manageHtml_());
+    bindManage();
+  }
+  function bindManage(){
+    const R = S.root; if (!R) return;
+    const on = (id, fn) => { const el = R.getElementById(id); if (el) el.addEventListener('click', fn); };
+    on('mg-close', () => { CL.mode = 'close'; CL.reason = ''; CL.msg = ''; CL.err = ''; renderManage(); });
+    on('mg-reopen', () => { CL.mode = 'reopen'; CL.reason = ''; CL.msg = ''; CL.err = ''; renderManage(); });
+    on('mg-cancel', () => { CL.mode = ''; CL.reason = ''; renderManage(); });
+    on('mg-close-go', () => closeApply_('close'));
+    on('mg-reopen-go', () => closeApply_('reopen'));
+    on('mg-retry', () => loadClose(true));
+    const rs = R.getElementById('mg-reason') || R.getElementById('mg-memo');
+    if (rs) rs.addEventListener('input', () => { CL.reason = rs.value; });
+  }
+  async function closeApply_(action){
+    if (CL.busy) return;
+    CL.busy = true; CL.err = ''; CL.msg = '';
+    renderManage();
+    try {
+      const r = await inputRpc_('monthly_close_apply', { p: { month: S.month, action: action, reason: CL.reason || '' } });
+      if (!r || r.status !== 'success') throw Error((r && r.message) || '마감 처리 결과를 확인하지 못했어');
+      CL.state = r.state || null; CL.loaded = !!r.state; CL.mode = ''; CL.reason = '';
+      CL.msg = action === 'close' ? monthLabel_(S.month) + ' 마감했어 · 이 달 숫자가 고정됐어' : monthLabel_(S.month) + ' 마감을 풀었어 · 다시 고칠 수 있어';
+      S.calc = null; S.calcSig = '';
+      CL.busy = false;
+      await load(true);
+      if (S.tab === 'manage') { CL.loaded = false; CL.month = S.month; loadClose(true); }
+    } catch (e) {
+      CL.busy = false;
+      CL.err = (e && e.message) || String(e);
+      renderManage();
+    }
+  }
+
   async function renderMonth(){
+    /* 3단계: 이번 달·DB 마감월은 DB 계산기 값을 요약행에 앉힌 뒤 그린다 */
+    try { await syncCalcMonth_(S.month); } catch (e) { console.warn('월간 DB 계산기', e); }
     if (S.tab === 'input') { renderInput(); paintNav(buildData(S.month)); return; }
+    if (S.tab === 'manage') { renderManage(); paintNav(buildData(S.month)); return; }
     const d0 = buildData(S.month);
     if (!d0) { paint('<div class="mv-err">이 달 자료가 없습니다</div>'); paintNav(null); return; }
     const month = S.month;
@@ -1085,13 +1284,14 @@
           core.client.renderUsed(tweakUsedData(d, d0, a && a.status === 'success' ? a : null)); afterUsedRender(d, core);
           wireClicks(); paintNav(d0); saveSnap(); return;
         }
-        if (S.tab === 'profit') { core.client.renderProfit(d); try { afterProfitRender(d0); } catch (e) { console.warn('월간 손익 보조', e); } wireClicks(); paintNav(d0); saveSnap(); return; }
+        if (S.tab === 'profit') { core.client.renderProfit(d); try { afterProfitRender(d0); } catch (e) { console.warn('월간 손익 보조', e); } wireClicks(); paintCloseBadge_(); paintNav(d0); saveSnap(); return; }
         core.client.render(d);
         if (d0.isCur) {
           let a = null; try { a = core.server.analysis(month); } catch (e) { console.warn('월간 분석', e); }
           if (a && a.status === 'success') core.client.patchNow(d, a);
         }
         wireClicks();
+        paintCloseBadge_();
         try { await mountCompare(month); } catch (e) { console.warn('월간 비교', e); }
         done = true;
       }
@@ -1132,6 +1332,7 @@
       <div class="ops-grid">${op('↗','일일수익',d.dailyProfitText)}${op('↘','일일비용',d.dailyCostText)}</div>
     </section>`);
     if (d.isCur) { try { await mountCompare(d.month); } catch (e) { console.warn('월간 비교', e); } }
+    paintCloseBadge_();
     paintNav(d);
   }
 
