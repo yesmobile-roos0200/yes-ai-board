@@ -166,9 +166,9 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 .menu-hint{margin:-5px 0 10px;font-size:11.2px;color:var(--muted);line-height:1.5}
 .menu-logout{width:100%;height:34px;justify-content:center;font-size:13px;color:var(--danger);border-color:#f7cccc}
 .menu-logout:not(:disabled):hover{background:#fef2f2;border-color:#f7cccc}
-/* ☰ 메뉴 안 `조직도` — 2026-12-06 (기본 작성자·로그아웃 톤에 맞춤) */
+/* ☰ 메뉴 안 `조직도` — 2026-12-06 (`.menu-logout`과 같은 38px·radius 10px·14px) */
 .menu-divider{height:1px;background:var(--line);margin:0 0 10px}
-.menu-nav-btn{width:100%;height:34px;justify-content:flex-start;gap:8px;padding:0 10px;margin:0 0 8px;font-size:13px;font-weight:700;letter-spacing:-.2px;color:var(--ink);border-color:var(--line);background:#ffffff}
+.menu-nav-btn{width:100%;justify-content:flex-start;gap:8px;padding:0 10px;margin:0 0 8px;font-weight:700;letter-spacing:-.2px;color:var(--ink);border-color:var(--line);background:#ffffff}
 .menu-nav-btn:not(:disabled):hover{background:#f3f6fb;border-color:#d9e0ec;color:#26325c}
 .menu-nav-ico{flex:none;font-size:13.5px;line-height:1}
 .menu-nav-text{flex:1;text-align:left}
