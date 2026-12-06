@@ -9,7 +9,7 @@
      월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav). */
 (() => {
   'use strict';
-  const VER = '20261206-8';
+  const VER = '20261206-9';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null };
 
@@ -320,9 +320,8 @@
     '</section>';
   }
   async function mountCompare(month){
-    if (!S.root) return;
-    const host = S.root.getElementById('content');
-    if (!host) return;
+    if (!S.root || !S.root.getElementById('content')) return;
+    if (month !== curMonth()) return;   /* 이번 달 화면에만 비교 카드를 그린다 */
     let c = null;
     try { c = await loadCompare(month); } catch (e) { console.warn('월간 비교', e); }
     /* 첫 화면을 그릴 때 한 번 실패하면(네트워크·로그인 복구 중) 1.2초 뒤 한 번만 더 읽는다 */
@@ -334,10 +333,16 @@
       } catch (e) { console.warn('월간 비교 재시도', e); }
     }
     if (!S.root || S.month !== month || S.tab !== 'home') return;
-    const old = host.querySelector('#cmp-card'); if (old) old.remove();
-    if (!c) return;
-    const hero = host.querySelector('.hero'); if (!hero) return;
-    hero.insertAdjacentHTML('afterend', compareHtml(c));
+    /* 기다리는 사이에 화면이 다시 그려질 수 있다 — 그때는 #content 가 새 요소가 되므로 그릴 때마다 다시 찾아 넣는다 */
+    const place = () => {
+      if (!S.root || !c || S.month !== month || S.tab !== 'home') return;
+      const host = S.root.getElementById('content');
+      if (!host || host.querySelector('#cmp-card') || !host.querySelector('.hero')) return;
+      host.querySelector('.hero').insertAdjacentHTML('afterend', compareHtml(c));
+    };
+    place();
+    setTimeout(place, 500);
+    setTimeout(place, 1500);
   }
 
   /* ---------- 이번 달 중고 숫자: 중고 DB에서 바로 (2026-12-05 종훈 승인 #124) ----------
