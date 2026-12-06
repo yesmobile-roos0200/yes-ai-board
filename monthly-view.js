@@ -9,7 +9,7 @@
      월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav). */
 (() => {
   'use strict';
-  const VER = '20261206-6';
+  const VER = '20261206-7';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null };
 
@@ -323,8 +323,9 @@
     if (!S.root) return;
     const host = S.root.getElementById('content');
     if (!host) return;
-    let c = null;
-    try { c = await loadCompare(month); } catch (e) { console.warn('월간 비교', e); }
+    let c = null, err = '';
+    try { c = await loadCompare(month); } catch (e) { err = (e && e.message) || String(e); console.warn('월간 비교', e); }
+    try { S.root.host.setAttribute('data-cmp', JSON.stringify({ month, cur: S.month, tab: S.tab, c: !!c, err })); } catch (_) {}
     if (!S.root || S.month !== month || S.tab !== 'home') return;
     const old = host.querySelector('#cmp-card'); if (old) old.remove();
     if (!c) return;
