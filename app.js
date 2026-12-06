@@ -1195,31 +1195,30 @@
     return map;
   }
 
-  /* 목록 행 — 제목 위 메타 줄(말머리·상태·담당), 제목, 보조 줄(작성자·시각) 순 (2026-11-29)
-     2026-12-03: 최근 활동순에서는 시각을 '마지막 활동' 시각으로 보여 주고(댓글이 마지막이면 💬),
-     아직 안 열어 본 새 글 N · 확인한 뒤 달린 새 댓글 +K 배지를 붙인다. */
+  /* 목록 행 — 2026-12-06 종훈 님 요청: 네이버 뉴스 피드식
+     제목이 먼저 읽히고, 말머리·작성자·일시·댓글은 아래 한 줄에 작게.
+     고정 글은 제목 앞 '고정' 배지 하나만, 상태·기한은 메타 줄 끝에 가볍게.
+     결번 없이 글 번호는 맨 끝에 흐리게 둔다(AI가 '#154'로 부르는 번호). */
   function renderListRows(rows, actMap, sort) {
     const html = rows.map((p) => {
       const a = actMap.get(p.id) || {};
       const cmt = a.count || 0;
       const commentLast = sort === 'act' && a.last && msOf(a.last) > msOf(p.created_at) ? a.last : null;
-      /* 작성일은 정렬과 상관없이 늘 보이게 (2026-12-06) — 댓글이 더 최근이면 둘째 줄에 💬 시각을 덧붙인다. */
       const posted = fmtShort(p.created_at);
-      const dateCell = commentLast
-        ? `<span class="cd-post">${posted}</span><span class="cd-act">💬 ${fmtShort(commentLast)}</span>`
-        : posted;
-      const meta = `${p.is_pinned ? '<span class="rm-pin">📌</span>' : ''}<span class="rm-cat">${catChip(p.category)}</span>${flagChips(p, { noPriority: true })}`;
-      return `<tr>
-        <td class="col-no"><span class="cell-no">${p.is_pinned ? '📌 ' : ''}${p.id}</span></td>
-        <td class="col-cat">${catChip(p.category)}</td>
-        <td class="col-title">
-          <span class="row-meta">${meta}</span>
-          <a class="cell-title" href="#/p/${p.id}">${titleParts(p.title)}${nbHtml(p, a.list, cmt)}${cmt ? `<span class="cmt">💬 ${cmt}</span>` : ''}</a>
-          <span class="row-sub">${badge(p.author)}<span class="rs-time">${posted}</span>${cmt ? `<span class="rs-cmt">💬 ${cmt}</span>` : ''}</span>
-        </td>
-        <td class="col-author">${badge(p.author)}</td>
-        <td class="col-date">${dateCell}</td>
-      </tr>`;
+      return `<li class="feed-item${p.is_pinned ? ' is-pinned' : ''}">
+        <a class="feed-link" href="#/p/${p.id}">
+          <span class="feed-title">${p.is_pinned ? '<span class="feed-pin">고정</span>' : ''}${titleParts(p.title)}${nbHtml(p, a.list, cmt)}</span>
+          <span class="feed-meta">
+            <span class="feed-cat">${esc(canonicalCategory(p.category))}</span>
+            ${p.author ? badge(p.author) : ''}
+            <span class="feed-time">${posted}</span>
+            ${commentLast ? `<span class="feed-act">최근 댓글 ${fmtShort(commentLast)}</span>` : ''}
+            ${cmt ? `<span class="feed-cmt">💬 ${cmt}</span>` : ''}
+            ${flagChips(p, { noOwner: true, noPriority: true })}
+            <span class="feed-no">#${p.id}</span>
+          </span>
+        </a>
+      </li>`;
     }).join('');
     $('#post-rows').innerHTML = html;
   }
@@ -1232,10 +1231,7 @@
       b.classList.toggle('on', active);
       b.setAttribute('aria-pressed', String(active));
     });
-    const th = $('.board-table thead th.col-date');
-    if (th) th.textContent = on === 'act' ? '작성일 · 활동' : '작성일';
   }
-
   function setListSort(next) {
     const v = next === 'new' ? 'new' : 'act';
     if (v === state.listSort) return;
@@ -1250,7 +1246,7 @@
     const sort = state.listSort === 'new' ? 'new' : 'act';
     const key = `${state.category}|${state.q}|${state.page}|${state.listFilter}|${sort}`;
     state.listKey = key;
-    $('#post-rows').innerHTML = `<tr><td colspan="5" class="empty">불러오는 중…</td></tr>`;
+    $('#post-rows').innerHTML = '<li class="feed-loading">불러오는 중…</li>';
     $('#list-empty').hidden = true;
     syncListFilters();
     syncListSorts();
@@ -1556,17 +1552,19 @@
     $('#dash-todo-count').textContent = String(kp.mine.length);
     $('#dash-todo-count').title = '종훈 님 차례';
     const keyDate = (p) => (p.created_at ? fmtShort(p.created_at) : '');
-    const fullRow = (p, extraTop, actsHtml) => {
+    /* 2026-12-06 네이버 피드식 — 제목 먼저, 메타(이유·말머리·글쓴이·일시·대표)는 아래 한 줄 */
+    const fullRow = (p, reason, actsHtml) => {
       const cc = (byPost.get(p.id) || []).length;
       return `<li class="key-item">
         <a class="key-link" href="#/p/${p.id}">
-          ${extraTop || ''}
-          <span class="key-top">
-            <span class="key-meta">${p.is_pinned ? '<span class="key-pin">📌 고정</span>' : ''}${catChip(p.category)}${flagChips(p, { noPriority: true })}</span>
+          <span class="key-title">${p.is_pinned ? '<span class="feed-pin">고정</span>' : ''}${esc(dashTitle(p))}${nbHtml(p, byPost.get(p.id))}</span>
+          <span class="key-meta">
+            ${reason ? `<span class="kg-why${reason.warn ? ' warn' : ''}">${esc(reason.text)}</span>` : ''}
+            ${catChip(p.category)}
+            ${badge(p.author)}
             <span class="key-date">${keyDate(p)}</span>
+            ${flagChips(p, { noPriority: true })}${cc ? `<span class="key-cmt">💬 ${cc}</span>` : ''}
           </span>
-          <span class="key-title">${esc(dashTitle(p))}${nbHtml(p, byPost.get(p.id))}</span>
-          <span class="key-sub">${badge(p.author)}${cc ? `<span class="key-cmt">댓글 ${cc}</span>` : ''}</span>
         </a>${actsHtml || ''}
       </li>`;
     };
@@ -1578,10 +1576,7 @@
     let keyHtml = '';
     if (kp.pinned.length) keyHtml += kp.pinned.map((p) => fullRow(p)).join('');
     if (kp.mine.length) {
-      keyHtml += `<li class="kg kg-mine"><div class="kg-head">종훈 님 차례 <b>${kp.mine.length}</b></div><ul class="kg-list">${kp.mine.map((p) => {
-        const r = mineReason(p, byPost);
-        return fullRow(p, `<span class="kg-why${r.warn ? ' warn' : ''}">${esc(r.text)}</span>`, decideBarHtml(p, byPost.get(p.id), true));
-      }).join('')}</ul></li>`;
+      keyHtml += `<li class="kg kg-mine"><div class="kg-head">종훈 님 차례 <b>${kp.mine.length}</b></div><ul class="kg-list">${kp.mine.map((p) => fullRow(p, mineReason(p, byPost), decideBarHtml(p, byPost.get(p.id), true))).join('')}</ul></li>`;
     } else {
       keyHtml += '<li class="kg kg-clear">지금 종훈 님이 할 일은 없어요</li>';
     }
@@ -1612,11 +1607,8 @@
       const cc = (byPost.get(p.id) || []).length;
       const stale = Date.now() - pulseCreatedAt(p) > DAY_MS;
       return `<li class="pulse-row${stale ? ' is-stale' : ''}"><a class="pulse-link" href="#/p/${p.id}">
-          <span class="pulse-who">${badge(p.author)}</span>
-          <span class="pulse-main">
-            <span class="pulse-title">${titleParts(p.title)}</span>
-            <span class="pulse-meta">${slimFlag(p)}${p.category ? `<span class="pulse-cat">${esc(canonicalCategory(p.category))}</span>` : ''}${cc ? `<span class="pulse-cmt">💬 ${cc}</span>` : ''}<span class="pulse-time">${pulseDate(p)}</span></span>
-          </span>
+          <span class="pulse-title">${titleParts(p.title)}</span>
+          <span class="pulse-meta">${badge(p.author)}${slimFlag(p)}${p.category ? `<span class="pulse-cat">${esc(canonicalCategory(p.category))}</span>` : ''}${cc ? `<span class="pulse-cmt">💬 ${cc}</span>` : ''}<span class="pulse-time">${pulseDate(p)}</span></span>
         </a></li>`;
     }).join('') : `<li class="pulse-row pulse-empty"><span class="pulse-none">${pulseOut.baseCount ? '최근 이틀간 올라온 매장 본업 글이 없어요' : '아직 올린 글이 없어요'}</span></li>`;
 
@@ -1830,10 +1822,10 @@
       const nbTag = nb && nb.kind === 'new' ? '<span class="nb nb-new" title="아직 열어 보지 않은 글">N</span>' : '';
       return `<li class="fresh-row">
         <a class="fresh-link" href="#/p/${t.p.id}">
-          <span class="fresh-kind ${isCmt ? 'is-cmt' : 'is-post'}">${isCmt ? '새 댓글' : '새 글'}</span>
-          <span class="fresh-main">
-            <span class="fresh-title">${esc(dashTitle(t.p))}${nbTag}</span>
-            <span class="fresh-meta">${badge(who)}<span class="fresh-time">${fmtAgo(t.lastAt)}</span>${t.p.category ? `<span class="fresh-cat">${esc(canonicalCategory(t.p.category))}</span>` : ''}${isCmt ? `<span class="fresh-cmt-n">댓글 ${t.list.length}</span>` : ''}</span>
+          <span class="fresh-title">${esc(dashTitle(t.p))}${nbTag}</span>
+          <span class="fresh-meta">
+            <span class="fresh-kind ${isCmt ? 'is-cmt' : 'is-post'}">${isCmt ? '새 댓글' : '새 글'}</span>
+            ${badge(who)}<span class="fresh-time">${fmtAgo(t.lastAt)}</span>${t.p.category ? `<span class="fresh-cat">${esc(canonicalCategory(t.p.category))}</span>` : ''}${isCmt ? `<span class="fresh-cmt-n">댓글 ${t.list.length}</span>` : ''}
           </span>
         </a></li>`;
     }).join('') : '<li class="fresh-row fresh-empty"><span class="fresh-none">아직 새 소식이 없어요</span></li>';

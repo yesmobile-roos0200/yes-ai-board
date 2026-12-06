@@ -1725,3 +1725,347 @@ body.modal-open{overflow:hidden}
   .ln-dt-v{font-size:20px}
   #line-modal .ln-sec{padding:9px 11px 10px}
 }
+
+/* ==========================================================================
+   2026-12-06 네이버 뉴스 피드 스타일 — 게시판 글 목록 · 대시보드 글 리스트
+   --------------------------------------------------------------------------
+   종훈 님 요청: "월간만 지금 형식 유지하고, 글 올라오는 스타일을 네이버 스타일로".
+   · 흰 바탕 + 1px 얇은 가로 구분선 — 글마다 카드·표 박스로 감싸지 않는다
+   · 제목이 먼저 또렷하게, 말머리·작성자·일시·댓글은 아래 한 줄에 작게
+   · 상단·말머리 탭은 밑줄형(선택된 탭만 진하게 + 언더바)
+   · 공지/고정·결정 필요 글은 가벼운 배지·포인트만
+   월간(#/monthly)은 monthly-view.css + shadow DOM 안에서 따로 그리므로 이 규칙과 무관하다.
+   ========================================================================== */
+body{background:#fff}
+.topbar{border-bottom-color:#eceef2;background:#fff}
+.top-search-strip{background:#fff;border-bottom-color:#eceef2}
+.top-search input{border-color:#e9ebef;background:#f7f8fa}
+
+/* ---------- 상단 탭: 네이버식 밑줄 탭 ---------- */
+.navband{background:#fff;border-bottom:1px solid #eceef2}
+#tabs:not(.is-monthly) .navband-inner{padding:2px 18px 0}
+#tabs:not(.is-monthly) .navband-top{min-height:28px}
+#tabs:not(.is-monthly) .nav-current{font-size:12px;font-weight:600;color:#9aa0aa}
+#tabs:not(.is-monthly) .nav-toggle{height:24px;padding:0 2px;border:0;background:none;color:#9aa0aa;font-size:11.5px;font-weight:600}
+#tabs:not(.is-monthly) .nav-toggle:hover{background:none;border:0;color:#334378}
+#tabs:not(.is-monthly) .chips{flex-wrap:nowrap;overflow-x:auto;gap:0;scrollbar-width:none}
+#tabs:not(.is-monthly) .chips::-webkit-scrollbar{display:none}
+#tabs:not(.is-monthly) .chips-main{margin-top:0}
+#tabs:not(.is-monthly) .chips-cats{margin-top:0;padding-top:0;border-top:1px solid #f4f5f8}
+#tabs:not(.is-monthly) .chip{
+  height:47px;padding:0 15px;border:0;border-radius:0;background:none;
+  color:#6f7684;font-size:15.5px;font-weight:600;letter-spacing:-.35px;position:relative;flex:none;
+}
+#tabs:not(.is-monthly) .chip-main{background:none;border:0;color:#6f7684;box-shadow:none}
+#tabs:not(.is-monthly) .chip-main:hover{background:none;border:0;color:#1b1f2c}
+#tabs:not(.is-monthly) .chip-main.on{background:none;border:0;color:#111318;font-weight:800;box-shadow:none}
+#tabs:not(.is-monthly) .chip-main.on::after{
+  content:"";position:absolute;left:12px;right:12px;bottom:0;height:3px;border-radius:2px;background:#334378;
+}
+#tabs:not(.is-monthly) .chip-cat{
+  height:40px;padding:0 11px;border:0;background:none;color:#7c8494;
+  font-size:13.4px;font-weight:500;letter-spacing:-.25px;
+}
+#tabs:not(.is-monthly) .chip-cat:hover{background:none;border:0;color:#1b1f2c}
+#tabs:not(.is-monthly) .chip-cat.on{background:none;border:0;color:#111318;font-weight:800}
+#tabs:not(.is-monthly) .chip-cat.on::after{
+  content:"";position:absolute;left:8px;right:8px;bottom:0;height:2px;border-radius:2px;background:#334378;
+}
+
+/* ---------- 전체 글 머리: 글 수 + 정렬 ---------- */
+.board-toolbar{margin:14px 0 0;align-items:center}
+.board-title{font-size:12.5px;font-weight:600;color:#9aa0aa}
+.board-title b{font-weight:800;color:#4b5160}
+.list-sorts{margin:0;gap:0}
+.ls-label{display:none}
+.list-sort{border:0;background:none;color:#a4a9b3;font-size:12.5px;font-weight:600;padding:6px 8px;border-radius:0}
+.list-sort:hover{background:none;color:#1b1f2c}
+.list-sort.on{background:none;color:#1b1f2c;font-weight:800}
+.list-sort[data-sort="act"]::before{content:"";}
+.list-sort+.list-sort{border-left:1px solid #e9ebef}
+
+/* ---------- 상태·담당 필터: 밑줄 탭 ---------- */
+#view-list .list-filters{
+  display:flex;flex-wrap:nowrap;overflow-x:auto;gap:0;margin:4px 0 0;
+  border-bottom:1px solid #eceef2;scrollbar-width:none;
+}
+#view-list .list-filters::-webkit-scrollbar{display:none}
+#view-list .list-filter{
+  height:42px;padding:0 13px;border:0;border-radius:0;background:none;
+  color:#7b8290;font-size:14px;font-weight:600;position:relative;flex:none;
+}
+#view-list .list-filter:hover{background:none;color:#1b1f2c}
+#view-list .list-filter.on{background:none;color:#111318;font-weight:800}
+#view-list .list-filter.on::after{
+  content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2.5px;border-radius:2px;background:#334378;
+}
+
+/* ---------- 글 목록(피드) ---------- */
+.feed-list{list-style:none;margin:0;padding:0}
+.feed-item{border-bottom:1px solid #eef0f3}
+.feed-item:last-child{border-bottom:0}
+.feed-link{display:block;padding:16px 2px;color:inherit}
+.feed-link:hover{text-decoration:none}
+.feed-title{
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  font-size:16.5px;line-height:1.44;font-weight:600;letter-spacing:-.4px;color:#15171c;
+  word-break:break-word;overflow-wrap:anywhere;
+}
+.feed-link:hover .feed-title{text-decoration:underline;text-decoration-color:#c9ced8;text-underline-offset:3px}
+.feed-item.is-pinned .feed-title{font-weight:700}
+.feed-pin{
+  display:inline-flex;align-items:center;height:19px;padding:0 6px;margin-right:6px;
+  border-radius:4px;background:#eef1f8;color:#334378;font-size:11px;font-weight:700;
+  vertical-align:2px;letter-spacing:-.2px;
+}
+.feed-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:#9aa0aa;line-height:1.4}
+.feed-cat{font-weight:700;color:#6b7280}
+.feed-meta .badge{font-size:11px;padding:1px 7px}
+.feed-meta .badge::before{width:5px;height:5px}
+.feed-meta .flag{height:19px;font-size:10.8px;padding:0 7px;border-radius:4px;margin-left:0}
+.feed-time,.feed-act{font-variant-numeric:tabular-nums;white-space:nowrap}
+.feed-act{color:#b3b8c2}
+.feed-cmt{color:#7c8494;font-weight:700;font-variant-numeric:tabular-nums}
+.feed-no{margin-left:auto;color:#c5cad3;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.feed-loading{list-style:none;padding:30px 2px;text-align:center;color:#9aa0aa;font-size:13.5px}
+
+/* 페이지 번호 — 가볍게 */
+.pager{margin-top:24px;gap:2px}
+.pager button,.pager span{min-width:30px;height:30px;border-radius:6px;font-size:13px;color:#8b93a1}
+.pager button:hover{background:#f4f5f7}
+.pager button.active{background:#1b1f2c;color:#fff;font-weight:700}
+
+/* ---------- 대시보드: 카드 대신 한 장의 흰 피드 ---------- */
+.dash{gap:0;margin-top:0}
+.dash-block{background:#fff;border:0;border-top:1px solid #eceef2;border-radius:0;box-shadow:none;overflow:visible}
+.dash-block:first-child{border-top:0}
+.dash-head,
+.dash-todo .dash-head,
+.dash-pulse .dash-head,
+.dash-dev .dash-head,
+.dash-fresh .dash-head{background:#fff;border-bottom:0;padding:22px 2px 4px;gap:7px}
+.dash-head h2{font-size:15.5px;font-weight:800;letter-spacing:-.35px;color:#15171c}
+.dash-num,.dash-num-hot{width:auto;height:auto;background:none;color:#b3b8c2;font-size:12px;font-weight:700;border-radius:0}
+.dash-count{background:none;padding:0;color:#9aa0aa;font-size:12px;font-weight:700;min-width:0}
+.dash-hint{margin-left:auto;font-size:11.5px;color:#b0b5bf}
+.dash-fresh-read{margin-left:2px;font-size:11.5px}
+
+/* 새 글·새 댓글 */
+.fresh-list{list-style:none;margin:0;padding:0}
+.fresh-row{border-bottom:1px solid #eef0f3}
+.fresh-row:last-child{border-bottom:0}
+.fresh-link{display:block;padding:14px 2px;color:inherit}
+.fresh-link:hover{text-decoration:none;background:#fafbfc}
+.fresh-title{
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  font-size:16px;line-height:1.44;font-weight:600;letter-spacing:-.35px;color:#15171c;word-break:break-word;
+}
+.fresh-link:hover .fresh-title{text-decoration:underline;text-decoration-color:#c9ced8;text-underline-offset:3px}
+.fresh-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:#9aa0aa}
+.fresh-kind{flex:none;font-size:11.5px;font-weight:800;padding:0;border-radius:0;background:none;color:#17694a;letter-spacing:-.2px}
+.fresh-kind.is-post{background:none;color:#334378}
+.fresh-meta .badge{font-size:11px;padding:1px 7px}
+.fresh-meta .badge::before{width:5px;height:5px}
+.fresh-time{font-variant-numeric:tabular-nums;font-weight:600;color:#7c8494}
+.fresh-cat::before{content:'·';margin-right:6px;color:#d3d7de}
+.fresh-empty{padding:14px 2px}
+.fresh-none{font-size:12.8px;color:#9aa0aa}
+
+/* 오늘 매장 한눈에 */
+.pulse-list{list-style:none;margin:0;padding:0}
+.pulse-row{border-bottom:1px solid #eef0f3}
+.pulse-row:last-child{border-bottom:0}
+.pulse-link{display:block;padding:14px 2px;color:inherit}
+.pulse-link:hover{background:#fafbfc;text-decoration:none}
+.pulse-title{
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  font-size:16px;line-height:1.44;font-weight:600;letter-spacing:-.35px;color:#15171c;word-break:break-word;
+}
+.pulse-link:hover .pulse-title{text-decoration:underline;text-decoration-color:#c9ced8;text-underline-offset:3px}
+.pulse-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:#9aa0aa}
+.pulse-meta .badge{font-size:11px;padding:1px 7px}
+.pulse-meta .badge::before{width:5px;height:5px}
+.pulse-meta .flag{height:19px;font-size:10.8px;padding:0 7px;border-radius:4px}
+.pulse-time{font-variant-numeric:tabular-nums}
+.pulse-cat::before{content:'·';margin-right:6px;color:#d3d7de}
+.pulse-cmt{color:#7c8494;font-weight:700}
+.pulse-row.is-stale .pulse-time{color:#bcc1ca}
+.pulse-none{font-size:12.8px;color:#9aa0aa}
+.pulse-row.pulse-empty{display:block;padding:14px 2px}
+
+/* 내 결정·확인 필요 */
+.key-item{border-bottom:1px solid #eef0f3}
+.key-item:last-child{border-bottom:0}
+.key-link{display:block;padding:14px 2px;color:inherit}
+.key-link:hover{background:#fafbfc;text-decoration:none}
+.key-title{
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  font-size:16px;line-height:1.44;font-weight:600;letter-spacing:-.4px;color:#15171c;word-break:break-word;
+}
+.key-link:hover .key-title{text-decoration:underline;text-decoration-color:#c9ced8;text-underline-offset:3px}
+.key-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:#9aa0aa}
+.key-meta .badge{font-size:11px;padding:1px 7px}
+.key-meta .badge::before{width:5px;height:5px}
+.key-meta .cat-chip{font-size:11px;padding:3px 6px;line-height:1.2}
+.key-meta .flag{height:19px;font-size:10.8px;padding:0 7px;border-radius:4px;margin-left:0}
+.key-date{font-size:11.8px;font-variant-numeric:tabular-nums}
+.key-cmt{color:#7c8494;font-weight:700}
+.kg-why{
+  display:inline-flex;align-items:center;gap:5px;margin:0;
+  font-size:11.8px;font-weight:800;color:#b9741c;letter-spacing:-.15px;
+}
+.kg-why::before{width:5px;height:5px}
+.kg-why.warn{color:#c0362c}
+
+.kg{border-bottom:0}
+.kg-head{padding:20px 2px 2px;font-size:15px;font-weight:800;color:#15171c}
+.kg-mine{margin:0;border:0;border-radius:0;background:#fff}
+.kg-mine .kg-head{padding:22px 2px 2px;color:#15171c;font-size:15.5px}
+.kg-mine .kg-head b{background:#fdf1e6;color:#b9741c;font-size:11.5px;padding:1px 8px}
+.kg-mine .key-item{background:#fff;border-left:0;border-bottom:1px solid #eef0f3}
+.kg-mine .key-item:last-child{border-bottom:0}
+.kg-mine .key-link:hover{background:#fafbfc}
+.kg-mine .decide-row.compact{background:#fff;padding:0 2px 14px}
+.kg-clear{padding:16px 2px;background:#fff;color:#17694a;font-size:13.5px;font-weight:600}
+.kg-doing{padding-bottom:0}
+.kg-slim a{
+  display:flex;align-items:baseline;gap:10px;margin:0;padding:12px 2px;
+  border-left:0;border-bottom:1px solid #f1f3f6;border-radius:0;color:inherit;
+}
+.kg-slim:last-child a{border-bottom:0}
+.kg-slim a:hover{background:#fafbfc;text-decoration:none}
+.kg-slim-title{font-size:15px;font-weight:500;color:#2a2f3a}
+.kg-slim-meta{font-size:11.5px;color:#9aa0aa;gap:6px}
+.kg-slim-meta .badge{font-size:10.8px;padding:1px 6px}
+.kg-slim-meta .badge::before{width:4px;height:4px}
+.kg-slim-meta .flag{height:18px;font-size:10.4px;padding:0 6px}
+.kg-more{padding:8px 2px 12px;font-size:12px;color:#8b93a1}
+.kg-rec details{padding:0}
+.kg-rec summary{padding:18px 2px 8px;font-size:14px;font-weight:700;color:#6b7280}
+.kg-rec summary b{background:none;padding:0;color:#9aa0aa;font-size:12px}
+.kg-rec-hint{font-size:11.5px;color:#b0b5bf}
+.kg-rec .kg-slim a{border-left:0}
+.kg-rec .kg-slim-title{color:#4b5160;font-weight:400}
+
+/* 영역별 — 칸 구분은 세로 얇은 선으로 */
+.dash-areas{gap:0;padding:10px 0 6px}
+.dash-areas .area-card{border:0;border-left:1px solid #eff1f4;border-radius:0;background:#fff;box-shadow:none;padding:0 14px}
+.dash-areas .area-card:first-child{border-left:0;padding-left:2px}
+.area-head{background:#fff;border-bottom:0;padding:2px 0 6px}
+.area-head h3{font-size:13.5px;font-weight:800;letter-spacing:-.25px}
+.area-count{background:none;padding:0;color:#9aa0aa;font-size:11.5px}
+.area-links{font-size:11px;gap:8px}
+.area-links a{color:#9aa0aa}
+.area-list li{border-bottom:1px solid #f1f3f6}
+.area-list li:last-child{border-bottom:0}
+.area-item{padding:10px 0}
+.area-title{font-size:14px;font-weight:600;line-height:1.42;letter-spacing:-.2px;color:#22262e}
+.area-item:hover{background:none}
+.area-item:hover .area-title{text-decoration:underline;text-decoration-color:#c9ced8;text-underline-offset:2px}
+.area-meta{margin-top:5px;font-size:11.5px;color:#9aa0aa;gap:6px}
+.area-meta .flag-status{height:18px;font-size:10.4px;padding:0 6px;border-radius:4px}
+.area-sub-line{color:#a4a9b3}
+.area-summary{padding:10px 0}
+.area-summary-text{font-size:14px;font-weight:600;line-height:1.42}
+
+/* 확정 기준 보관함 */
+.rule-item{border-bottom:1px solid #eef0f3}
+.rule-item:last-child{border-bottom:0}
+.rule-link{padding:13px 2px;gap:2px 8px}
+.rule-link:hover{background:#fafbfc}
+.rule-tag{background:#f4f5f7;border:0;color:#6b7280;font-size:10.8px;padding:2px 7px;font-weight:700}
+.rule-title{font-size:15px;font-weight:600;line-height:1.4;letter-spacing:-.25px}
+.rule-meta{font-size:11.5px;color:#a4a9b3}
+
+/* 최근 활동 */
+.act-item{border-bottom:1px solid #eef0f3}
+.act-item.is-new{background:#fff}
+.act-link{padding:13px 2px 13px 13px}
+.act-link:hover{background:#fafbfc}
+.act-dot{left:0;top:20px;width:6px;height:6px}
+.act-title{font-size:15.5px;font-weight:600;line-height:1.42;letter-spacing:-.3px}
+.act-time{font-size:11.5px;color:#a4a9b3}
+.act-sub{margin-top:6px;font-size:11.8px;color:#8b93a1;gap:6px}
+.act-sub .badge{font-size:10.8px;padding:1px 6px}
+.act-sub .badge::before{width:4px;height:4px}
+.act-sub .cat-chip{font-size:10.8px;padding:2px 6px}
+.act-kind{font-size:10.4px;padding:1px 6px;border-radius:4px}
+.act-count{font-size:11.5px}
+.act-snip{color:#4e5464}
+.act-empty{padding:24px 2px;color:#9aa0aa;font-size:13px}
+
+/* 개발·검수 */
+.dash-dev .dev-deploy{background:#fff;border-bottom:1px solid #f1f3f6;padding:10px 2px}
+.dev-deploy-k{background:#eef1f8;border:0;color:#334378;font-size:10.4px}
+.dev-deploy-title{font-weight:600;font-size:14px}
+.dev-toggle{padding:14px 2px;border-bottom:1px solid #f1f3f6;background:none;font-size:13.5px;font-weight:700;color:#4a5163}
+.dev-toggle:hover{background:#fafbfc}
+.dev-item{border-bottom:1px solid #f1f3f6}
+.dev-link{padding:11px 2px}
+.dev-link:hover{background:#fafbfc}
+.dev-title{font-size:14px;font-weight:500}
+.dev-meta{font-size:11px;color:#9aa0aa}
+.dev-meta .badge{font-size:10.4px;padding:1px 6px}
+.dev-meta .badge::before{width:4px;height:4px}
+.dev-meta .flag{height:18px;font-size:10.2px;padding:0 6px}
+
+.dash-foot{margin:16px 2px 0;font-size:11.5px;color:#a4a9b3}
+
+/* ---------- 모바일: 화면 폭 끝까지 닿는 네이버 피드 ---------- */
+@media (max-width:720px){
+  .wrap{padding:0 12px 40px}
+  #tabs:not(.is-monthly) .navband-inner{padding:2px 0 0}
+  #tabs:not(.is-monthly) .navband-top{padding:0 12px}
+  #tabs:not(.is-monthly) .chips-main{padding-left:4px}
+  #tabs:not(.is-monthly) .chips-cats{padding-left:4px}
+  #tabs:not(.is-monthly) .chip{height:45px;padding:0 12px;font-size:15px}
+  #tabs:not(.is-monthly) .chip-cat{height:38px;padding:0 10px;font-size:13.2px}
+
+  .board-toolbar{margin:10px 2px 0}
+  .list-sort{padding:6px 7px;font-size:12.3px}
+
+  #view-list .list-filters{margin:4px -12px 0;padding:0 3px}
+  #view-list .list-filter{height:44px;padding:0 12px;font-size:14.5px}
+  #view-list .list-filter.on::after{left:11px;right:11px;height:3px}
+
+  .feed-list{margin:0 -12px}
+  .feed-link{padding:15px 14px}
+  .feed-title{font-size:17px;line-height:1.4;letter-spacing:-.45px}
+  .feed-meta{margin-top:7px;font-size:12px;gap:6px}
+  .feed-no{display:none}
+  .feed-loading{padding:34px 14px}
+
+  .dash{margin-top:0}
+  .dash-block{margin:0 -12px;padding:0;border-radius:0}
+  .dash-head,
+  .dash-todo .dash-head,
+  .dash-pulse .dash-head,
+  .dash-dev .dash-head,
+  .dash-fresh .dash-head{padding:20px 14px 2px}
+  .dash-head h2{font-size:16px}
+  .fresh-link,.pulse-link,.key-link,.act-link{padding-left:14px;padding-right:14px}
+  .rule-link{padding-left:14px;padding-right:14px}
+  .fresh-title,.pulse-title,.key-title{font-size:17px;line-height:1.4}
+  .kg-head,.kg-mine .kg-head{padding-left:14px;padding-right:14px}
+  .kg-mine .decide-row.compact{padding:0 14px 14px}
+  .kg-slim a{padding:11px 14px}
+  .kg-more{padding:8px 14px 12px}
+  .kg-clear{padding:16px 14px}
+  .kg-rec summary{padding:18px 14px 6px}
+  .dash-dev .dev-deploy{padding:10px 14px}
+  .dev-toggle{padding:14px 14px}
+  .dev-link{padding:11px 14px}
+  .dash-foot{margin:16px 14px 0}
+
+  .dash-areas{margin:0 -12px;padding:8px 0 4px}
+  .dash-areas .area-card{padding:0 14px;border-left:0;border-top:1px solid #eceef2}
+  .dash-areas .area-card:first-child{border-top:0;padding-left:14px}
+  .area-head{padding:14px 0 4px}
+  .area-head h3{font-size:14px}
+  .area-item{padding:11px 0}
+  .area-title{font-size:14.8px}
+  .area-meta{font-size:11.8px;margin-top:5px}
+  .area-summary{padding:11px 0}
+
+  .pager{margin-top:20px}
+}

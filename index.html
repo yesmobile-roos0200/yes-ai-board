@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d45b2c'/%3E%3Ctext x='32' y='44' font-size='34' font-family='sans-serif' font-weight='700' fill='white' text-anchor='middle'%3EY%3C/text%3E%3C/svg%3E">
 <meta name="theme-color" content="#fcfdff">
-<link rel="stylesheet" href="style.css?v=20261206-8">
+<link rel="stylesheet" href="style.css?v=20261206-28">
 </head>
 <body>
 
@@ -149,10 +149,16 @@
   <!-- 게시판 -->
   <section class="screen screen-board" id="screen-board" hidden>
 
-    <!-- 목록·자료실 제목 줄 (2026-11-28: 검색창은 상단 헤더 통합검색으로 이동) -->
+    <!-- 목록·자료실 제목 줄 (2026-11-28: 검색창은 상단 헤더 통합검색으로 이동)
+         2026-12-06: 네이버 피드식 — 왼쪽 글 수, 오른쪽 정렬(최근 활동순·작성순) -->
     <div class="board-toolbar">
       <div class="toolbar-left">
         <span class="board-title" id="board-title"><b id="total-count">0</b>건</span>
+      </div>
+      <div class="list-sorts" id="list-sorts" role="group" aria-label="목록 정렬">
+        <span class="ls-label">정렬</span>
+        <button type="button" class="list-sort on" data-sort="act" aria-pressed="true">최근 활동순</button>
+        <button type="button" class="list-sort" data-sort="new" aria-pressed="false">작성순</button>
       </div>
     </div>
 
@@ -421,7 +427,7 @@
     <!-- 조직도 (#/org) — 2026-12-06 추가 · ☰ 메뉴의 `조직도`(#menu-org)로 들어온다 (app.js renderOrg) -->
     <div id="view-org" hidden></div>
 
-    <!-- 목록 -->
+    <!-- 목록 — 2026-12-06 네이버 뉴스 피드식(카드·표 없이 흰 바탕 + 얇은 가로 구분선) -->
     <div id="view-list">
       <div class="list-filters" id="list-filters" role="group" aria-label="상태·담당 필터">
         <button type="button" class="list-filter on" data-lf="all" aria-pressed="true">전체</button>
@@ -431,28 +437,7 @@
         <button type="button" class="list-filter" data-lf="완료" aria-pressed="false">완료</button>
         <button type="button" class="list-filter" data-lf="owner:종훈" aria-pressed="false">종훈 담당</button>
       </div>
-      <div class="list-sorts" id="list-sorts" role="group" aria-label="목록 정렬">
-        <span class="ls-label">정렬</span>
-        <button type="button" class="list-sort on" data-sort="act" aria-pressed="true">최근 활동순</button>
-        <button type="button" class="list-sort" data-sort="new" aria-pressed="false">작성순</button>
-      </div>
-      <div class="table-wrap">
-        <table class="board-table">
-          <colgroup>
-            <col class="c-no"><col class="c-cat"><col><col class="c-author"><col class="c-date">
-          </colgroup>
-          <thead>
-            <tr>
-              <th class="col-no">번호</th>
-              <th class="col-cat">말머리</th>
-              <th class="col-title">제목</th>
-              <th class="col-author">작성자</th>
-              <th class="col-date">작성일</th>
-            </tr>
-          </thead>
-          <tbody id="post-rows"></tbody>
-        </table>
-      </div>
+      <ul class="feed-list" id="post-rows"></ul>
       <div class="empty" id="list-empty" hidden>글이 없습니다. 첫 글을 남겨 보세요.</div>
       <nav class="pager" id="pager" aria-label="페이지"></nav>
     </div>
@@ -811,7 +796,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="demo.js?v=20261206-5"></script>
 <script src="monthly-view.js?v=20261206-27"></script>
-<script src="app.js?v=20261206-8"></script>
+<script src="app.js?v=20261206-28"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')
