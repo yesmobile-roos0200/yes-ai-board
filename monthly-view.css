@@ -1896,6 +1896,7 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
 .in-go{width:100%;height:46px;border:0;border-radius:14px;background:#334378;color:#fff;font:inherit;font-size:15px;font-weight:900;cursor:pointer;margin-top:4px}
 .in-go:disabled{opacity:.6;cursor:default}
 .in-sums{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;font-size:12px;font-weight:700;color:#8A94A6}
+.in-mirror{margin-top:8px;font-size:11.5px;font-weight:700;color:#8A94A6}
 .in-msg{padding:10px 12px;border-radius:12px;background:#ECFDF3;color:#166534;font-size:13px;font-weight:800}
 .in-msg.err{background:#FFF3F1;color:#B42318}
 .in-msg{margin:12px 0}
