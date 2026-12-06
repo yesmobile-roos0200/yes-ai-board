@@ -226,6 +226,7 @@
     email: '',
     view: 'list',
     navOpen: false,       // 칩 메뉴판 펼침 여부 (2026-11-28 펨코 스타일 — 대시보드만 기본 펼침)
+    searchOpen: false,    // 상단 검색창 펼침 여부 (2026-12-07 뽐뿌 — 평소엔 돋보기만)
     category: ALL,
     q: '',
     page: 1,
@@ -431,13 +432,32 @@
     return out.join('');
   }
 
+  /* 2026-12-07 종훈 님 확정: 제목 앞 꺾쇠 말머리 `[결산]`·`[리포트]`·`[의견요청]` 등은 화면에서 가리고
+     메타 줄 `[말머리]` 하나만 보여 준다(같은 말이 두 번 나오지 않게).
+     말머리와 같은 이름의 꺾쇠표만 가리고, [매입기록]·[시세]·[브리핑]처럼 내용을 알려 주는 표는 그대로 둔다. */
+  const TITLE_HIDE_TAGS = ['의견요청', '결정요청', '검토요청', '공지'];
+  function isLeadTagHidden(tag) {
+    const t = String(tag).replace(/^\s*\[|\]\s*$/g, '').trim();
+    return CATEGORIES.includes(canonicalCategory(t)) || TITLE_HIDE_TAGS.includes(t);
+  }
+  function splitTitle(title) {
+    const raw = String(title == null ? '' : title);
+    let t = raw;
+    for (let i = 0; i < 3; i++) {
+      const m = t.match(/^\s*(\[[^\]\n]{1,12}\])\s*/);
+      if (!m || !isLeadTagHidden(m[1])) break;
+      t = t.slice(m[0].length);
+    }
+    return t.trim() || raw.trim();
+  }
+
   function stripTag(title) {
     return String(title == null ? '' : title).replace(/^\s*\[[^\]\n]{1,12}\]\s*/, '').trim();
   }
 
-  /* 목록용 제목 — 맨 앞 `[태그]`는 옅은 글씨로 두고 제목 본문이 도드라지게 (2026-11-29) */
+  /* 목록용 제목 — 감춘 말머리표를 건너뛰고, 남은 앞 표([매입기록] 같은)는 옅은 글씨로 (2026-11-29) */
   function titleParts(title) {
-    const t = String(title == null ? '' : title);
+    const t = splitTitle(title);
     const m = t.match(/^\s*(\[[^\]\n]{1,12}\])\s*/);
     if (!m) return esc(t);
     return `<span class="t-tag">${esc(m[1])}</span>${esc(t.slice(m[0].length))}`;
@@ -886,6 +906,34 @@
     if (el.value !== val) el.value = val;
   }
 
+  /* 2026-12-07 종훈 님 확정: 큰 알약 검색창은 헤더 돋보기(🔍)로 접어 두고, 눌렀을 때만 펼친다.
+     월간(#/monthly) 화면은 예전 그대로 검색창이 늘 보이게 둔다 — 월간은 손대지 않는다. */
+  function syncSearchStrip() {
+    const strip = $('#top-search-strip');
+    const btn = $('#btn-search-toggle');
+    const board = $('#screen-board');
+    const boardOn = !!(board && !board.hidden);
+    const monthly = state.view === 'monthly';
+    const editing = state.view === 'write';
+    /* 월간은 예전처럼 늘 보이게(손대지 않음), 글쓰기에서는 접어 둔다 */
+    const open = boardOn && (monthly || (state.searchOpen && !editing));
+    if (strip) strip.hidden = !open;
+    if (btn) {
+      btn.hidden = !boardOn || monthly || editing;
+      btn.setAttribute('aria-expanded', String(!!state.searchOpen && !monthly && !editing));
+      btn.setAttribute('aria-label', state.searchOpen ? '검색 접기' : '검색 열기');
+    }
+  }
+
+  function setSearchOpen(open) {
+    state.searchOpen = !!open;
+    syncSearchStrip();
+    if (state.searchOpen) {
+      const inp = $('#top-search-input');
+      if (inp) setTimeout(() => inp.focus(), 30);
+    }
+  }
+
   function showScreen(id) {
     ['#screen-login', '#screen-setup', '#screen-denied', '#screen-board'].forEach((s) => {
       $(s).hidden = s !== id;
@@ -894,10 +942,9 @@
     const writeBtn = $('#btn-write');
     if (writeBtn) writeBtn.hidden = id !== '#screen-board';
     syncMenuOrg();
-    const strip = $('#top-search-strip');
-    if (strip) strip.hidden = id !== '#screen-board';
     if (!state.session) setMenu(false);
     syncNav();
+    syncSearchStrip();
     syncTopSearch();
   }
 
@@ -944,6 +991,7 @@
     if (hide) { setNav(false); }
     /* 월간 화면: `월간` 줄과 `최신 확인·월 선택` 줄을 한 줄로 쓴다 (2026-12-04) */
     syncMonthlyNav(state.view === 'monthly' && !hide);
+    syncSearchStrip();
     if (hide) return;
     /* 2026-12-06: 전체 글 목록에서도 네이버식 탭 줄을 펼쳐 둔다(말머리 탭이 바로 보이게) */
     setNav(state.view === 'dashboard' || state.view === 'list');
@@ -1092,14 +1140,17 @@
     user: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.9-3.4 3.7-5.2 7-5.2s6.1 1.8 7 5.2"/>',
     receipt: '<path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6M9 12h6"/>',
     doc: '<path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4M9.5 12h5M9.5 15.5h5"/>',
-    report: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 15.5v-3.5M12 15.5V9M16 15.5v-5"/>'
+    report: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 15.5v-3.5M12 15.5V9M16 15.5v-5"/>',
+    box: '<path d="M12 3.2 3.8 7.4v9.2L12 20.8l8.2-4.2V7.4z"/><path d="M3.8 7.4 12 11.7l8.2-4.3M12 11.7v9.1"/>'
   };
+  /* 2026-12-07 종훈 님 확정: 윗줄 `자료실·회선·일정·월간·사입` / 아랫줄 `업무·고객예약·결산·정책·리포트`.
+     그리드의 `전체 글`은 아래 `전체` 탭과 겹쳐서 빼고, 그 자리에 `사입`을 넣었다. */
   const PP_GRID = [
-    { key: 'all', label: '전체 글', icon: 'list' },
     { key: 'archive', label: '자료실', icon: 'archive' },
     { key: 'lines', label: '회선', icon: 'signal' },
     { key: 'issues', label: '일정', icon: 'calendar' },
     { key: 'monthly', label: '월간', icon: 'chart' },
+    { key: '사입', label: '사입', icon: 'box' },
     { key: '업무', label: '업무', icon: 'briefcase' },
     { key: '고객예약', label: '고객예약', icon: 'user' },
     { key: '결산', label: '결산', icon: 'receipt' },
@@ -1107,12 +1158,26 @@
     { key: '리포트', label: '리포트', icon: 'report' }
   ];
 
-  /* 그리드·탭에서 지금 자리 — 대시보드는 `전체 글`, 안쪽 화면은 그 화면, 목록은 고른 말머리 */
+  /* 뽐뿌식 3탭 — 아래 말머리 11칸 탭 바를 대신한다 (2026-12-07 종훈 님 확정).
+     · 전체 — 기본(최근 활동순) · 결정필요 — 상태 결정필요만 · 최신글 — 작성순
+     그리드에 없는 `개발·세무·개인·견적서`는 탭 옆 말머리 선택(select)으로 빠짐없이 고를 수 있다. */
+  const PP_TABS = [
+    { key: 'all', label: '전체' },
+    { key: 'decide', label: '결정필요' },
+    { key: 'new', label: '최신글' }
+  ];
+
+  /* 그리드 타일의 지금 자리 — `전체 글` 타일은 없어졌고, 목록의 `전체` 탭이 그 자리를 알린다 */
   function ppOn(key) {
-    /* 탭 바는 `전체`(ALL), 그리드는 `all` 을 쓴다 — 둘 다 같은 자리 */
-    if (key === 'all' || key === ALL) return state.view === 'dashboard' || (state.view === 'list' && state.category === ALL);
     if (key === 'archive' || key === 'lines' || key === 'issues' || key === 'monthly') return state.view === key;
     return state.view === 'list' && state.category === key;
+  }
+
+  /* 3탭 중 지금 자리 — 목록 상태에서만. 그 밖(대시보드 등)은 `전체`. */
+  function ppTabOn(key) {
+    if (key === 'decide') return state.view === 'list' && state.listFilter === '결정필요' && state.listSort !== 'new';
+    if (key === 'new') return state.view === 'list' && state.listSort === 'new';
+    return !(state.view === 'list' && (state.listFilter === '결정필요' || state.listSort === 'new'));
   }
 
   function renderPpNav(gridEl, tabEl) {
@@ -1123,14 +1188,18 @@
           <span class="pp-tile-label">${esc(d.label)}</span>
         </button>`;
     }).join('');
-    tabEl.innerHTML = [{ key: ALL, label: '전체' }].concat(CATEGORIES.map((c) => ({ key: c, label: c }))).map((d) => {
-      const on = ppOn(d.key);
+    tabEl.innerHTML = PP_TABS.map((d) => {
+      const on = ppTabOn(d.key);
       return `<button type="button" class="pp-tab${on ? ' on' : ''}" data-nav="${esc(d.key)}" role="tab" aria-selected="${on}">${esc(d.label)}</button>`;
     }).join('');
-    /* 폰에서 탭이 넘칠 때 고른 탭이 가운데로 오게 (스크롤은 튀지 않게 즉시) */
-    const act = tabEl.querySelector('.pp-tab.on');
-    if (act && tabEl.scrollWidth > tabEl.clientWidth + 2) {
-      tabEl.scrollLeft = Math.max(0, act.offsetLeft - (tabEl.clientWidth - act.offsetWidth) / 2);
+    /* 말머리 선택 — 탭 바 오른쪽. 목록의 지금 말머리를 그대로 보여 준다. */
+    const sel = $('#pp-cat');
+    if (sel) {
+      const cur = state.view === 'list' && state.category !== ALL ? state.category : '';
+      sel.innerHTML = '<option value="">말머리 전체</option>' +
+        CATEGORIES.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      sel.value = cur;
+      sel.classList.toggle('on', !!cur);
     }
   }
 
@@ -1147,9 +1216,10 @@
     if (nav) nav.classList.toggle('is-pp', pp);
     const gridEl = $('#nav-grid');
     const tabEl = $('#pp-tabs');
+    const rowEl = $('#pp-navrow');
+    if (rowEl) rowEl.hidden = !pp;
     if (gridEl && tabEl) {
       gridEl.hidden = !pp;
-      tabEl.hidden = !pp;
       if (pp) renderPpNav(gridEl, tabEl);
     }
     /* 2026-11-28 펨코 스타일: 윗줄 = 큰 기능(진한 강조 칩), 아랫줄 = 말머리(연한 테두리 칩) — 2026-11-29 S27 네이비 */
@@ -1278,7 +1348,7 @@
     box.hidden = !list.length;
     box.innerHTML = list.map((p) => `<a class="pp-notice" href="#/p/${p.id}">
         <span class="pp-notice-badge">공지</span>
-        <span class="pp-notice-title">${esc(stripTag(p.title) || p.title)}</span>
+        <span class="pp-notice-title">${esc(splitTitle(p.title) || p.title)}</span>
       </a>`).join('');
   }
 
@@ -1295,10 +1365,9 @@
       const posted = fmtShort(p.created_at);
       return `<li class="feed-item${p.is_pinned ? ' is-pinned' : ''}">
         <a class="feed-link" href="#/p/${p.id}">
-          <span class="feed-title">${p.is_pinned ? '<span class="feed-pin">고정</span>' : ''}${titleParts(p.title)}${nbHtml(p, a.list, cmt)}</span>
+          <span class="feed-title">${p.is_pinned ? '<span class="feed-pin">고정</span>' : ''}${titleParts(p.title)}${cmt ? `<span class="feed-cn">[${cmt}]</span>` : ''}${nbHtml(p, a.list, cmt)}</span>
           <span class="feed-meta">
             <span class="feed-cat">[${esc(canonicalCategory(p.category))}]</span>
-            ${cmt ? `<span class="feed-cmt">💬 ${cmt}</span>` : ''}
             ${p.author ? badge(p.author) : ''}
             ${flagChips(p, { noOwner: true, noPriority: true })}
             <span class="feed-no">#${p.id}</span>
@@ -1533,7 +1602,7 @@
   }
 
   function dashTitle(p) {
-    return stripTag(p.title);
+    return splitTitle(p.title);
   }
 
   /* 글의 기준 시각 — 작성(created_at)과 수정(updated_at) 중 더 최근 것 */
@@ -1644,13 +1713,13 @@
       const cc = (byPost.get(p.id) || []).length;
       return `<li class="key-item">
         <a class="key-link" href="#/p/${p.id}">
-          <span class="key-title">${p.is_pinned ? '<span class="feed-pin">고정</span>' : ''}${esc(dashTitle(p))}${nbHtml(p, byPost.get(p.id))}</span>
+          <span class="key-title">${p.is_pinned ? '<span class="feed-pin">고정</span>' : ''}${esc(dashTitle(p))}${cc ? `<span class="feed-cn">[${cc}]</span>` : ''}${nbHtml(p, byPost.get(p.id))}</span>
           <span class="key-meta">
             ${reason ? `<span class="kg-why${reason.warn ? ' warn' : ''}">${esc(reason.text)}</span>` : ''}
             ${catChip(p.category)}
             ${badge(p.author)}
+            ${flagChips(p, { noPriority: true })}
             <span class="key-date">${keyDate(p)}</span>
-            ${flagChips(p, { noPriority: true })}${cc ? `<span class="key-cmt">💬 ${cc}</span>` : ''}
           </span>
         </a>${actsHtml || ''}
       </li>`;
@@ -1694,8 +1763,8 @@
       const cc = (byPost.get(p.id) || []).length;
       const stale = Date.now() - pulseCreatedAt(p) > DAY_MS;
       return `<li class="pulse-row${stale ? ' is-stale' : ''}"><a class="pulse-link" href="#/p/${p.id}">
-          <span class="pulse-title">${titleParts(p.title)}</span>
-          <span class="pulse-meta">${badge(p.author)}${slimFlag(p)}${p.category ? `<span class="pulse-cat">${esc(canonicalCategory(p.category))}</span>` : ''}${cc ? `<span class="pulse-cmt">💬 ${cc}</span>` : ''}<span class="pulse-time">${pulseDate(p)}</span></span>
+          <span class="pulse-title">${titleParts(p.title)}${cc ? `<span class="feed-cn">[${cc}]</span>` : ''}</span>
+          <span class="pulse-meta">${badge(p.author)}${slimFlag(p)}${p.category ? `<span class="pulse-cat">${esc(canonicalCategory(p.category))}</span>` : ''}<span class="pulse-time">${pulseDate(p)}</span></span>
         </a></li>`;
     }).join('') : `<li class="pulse-row pulse-empty"><span class="pulse-none">${pulseOut.baseCount ? '최근 이틀간 올라온 매장 본업 글이 없어요' : '아직 올린 글이 없어요'}</span></li>`;
 
@@ -1838,7 +1907,10 @@
       const cm = t.cmts.slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
       const lastC = cm[cm.length - 1];
       let sub = catChip(t.p.category);
-      if (postIsNew || !lastC) sub += `<span class="act-kind act-post">새 글</span>${badge(t.p.author)}`;
+      /* 2026-12-07: `새 글` 배지는 빼고 `N` 하나만 (중복 제거) */
+      const nbA = readBadge(t.p, t.cmts);
+      if (nbA && nbA.kind === 'new') sub += '<span class="nb nb-new" title="아직 열어 보지 않은 글">N</span>';
+      if (postIsNew || !lastC) sub += badge(t.p.author);
       if (lastC) {
         const done = DONE_LINE_RE.test(firstLine(lastC.content));
         const summ = actSummary(lastC.content, done);
@@ -1903,15 +1975,18 @@
     box.innerHTML = top.length ? top.map((t) => {
       const isCmt = !!t.latest && t.lastAt > t.created;
       const who = isCmt ? (t.latest.author || '?') : (t.p.author || '?');
-      /* 이 줄은 '새 글 / 새 댓글' 칩이 종류를 말해 주니, N(아직 안 열어 본 글)만 옆에 붙인다 */
+      /* 이 줄은 N(아직 안 열어 본 글)만 붙인다 — `새 글` 배지와 겹쳐 두 번 보이지 않게 (2026-12-07) */
       const nb = readBadge(t.p, t.list);
       const nbTag = nb && nb.kind === 'new' ? '<span class="nb nb-new" title="아직 열어 보지 않은 글">N</span>' : '';
+      const when = t.lastAt ? fmtShort(new Date(t.lastAt).toISOString()) : '';
+      const cn = t.list.length ? `<span class="feed-cn">[${t.list.length}]</span>` : '';
       return `<li class="fresh-row">
         <a class="fresh-link" href="#/p/${t.p.id}">
-          <span class="fresh-title">${esc(dashTitle(t.p))}${nbTag}</span>
+          <span class="fresh-title">${esc(dashTitle(t.p))}${cn}${nbTag}</span>
           <span class="fresh-meta">
-            <span class="fresh-kind ${isCmt ? 'is-cmt' : 'is-post'}">${isCmt ? '새 댓글' : '새 글'}</span>
-            ${badge(who)}<span class="fresh-time">${fmtAgo(t.lastAt)}</span>${t.p.category ? `<span class="fresh-cat">${esc(canonicalCategory(t.p.category))}</span>` : ''}${isCmt ? `<span class="fresh-cmt-n">댓글 ${t.list.length}</span>` : ''}
+            ${isCmt ? '<span class="fresh-kind is-cmt">새 댓글</span>' : ''}
+            ${badge(who)}${t.p.category ? `<span class="fresh-cat">${esc(canonicalCategory(t.p.category))}</span>` : ''}
+            <span class="fresh-time">${when}</span>
           </span>
         </a></li>`;
     }).join('') : '<li class="fresh-row fresh-empty"><span class="fresh-none">아직 새 소식이 없어요</span></li>';
@@ -3909,7 +3984,8 @@
 
     state.post = data;
     const mine = !!(state.session && data.user_id === state.session.user.id);
-    $('#detail-title').textContent = data.title;
+    /* 2026-12-07: 본문에서도 제목 앞 말머리표는 감춘다 — 위 말머리 칩과 겹치지 않게 */
+    $('#detail-title').textContent = splitTitle(data.title);
     $('#detail-cat').innerHTML = catChip(data.category);
     $('#detail-pin').hidden = !data.is_pinned;
     $('#detail-author').innerHTML = badge(data.author);
@@ -4287,15 +4363,22 @@
       return;
     }
 
-    /* #/list?q=검색어 = 상단 통합검색 결과 (제목·내용) */
+    /* #/list?q=검색어 = 상단 통합검색 결과 (제목·내용) · ?lf=결정필요 · ?sort=new (2026-12-07 3탭) */
     if (path === '/list' || path === '/list/') {
       const q = sanitizeTerm(params.get('q') || '');
-      const same = state.view === 'list' && state.category === ALL && state.q === q && state.page === 1;
+      const lfRaw = params.get('lf');
+      const lf = LIST_FILTERS.some((f) => f.key === lfRaw) ? lfRaw : 'all';
+      const sRaw = params.get('sort');
+      const sort = sRaw === 'new' ? 'new' : (sRaw === 'act' ? 'act' : state.listSort);
+      const same = state.view === 'list' && state.category === ALL && state.q === q && state.page === 1 &&
+        state.listFilter === lf && state.listSort === sort;
       if (same && state.loaded && !state.dirty) return;
       state.category = ALL;
       state.q = q;
       state.page = 1;
-      state.listFilter = 'all';
+      state.listFilter = lf;
+      state.listSort = sort;
+      if (!DEMO) { try { localStorage.setItem('yes_ai_board_list_sort', sort); } catch (e) {} }
       buildTabs();
       showView('list');
       await loadPosts();
@@ -4438,10 +4521,33 @@
         if (location.hash === before) loadMonthly();
         return;
       }
+      if (nav === 'decide') {
+        /* 결정필요 탭 — 상태 결정필요 글만, 최근 활동순 */
+        state.listSort = 'act';
+        const target = '#/list?lf=' + encodeURIComponent('결정필요');
+        if (location.hash === target) { showView('list'); loadPosts(); return; }
+        state.listFilter = '결정필요';
+        location.hash = target;
+        if (location.hash === before) { showView('list'); loadPosts(); }
+        return;
+      }
+      if (nav === 'new') {
+        /* 최신글 탭 — 작성순 */
+        state.listSort = 'new';
+        const target = '#/list?sort=new';
+        if (location.hash === target) { showView('list'); loadPosts(); return; }
+        location.hash = target;
+        if (location.hash === before) { showView('list'); loadPosts(); }
+        return;
+      }
       if (nav === 'all') {
-        if (state.view === 'list' && state.category === ALL && !state.q) return;
-        location.hash = '#/list';
-        if (location.hash === before) setCategory(ALL);
+        /* 전체 탭 — 기본(최근 활동순) */
+        state.listFilter = 'all';
+        state.listSort = 'act';
+        const target = '#/list?sort=act';
+        if (state.view === 'list' && state.category === ALL && !state.q && location.hash === target) { loadPosts(); return; }
+        location.hash = target;
+        if (location.hash === before) { setCategory(ALL); }
         return;
       }
       if (nav === state.category && state.view === 'list') return;
@@ -4528,6 +4634,23 @@
     $('#top-search-input').addEventListener('search', () => {
       const val = $('#top-search-input').value;
       if (val.trim() === '' && state.q) runSearch('');
+    });
+
+    /* 2026-12-07 뽐뿌: 헤더 🔍 돋보기로 검색창 펼치기/접기 + 탭 바 오른쪽 말머리 선택 */
+    const searchBtn = $('#btn-search-toggle');
+    if (searchBtn) searchBtn.addEventListener('click', () => setSearchOpen(!state.searchOpen));
+    const ppCat = $('#pp-cat');
+    if (ppCat) {
+      ppCat.addEventListener('change', () => {
+        const v = ppCat.value;
+        const target = v ? '#/c/' + encodeURIComponent(v) : '#/list?sort=act';
+        const before = location.hash;
+        location.hash = target;
+        if (location.hash === before) { if (v) setCategory(v); else setCategory(ALL); }
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && state.searchOpen) setSearchOpen(false);
     });
 
     /* 칩 메뉴판 `메뉴 ▾` / `접기 ▴` 토글 (2026-11-28) */

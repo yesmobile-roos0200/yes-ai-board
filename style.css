@@ -2269,3 +2269,49 @@ body:not(.is-monthly-view) #tabs.is-pp .navband-top{display:none}
   .pp-tile{height:76px}
   .pp-tabs{margin-top:2px}
 }
+
+/* =====================================================================
+   2026-12-07 (2) 종훈 님 확정 — 뽐뿌 스타일 디테일 정리
+   · 헤더 🔍 돋보기로 검색창 접기/펼치기 · 3탭 + 말머리 선택
+   · 댓글 수 [N]은 제목 끝 · 작성일시는 오른쪽 끝 · 완료 흐리게 / 결정필요만 강조
+   · 월간(#/monthly)은 손대지 않는다 — body.is-monthly-view 쪽 규칙이 그대로 이긴다.
+   ===================================================================== */
+
+/* 헤더 오른쪽 🔍 — 평소엔 이것만 보이고, 누르면 알약 검색창이 펼쳐진다 */
+.btn-top-search{width:30px;height:30px;padding:0;border-radius:999px;color:#3d4350}
+.btn-top-search:not(:disabled):hover{background:#f1f4fa;border-color:#d9e0ec;color:#1b1f2c}
+.btn-top-search svg{display:block}
+
+/* 3탭(전체·결정필요·최신글) + 오른쪽 말머리 선택 */
+.pp-navrow{display:flex;align-items:center;gap:8px;background:#ffffff;border-bottom:1px solid #e9ebef;min-width:0}
+.pp-navrow .pp-tabs{flex:1 1 auto;min-width:0;border-top:0;border-bottom:0}
+.pp-cat{
+  flex:none;height:30px;max-width:118px;margin-right:12px;padding:0 6px;
+  border:1px solid #e4e7ec;border-radius:7px;background:#ffffff;color:#5b6270;
+  font-family:inherit;font-size:12.5px;font-weight:600;letter-spacing:-.2px;cursor:pointer;
+}
+.pp-cat:hover{border-color:#cfd4dc;color:#2b2f38}
+.pp-cat.on{color:#111318;border-color:#b9c0cc;font-weight:800}
+
+/* 댓글 수는 제목 끝 [N] — 메타의 💬 자리를 대신한다 */
+.feed-cn{color:#6b7280;font-weight:800;font-variant-numeric:tabular-nums;margin-left:5px;letter-spacing:0}
+
+/* 작성일시는 줄의 오른쪽 끝 (12.06 19:11) */
+.key-meta .key-date,.pulse-meta .pulse-time,.fresh-meta .fresh-time,.dev-meta .key-date,.kg-slim-meta .key-date{margin-left:auto}
+
+/* 완료는 흐리게, 결정필요만 색으로 강조 */
+.feed-meta .flag-status.st-done,.key-meta .flag-status.st-done,.pulse-meta .flag-status.st-done,
+.fresh-meta .flag-status.st-done,.dev-meta .flag-status.st-done,.area-meta .flag-status.st-done,
+.kg-slim-meta .flag-status.st-done{background:#f5f6f8;border-color:#e8eaee;color:#a6acb7;font-weight:600}
+.feed-meta .flag-status.st-done::before,.key-meta .flag-status.st-done::before,.pulse-meta .flag-status.st-done::before,
+.fresh-meta .flag-status.st-done::before,.dev-meta .flag-status.st-done::before,.area-meta .flag-status.st-done::before,
+.kg-slim-meta .flag-status.st-done::before{opacity:.45}
+.feed-meta .flag-status.st-decide,.key-meta .flag-status.st-decide,.pulse-meta .flag-status.st-decide,
+.fresh-meta .flag-status.st-decide,.dev-meta .flag-status.st-decide,.area-meta .flag-status.st-decide,
+.kg-slim-meta .flag-status.st-decide{background:#fdeadd;border-color:#f0b183;color:#a2440a;font-weight:800}
+
+@media (max-width:720px){
+  .pp-navrow{gap:6px}
+  .pp-cat{height:28px;max-width:104px;margin-right:10px;font-size:12px}
+  .btn-top-search{width:29px;height:29px}
+}
