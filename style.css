@@ -2327,8 +2327,8 @@ body:not(.is-monthly-view) #tabs.is-pp .navband-inner{max-width:1080px;padding:2
    · 헤더 + 5×2 아이콘 그리드(월간 활성) + 그 아래 월간 소제목 탭(종합·중고·손익·+ 입력·관리)
    · `● 실시간` 배지·옛 `월간` 제목·`메뉴 ▾` 줄은 없애고 `‹ 2026-12 ›` 연월 선택기만 남긴다
    ===================================================================== */
-body.is-monthly-view #tabs.is-pp{background:#ffffff;border-bottom:0}
-.mv-row{background:#ffffff}
+body.is-monthly-view #tabs.is-pp{background:#ffffff;border-bottom:1px solid #e9ebef}
+.mv-row{background:#ffffff;border-bottom:0}
 .mv-row .pp-tabs{flex:1 1 auto;min-width:0;border-top:0;border-bottom:0}
 .mv-row .pp-tabs .pp-tab{padding:0 15px}
 .mv-month-side{flex:none;display:flex;align-items:center;gap:8px;padding:0 12px 0 4px}
