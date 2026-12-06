@@ -1961,3 +1961,88 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
 .used-today-foot{margin-top:8px;font-size:11.4px;font-weight:660;color:#A35B3C}
 @media (max-width:360px){.used-today-item{padding:9px 9px 10px}.used-today-note{font-size:10.9px}}
 @media (min-width:760px){.used-page > .used-today{grid-column:1 / -1}.used-today{padding:15px 16px}.used-today-label{font-size:12.6px}.used-today-value{font-size:24px}.used-today-note{font-size:12.2px}}
+
+/* ===== 2026-12-06: [+ 입력] 탭을 종합(메인) 톤·밀도로 맞춤 =====
+   종합 카드와 같은 흰 면·웜 보더(--line)·22px 라운드·섹션 제목(19/850)을 그대로 쓰고,
+   ① 입력 줄은 [스텝퍼·금액칸 + 네이비 더하기] 한 줄(게시판 검색줄 결)
+   ② 지출 칩 5개는 390px에서 5칸 한 줄 그리드
+   ③ 고정비 7칸은 라벨/금액 2열로 조여 세로 스크롤을 줄이고, 이번 달 저장값은 라벨을 붙이지 않고
+      '지난달'·'입력 전'처럼 손볼 칸만 작은 배지로 표시
+   ④ '시트 반영' 상태는 카드 밖 한 줄(점 + 문구)로 모아 둔다.
+   저장 로직·id·문구는 건드리지 않는다. */
+.in-card .section-head{align-items:center;margin-bottom:10px}
+.in-card .section-title{font-size:19px;font-weight:850;letter-spacing:-.25px}
+.in-sum{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:999px;background:var(--accentSoft);border:1px solid #ECD2C3;color:var(--accentStrong);font-size:11.5px;font-weight:900;letter-spacing:-.2px;white-space:nowrap;max-width:62%;overflow:hidden;text-overflow:ellipsis}
+.in-card .in-row{display:flex;align-items:center;gap:6px;margin:0}
+.in-step{display:flex;align-items:center;gap:3px;flex:none;height:42px;padding:0 4px;border:1px solid var(--line);border-radius:12px;background:var(--warm);font-size:15px;font-weight:900;color:var(--text)}
+.in-step span{min-width:20px;text-align:center;font-size:17px;font-weight:900;line-height:1}
+.in-step em{font-style:normal;font-size:12px;font-weight:800;color:var(--muted);margin-right:1px}
+.in-stepb{width:30px;height:32px;border:1px solid var(--line);background:#fff;color:var(--accentStrong);border-radius:9px;font:inherit;font-size:18px;font-weight:800;line-height:1;cursor:pointer;padding:0 0 2px}
+.in-stepb:active{background:var(--accentSoft)}
+.in-money{flex:1 1 auto;min-width:0;height:42px;border:1px solid var(--line);border-radius:12px;background:#fff;padding:0 12px;font:inherit;font-size:15px;font-weight:800;color:var(--text);text-align:right}
+.in-money::placeholder{color:var(--weak);font-weight:700;letter-spacing:-.2px}
+.in-money:focus{outline:none;border-color:#E8B48C;box-shadow:0 0 0 3px rgba(217,119,87,.13)}
+.in-go{flex:none;width:auto;height:42px;padding:0 14px;border:0;border-radius:12px;background:#334378;color:#fff;font:inherit;font-size:14px;font-weight:900;letter-spacing:-.3px;cursor:pointer;box-shadow:0 2px 6px rgba(51,67,120,.18)}
+.in-go:not(:disabled):active{background:#2a3a68}
+.in-go:disabled{background:#C9CFDF;color:#fff;box-shadow:none;cursor:default;opacity:1}
+.in-chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:0 0 8px}
+.in-chip{height:34px;padding:0;border:1px solid #E8DED3;background:#FFFCF8;color:#7A563B;border-radius:10px;font:inherit;font-size:12.5px;font-weight:850;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.in-chip.on{background:#334378;border-color:#334378;color:#fff;box-shadow:0 2px 6px rgba(51,67,120,.18)}
+.in-sums{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px;font-size:11.5px;font-weight:800;color:var(--text2)}
+.in-sums span{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:8px;background:var(--warm);border:1px solid var(--line2);white-space:nowrap}
+.in-mirror{display:none}
+.in-mirror.page{display:flex;align-items:center;gap:5px;margin:0 4px;font-size:11px;font-weight:750;color:var(--muted);line-height:1.4}
+.in-mirror.page:before{content:"";flex:none;width:5px;height:5px;border-radius:50%;background:var(--green)}
+.in-mirror.page.pending:before{background:var(--accent)}
+/* 고정비 7칸 — 라벨 왼쪽 / 금액 오른쪽 한 줄 */
+.fixed-card .section-head{margin-bottom:2px}
+.fixed-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line2)}
+.fixed-card .fixed-row:last-of-type{border-bottom:0}
+.fixed-label{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:5px;font-size:14.5px;font-weight:800;color:var(--text2);letter-spacing:-.2px}
+.fixed-label small{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:999px;background:var(--warm);border:1px solid var(--line);color:var(--muted);font-size:10px;font-weight:800;letter-spacing:-.2px;white-space:nowrap;margin:0}
+.fixed-label small.prefill{background:var(--accent2);border-color:#F1D7C7;color:var(--accentStrong)}
+.fixed-value{flex:0 0 46%;display:flex;align-items:center;gap:4px;min-width:0}
+.fixed-value .fixed-money{height:38px;padding:0 10px;font-size:15px;font-weight:850;border-radius:10px;min-width:0}
+.fixed-value>span{flex:none;font-size:11.5px;font-weight:700;color:var(--muted)}
+.fixed-note{margin:9px 0 10px;font-size:11px;font-weight:700;color:var(--muted);line-height:1.5;letter-spacing:-.1px}
+.fixed-actions{display:flex;gap:6px;align-items:stretch}
+.fixed-actions .in-go{flex:1 1 auto;height:42px;min-width:0}
+.fixed-reload{flex:none;height:42px;border:1px solid var(--line);background:var(--warm);color:var(--text2);border-radius:12px;padding:0 12px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+.fixed-reload:disabled{opacity:.5;cursor:default}
+.fixed-status{margin-top:8px;font-size:11.5px;font-weight:800;line-height:1.45;color:var(--green);overflow-wrap:anywhere}
+.fixed-status:empty{display:none}
+.fixed-status.err{color:var(--red)}
+.in-msg{margin:0 4px;padding:10px 12px;border-radius:12px;background:var(--green2);color:#166534;font-size:12.5px;font-weight:800}
+.in-msg.err{background:var(--red2);color:var(--red)}
+@media (max-width:360px){
+  .in-step{padding:0 3px;gap:2px}
+  .in-stepb{width:27px}
+  .in-step span{min-width:16px;font-size:16px}
+  .in-go{padding:0 10px;font-size:13px}
+  .in-chip{font-size:11.5px;letter-spacing:-.4px}
+  .in-sum{font-size:11px;padding:0 8px}
+  .fixed-label{font-size:13.5px}
+}
+/* 넓은 화면: 위 두 카드는 내용 높이만큼, 고정비는 두 칸 폭을 다 쓰고 7칸을 2열로 나눈다 */
+@media (min-width:760px){
+  .safe > .in-card{align-self:start}
+  .safe > .fixed-card{grid-column:1 / -1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:26px;row-gap:0;align-items:start}
+  .safe > .fixed-card > .section-head,
+  .safe > .fixed-card > .fixed-note,
+  .safe > .fixed-card > .fixed-actions,
+  .safe > .fixed-card > .fixed-status{grid-column:1 / -1}
+  .fixed-row{padding:9px 0}
+  .fixed-value{flex-basis:52%}
+  .safe > .in-mirror.page{grid-column:1 / -1;margin:0}
+}
+/* 중고·손익 카드도 같은 카드 토큰(웜 보더·22px·19px 제목)으로 */
+.used-flow-card,.used-high-stock,.used-past-card{border:1px solid var(--line)!important;border-radius:22px!important}
+.used-section-title{font-size:19px;font-weight:850;letter-spacing:-.25px}
+.pf-card{border-color:var(--line);border-radius:22px;padding:16px;gap:12px}
+.pf-card-title{font-size:19px;font-weight:850;letter-spacing:-.25px;color:var(--text)}
+.pf-more{border-color:#ECD2C3;background:var(--accentSoft);color:var(--accentStrong);font-weight:900;padding:6px 11px;font-size:12px}
+@media (max-width:360px){
+  .used-section-title{font-size:17px}
+  .pf-card{padding:14px}
+  .pf-card-title{font-size:17.5px}
+}

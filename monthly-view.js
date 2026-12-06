@@ -9,7 +9,7 @@
      월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav). */
 (() => {
   'use strict';
-  const VER = '20261206-13';
+  const VER = '20261206-14';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null };
 
@@ -847,14 +847,15 @@
   function fixedHtmlV58_(){
     resetFixedMonthV58_();
     const disabled=IN.busy||FI.loading||!FI.form;
+    /* 이번 달 저장값은 라벨을 붙이지 않는다(7줄 모두 같은 말이라 잡음) — 손볼 칸만 작은 배지로 표시 */
     const rows=FIXED_FIELDS_V58.map(f=>{
       const it=FI.form&&FI.form.items.find(x=>x.sourceField===f);
-      const hint=it?(it.prefilled?'지난달 '+escapeHtml(it.sourceMonth)+' 값':(it.currentValue===''||it.currentValue===null?'입력 전':'이번 달 저장값')):'불러오는 중';
+      const tag=!it?'':(it.prefilled?'<small class="prefill" title="지난달 '+escapeAttr(it.sourceMonth)+' 값으로 채움">지난달</small>':((it.currentValue===''||it.currentValue===null)?'<small>입력 전</small>':''));
       const value=FI.draft&&FI.draft[f]!==undefined?FI.draft[f]:'';
-      return '<label class="fixed-row"><span class="fixed-label">'+escapeHtml(f)+'<small>'+hint+'</small></span><span class="fixed-value"><input class="in-money fixed-money" data-fixed-field="'+escapeAttr(f)+'" aria-label="고정비 '+escapeAttr(f)+'" inputmode="numeric" autocomplete="off" placeholder="금액" value="'+escapeAttr(value)+'"'+(disabled?' disabled':'')+'><span>원</span></span></label>';
+      return '<label class="fixed-row"><span class="fixed-label">'+escapeHtml(f)+tag+'</span><span class="fixed-value"><input class="in-money fixed-money" data-fixed-field="'+escapeAttr(f)+'" aria-label="고정비 '+escapeAttr(f)+'" inputmode="numeric" autocomplete="off" placeholder="금액" value="'+escapeAttr(value)+'"'+(disabled?' disabled':'')+'><span>원</span></span></label>';
     }).join('');
     return '<section class="section in-card fixed-card"><div class="section-head"><div class="section-title">고정비용</div><div class="in-sum" id="fixed-total">합계 '+formatWonClient_(fixedTotalV58_())+'</div></div>'+rows+
-      '<div class="fixed-note">이번 달 값이 있으면 그대로, 빈칸만 지난달 값으로 채웠어. 저장하면 바로 반영되고 시트에는 1분 안에 들어가.</div>'+
+      '<div class="fixed-note">이번 달 저장값은 그대로, 빈칸만 지난달 값으로 채웠어. 저장하면 바로 반영되고 시트에는 1분 안에 들어가.</div>'+
       '<div class="fixed-actions"><button type="button" class="in-go" id="fixed-save"'+(disabled||FI.conflict?' disabled':'')+'>저장</button><button type="button" class="fixed-reload" id="fixed-reload"'+(IN.busy||FI.loading?' disabled':'')+'>최신 값 불러오기</button></div>'+
       '<div class="fixed-status'+(FI.err?' err':'')+'" role="status" id="fixed-status">'+escapeHtml(FI.err||FI.msg||(FI.loading?'고정비를 불러오는 중…':''))+'</div></section>';
   }
@@ -951,26 +952,29 @@
   function renderInput(){
     const m = curMonth(), mm = Number(m.slice(5, 7));
     const ppN = curInputVal('후불판매_월간', '판매댓수'), ppW = curInputVal('후불판매_월간', '순이익세후');
-    const chips = EXP_CATS.map((c, i) => '<button type="button" class="in-chip' + (i === IN.cat ? ' on' : '') + '" data-cat="' + i + '">' + c.t + '</button>').join('');
+    const chips = EXP_CATS.map((c, i) => '<button type="button" class="in-chip' + (i === IN.cat ? ' on' : '') + '" data-cat="' + i + '" aria-pressed="' + (i === IN.cat) + '">' + c.t + '</button>').join('');
     const sums = EXP_CATS.map(c => ({ t: c.t, v: dbiExpenseAmount_(c) })).filter(x => x.v).map(x => '<span>' + x.t + ' ' + formatWonClient_(x.v) + '</span>').join('');
+    const exTotal = EXP_CATS.reduce((sum, c) => sum + (dbiExpenseAmount_(c) || 0), 0);
+    const mirror = IN.dbi && IN.dbi.state ? mirrorStatusText_() : '';
+    const mirrorPending = !!(IN.dbi && IN.dbi.state && Number(IN.dbi.state.pending || 0) > 0);
     paint(
-      '<section class="section in-card"><div class="section-head"><div><div class="section-title">후불 개통</div></div><div class="in-sum">' + mm + '월 ' + ppN + '대 · ' + formatWonClient_(ppW) + '</div></div>' +
-        '<div class="in-row"><div class="in-step"><button type="button" class="in-stepb" data-step="-1" aria-label="한 대 빼기">−</button><span id="in-pp-n">1</span>대<button type="button" class="in-stepb" data-step="1" aria-label="한 대 더하기">+</button></div>' +
-        '<input id="in-pp-w" class="in-money" inputmode="numeric" placeholder="세후 순이익" autocomplete="off"></div>' +
-        '<button type="button" class="in-go" id="in-pp-go">더하기</button></section>' +
-      '<section class="section in-card"><div class="section-head"><div><div class="section-title">지출</div></div></div>' +
+      '<section class="section in-card"><div class="section-head"><div class="section-title">후불 개통</div><div class="in-sum">' + mm + '월 ' + ppN + '대 · ' + formatWonClient_(ppW) + '</div></div>' +
+        '<div class="in-row"><div class="in-step"><button type="button" class="in-stepb" data-step="-1" aria-label="한 대 빼기">−</button><span id="in-pp-n">1</span><em>대</em><button type="button" class="in-stepb" data-step="1" aria-label="한 대 더하기">+</button></div>' +
+        '<input id="in-pp-w" class="in-money" inputmode="numeric" placeholder="세후 순이익" aria-label="후불 개통 세후 순이익" autocomplete="off">' +
+        '<button type="button" class="in-go" id="in-pp-go">더하기</button></div></section>' +
+      '<section class="section in-card"><div class="section-head"><div class="section-title">지출</div><div class="in-sum">이번 달 ' + formatWonClient_(exTotal) + '</div></div>' +
         '<div class="in-chips">' + chips + '</div>' +
-        '<div class="in-row"><input id="in-ex-w" class="in-money" inputmode="numeric" placeholder="금액" autocomplete="off"></div>' +
-        '<button type="button" class="in-go" id="in-ex-go">더하기</button>' +
-        (sums ? '<div class="in-sums">' + sums + '</div>' : '') +
-        (IN.dbi && IN.dbi.state ? '<div class="in-mirror">' + escapeHtml(mirrorStatusText_()) + '</div>' : '') + '</section>' +
+        '<div class="in-row"><input id="in-ex-w" class="in-money" inputmode="numeric" placeholder="지출 금액" aria-label="지출 금액" autocomplete="off">' +
+        '<button type="button" class="in-go" id="in-ex-go">더하기</button></div>' +
+        (sums ? '<div class="in-sums">' + sums + '</div>' : '') + '</section>' +
       fixedHtmlV58_() +
+      (mirror ? '<div class="in-mirror page' + (mirrorPending ? ' pending' : '') + '"><span>' + escapeHtml(mirror) + '</span></div>' : '') +
       '<div class="in-msg' + (IN.err ? ' err' : '') + '" id="in-msg"' + (IN.msg || IN.err ? '' : ' hidden') + '>' + escapeHtml(IN.err || IN.msg) + '</div>');
     const R = S.root, $i = (id) => R.getElementById(id);
     const money = (el) => el && el.addEventListener('input', () => { const d = el.value.replace(/[^0-9]/g, ''); el.value = d ? Number(d).toLocaleString('ko-KR') : ''; });
     money($i('in-pp-w')); money($i('in-ex-w'));
     R.querySelectorAll('.in-stepb').forEach(b => b.addEventListener('click', () => { const s = $i('in-pp-n'); s.textContent = String(Math.max(0, Math.min(20, Number(s.textContent) + Number(b.dataset.step)))); }));
-    R.querySelectorAll('.in-chip').forEach(b => b.addEventListener('click', () => { IN.cat = Number(b.dataset.cat); R.querySelectorAll('.in-chip').forEach(x => x.classList.toggle('on', x === b)); }));
+    R.querySelectorAll('.in-chip').forEach(b => b.addEventListener('click', () => { IN.cat = Number(b.dataset.cat); R.querySelectorAll('.in-chip').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); }));
     $i('in-pp-go').addEventListener('click', () => {
       const n = Number($i('in-pp-n').textContent) || 0, w = n_($i('in-pp-w').value);
       const adds = []; if (n) adds.push({ sourceSheet: '후불판매_월간', sourceField: '판매댓수', amount: n }); if (w) adds.push({ sourceSheet: '후불판매_월간', sourceField: '순이익세후', amount: w });
