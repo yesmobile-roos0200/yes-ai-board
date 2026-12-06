@@ -9,7 +9,7 @@
      월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav). */
 (() => {
   'use strict';
-  const VER = '20261206-18';
+  const VER = '20261206-19';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null };
 
@@ -717,7 +717,13 @@
     S.root.innerHTML = '<style>' + (S.css || '') + '</style>' + shell(inner);
     /* 월 선택은 게시판 상단 바에 있다(paintNav) — 여기 숨은 select 는 monthly-core.js 용으로 값만 받는다 */
     bindSwipe(S.root.getElementById('content'));
-    S.root.querySelectorAll('.mv-card[data-tab]').forEach(b => b.addEventListener('click', () => { if (b.disabled || S.tab === b.dataset.tab) return; S.tab = b.dataset.tab; renderMonth(); }));
+    S.root.querySelectorAll('.mv-card[data-tab]').forEach(b => b.addEventListener('click', () => {
+      if (b.disabled || S.tab === b.dataset.tab) return;
+      S.tab = b.dataset.tab;
+      /* 탭을 바꾸면 새 화면 맨 위부터 (앞 탭에서 내려 둔 위치에 그대로 서 있던 문제, 2026-12-06) */
+      try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (_) { window.scrollTo(0, 0); }
+      renderMonth();
+    }));
     const ms = S.root.getElementById('moreSheet'), mc = S.root.getElementById('mv-sheet-close');
     if (ms) ms.addEventListener('click', (e) => { if (e.target === ms) ms.classList.remove('open'); });
     if (mc) mc.addEventListener('click', () => ms.classList.remove('open'));
