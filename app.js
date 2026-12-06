@@ -1402,7 +1402,6 @@
   function applyListState(patch) {
     Object.assign(state, patch || {});
     state.page = 1;
-    if (!DEMO) { try { localStorage.setItem('yes_ai_board_list_sort', state.listSort === 'new' ? 'new' : 'act'); } catch (e) {} }
     syncListFilters();
     syncListSorts();
     syncTopSearch();
@@ -4390,7 +4389,6 @@
       state.page = 1;
       state.listFilter = lf;
       state.listSort = sort;
-      if (!DEMO) { try { localStorage.setItem('yes_ai_board_list_sort', sort); } catch (e) {} }
       buildTabs();
       showView('list');
       await loadPosts();
