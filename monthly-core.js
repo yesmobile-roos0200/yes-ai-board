@@ -2802,6 +2802,7 @@ function renderUsedDashboard(d){
         </div>
       </section>
 
+      <div class="used-side">
       <section class="used-section used-flow-card">
         <div class="used-section-head"><div><div class="used-section-title">이달 거래·수익 흐름</div><div class="used-section-sub">매입 · 판매 · 중고폰수익 · 현금 · 합계</div></div><div class="used-flow-legend"><span><i class="dot-gray"></i>매입·판매</span><span><i class="dot-accent"></i>수익</span></div></div>
         <div class="used-flow used-flow-compact">
@@ -2817,6 +2818,7 @@ function renderUsedDashboard(d){
 
       ${usedPastCompareCardV0942019_(d, noUsedData, purchaseAbs, salesAbs)}
       ${usedHighStockCardV57_(d)}
+      </div>
     </div>`;
   updateTopMeta_(d);
 }
@@ -2911,7 +2913,7 @@ function renderProfitDashboard(d){
     '<div class="pf-var-note">전월 대비 10만원 이상 움직인 변동비만</div>' +
     '</section>' : '';
 
-  document.getElementById('content').innerHTML = '<div class="profit-page">' + block1 + block2 + block3 + '</div>';
+  document.getElementById('content').innerHTML = '<div class="profit-page">' + block1 + '<div class="pf-side">' + block2 + block3 + '</div></div>';
   try { document.querySelector('.app').scrollIntoView({behavior:'smooth', block:'start'}); } catch(_) {}
 }
 function insightStatus_(d){
