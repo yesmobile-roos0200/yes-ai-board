@@ -1906,7 +1906,9 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
 .fixed-label{flex:1;min-width:0;font-size:15px;font-weight:600}.fixed-label small{display:block;font-size:11px;font-weight:400;color:#757c8f;margin-top:3px}.fixed-value{display:flex;align-items:center;gap:6px;min-width:0;flex:0 1 52%}.fixed-value .fixed-money{width:100%;min-width:0;text-align:right;font-size:16px}.fixed-value>span{font-size:13px;color:#757c8f}.fixed-note{font-size:12px;color:#757c8f;line-height:1.6;margin:12px 0}.fixed-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.fixed-actions .in-go{flex:1;min-width:100px}.fixed-reload{border:1px solid #e3e7f0;background:#fff;color:#454b5c;min-height:44px;border-radius:10px;padding:10px 12px;font-size:13px;cursor:pointer}.fixed-status{margin-top:10px;font-size:13px;line-height:1.5;color:#17694a;overflow-wrap:anywhere}.fixed-status.err{color:#a33a3a}.fixed-money:disabled{opacity:.65}.fixed-reload:disabled{opacity:.5;cursor:default}@media(max-width:720px){.fixed-row{gap:8px}.fixed-label{font-size:14px}.fixed-value{flex-basis:55%}.fixed-card .section-head{gap:8px;flex-wrap:wrap}.fixed-actions{align-items:stretch}}
 
 /* ===== 2026-12-06: 지난달 같은 일수 · 월 전체 비교 카드 (monthly-read v1.1) =====
-   종합 탭 히어로 바로 아래. 390px 폰에서 3칸 + 아래 2칸이 넘치지 않게 최소 폭을 0으로 두고 글자를 줄인다. */
+   종합 탭 핵심 지표(#summary) 바로 아래. 폰은 세로로 핵심 지표 → 비교 카드 순서,
+   넓은 화면(760px↑ .safe 2열)은 왼쪽 핵심 지표 · 오른쪽 비교 카드로 같은 읽기 순서가 된다.
+   390px 폰에서 3칸 + 아래 2칸이 넘치지 않게 최소 폭을 0으로 두고 글자를 줄인다. */
 .cmp-card{margin:0 0 12px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px 15px 13px;box-shadow:var(--shadow)}
 .cmp-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .cmp-title{font-size:16px;font-weight:850;letter-spacing:-.25px;color:var(--text)}

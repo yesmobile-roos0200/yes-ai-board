@@ -9,7 +9,7 @@
      월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav). */
 (() => {
   'use strict';
-  const VER = '20261206-11';
+  const VER = '20261206-12';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null };
 
@@ -294,7 +294,8 @@
   }
 
   /* ---------- 비교 카드 ----------
-     종합 탭 첫 화면 히어로 바로 아래: 이번 달 같은 일수 / 지난달 같은 일수 / 차이 + 월 전체(이번 달 진행 중 · 작년 전체). */
+     종합 탭 히어로 → 핵심 지표(#summary) 다음: 이번 달 같은 일수 / 지난달 같은 일수 / 차이 + 월 전체(이번 달 진행 중 · 작년 전체).
+     2026-12-06 종훈 님 요청: 핵심 지표가 먼저 보이게 카드를 `핵심 지표` 섹션 바로 아래로 내렸다(폰 세로 순서·넓은 화면 읽기 순서 모두 핵심 지표 → 비교). */
   function compareHtml(c){
     if (!c) return '';
     const sd = c.sameDays, pm = c.previousMonth, mo = c.monthly;
@@ -337,8 +338,11 @@
     const place = () => {
       if (!S.root || !c || S.month !== month || S.tab !== 'home') return;
       const host = S.root.getElementById('content');
-      if (!host || host.querySelector('#cmp-card') || !host.querySelector('.hero')) return;
-      host.querySelector('.hero').insertAdjacentHTML('afterend', compareHtml(c));
+      if (!host || host.querySelector('#cmp-card')) return;
+      /* 핵심 지표(#summary) 바로 아래 — 없으면(옛 코어·단순 화면) 히어로 아래에 둔다 */
+      const anchor = host.querySelector('#summary') || host.querySelector('.hero');
+      if (!anchor) return;
+      anchor.insertAdjacentHTML('afterend', compareHtml(c));
     };
     place();
     setTimeout(place, 500);
