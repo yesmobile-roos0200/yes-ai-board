@@ -1078,8 +1078,61 @@
   }
 
   /* ---------- 목록 ---------- */
-  /* 탭은 두 줄로 나눠 만든다 — 주요 화면(전체 글·결산·자료실·회선·일정) / 말머리.
-     2026-11-28: 펨코 모바일 스타일 칩 그리드로 바꿈 (flex-wrap · 둥근 칩). */
+  /* 2026-12-07 종훈 님 요청: 뽐뿌(PPOMPPU) 모바일 스타일
+     대시보드·전체 글에서는 ① 5열×2행 아이콘 그리드 ② 세로 구분선이 있는 말머리 탭 바를 쓰고,
+     자료실·회선·일정처럼 안쪽 화면에서는 기존 칩 메뉴판을 그대로 쓴다(접힘 상태).
+     그리드 아이콘은 모두 24px 모노톤 라인 SVG — 색은 CSS(currentColor)가 정한다. */
+  const PP_ICONS = {
+    list: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    archive: '<path d="M3.5 8h17v11.5h-17z"/><path d="M3.5 8 5 4.5h14L20.5 8"/><path d="M9.5 12h5"/>',
+    signal: '<path d="M5 19v-4.5M9.7 19V9.5M14.3 19V6M19 19v-8"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3.2v3.6M16 3.2v3.6"/>',
+    chart: '<path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+    briefcase: '<rect x="3" y="7.5" width="18" height="12" rx="2"/><path d="M8.5 7.5V5.5h7v2M3 12.5h18"/>',
+    user: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.9-3.4 3.7-5.2 7-5.2s6.1 1.8 7 5.2"/>',
+    receipt: '<path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6M9 12h6"/>',
+    doc: '<path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4M9.5 12h5M9.5 15.5h5"/>',
+    report: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 15.5v-3.5M12 15.5V9M16 15.5v-5"/>'
+  };
+  const PP_GRID = [
+    { key: 'all', label: '전체 글', icon: 'list' },
+    { key: 'archive', label: '자료실', icon: 'archive' },
+    { key: 'lines', label: '회선', icon: 'signal' },
+    { key: 'issues', label: '일정', icon: 'calendar' },
+    { key: 'monthly', label: '월간', icon: 'chart' },
+    { key: '업무', label: '업무', icon: 'briefcase' },
+    { key: '고객예약', label: '고객예약', icon: 'user' },
+    { key: '결산', label: '결산', icon: 'receipt' },
+    { key: '정책', label: '정책', icon: 'doc' },
+    { key: '리포트', label: '리포트', icon: 'report' }
+  ];
+
+  /* 그리드·탭에서 지금 자리 — 대시보드는 `전체 글`, 안쪽 화면은 그 화면, 목록은 고른 말머리 */
+  function ppOn(key) {
+    if (key === 'all') return state.view === 'dashboard' || (state.view === 'list' && state.category === ALL);
+    if (key === 'archive' || key === 'lines' || key === 'issues' || key === 'monthly') return state.view === key;
+    return state.view === 'list' && state.category === key;
+  }
+
+  function renderPpNav(gridEl, tabEl) {
+    gridEl.innerHTML = PP_GRID.map((d) => {
+      const on = ppOn(d.key);
+      return `<button type="button" class="pp-tile${on ? ' on' : ''}" data-nav="${esc(d.key)}" aria-pressed="${on}">
+          <span class="pp-tile-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${PP_ICONS[d.icon] || ''}</svg></span>
+          <span class="pp-tile-label">${esc(d.label)}</span>
+        </button>`;
+    }).join('');
+    tabEl.innerHTML = [{ key: ALL, label: '전체' }].concat(CATEGORIES.map((c) => ({ key: c, label: c }))).map((d) => {
+      const on = ppOn(d.key);
+      return `<button type="button" class="pp-tab${on ? ' on' : ''}" data-nav="${esc(d.key)}" role="tab" aria-selected="${on}">${esc(d.label)}</button>`;
+    }).join('');
+    /* 폰에서 탭이 넘칠 때 고른 탭이 가운데로 오게 (스크롤은 튀지 않게 즉시) */
+    const act = tabEl.querySelector('.pp-tab.on');
+    if (act && tabEl.scrollWidth > tabEl.clientWidth + 2) {
+      tabEl.scrollLeft = Math.max(0, act.offsetLeft - (tabEl.clientWidth - act.offsetWidth) / 2);
+    }
+  }
+
   function buildTabs() {
     /* 대시보드도 '전체 글' 탭을 켜 둔다 — 탭 줄에 선택된 자리가 없으면 비어 보인다 (2026-12-06) */
     const listOn = (state.view === 'list' && state.category === ALL) || state.view === 'dashboard';
@@ -1087,6 +1140,17 @@
     const linesOn = state.view === 'lines';
     const issOn = state.view === 'issues';
     const monOn = state.view === 'monthly';
+    /* 2026-12-07 뽐뿌 스타일: 대시보드·목록만 아이콘 그리드 + 탭 바. 나머지는 기존 칩 메뉴판 */
+    const pp = state.view === 'dashboard' || state.view === 'list';
+    const nav = $('#tabs');
+    if (nav) nav.classList.toggle('is-pp', pp);
+    const gridEl = $('#nav-grid');
+    const tabEl = $('#pp-tabs');
+    if (gridEl && tabEl) {
+      gridEl.hidden = !pp;
+      tabEl.hidden = !pp;
+      if (pp) renderPpNav(gridEl, tabEl);
+    }
     /* 2026-11-28 펨코 스타일: 윗줄 = 큰 기능(진한 강조 칩), 아랫줄 = 말머리(연한 테두리 칩) — 2026-11-29 S27 네이비 */
     const mainParts = [
       { key: 'all', label: '전체 글', on: listOn },
@@ -1102,6 +1166,8 @@
     const mainEl = $('#tabs-main');
     const catEl = $('#tabs-cats');
     if (mainEl && catEl) {
+      mainEl.hidden = pp;
+      catEl.hidden = pp;
       mainEl.innerHTML = mainParts.join('');
       catEl.innerHTML = catParts.join('');
     } else {
@@ -1199,27 +1265,43 @@
     return map;
   }
 
-  /* 목록 행 — 2026-12-06 종훈 님 요청: 네이버 뉴스 피드식
-     제목이 먼저 읽히고, 말머리·작성자·일시·댓글은 아래 한 줄에 작게.
-     고정 글은 제목 앞 '고정' 배지 하나만, 상태·기한은 메타 줄 끝에 가볍게.
-     결번 없이 글 번호는 맨 끝에 흐리게 둔다(AI가 '#154'로 부르는 번호). */
+  /* 공지·고정 글 — 탭 바로 아래 파란 `[공지]` 줄 (2026-12-07 뽐뿌 스타일)
+     고정 글과 제목이 `[공지]`로 시작하는 글을 위에 한 줄씩 두고, 같은 글은 피드에서 빼 중복을 막는다. */
+  function isNoticePost(p) {
+    return !!(p && (p.is_pinned || /^\s*\[공지\]/.test(String(p.title || ''))));
+  }
+
+  function renderNoticeStrip(list) {
+    const box = $('#notice-list');
+    if (!box) return;
+    box.hidden = !list.length;
+    box.innerHTML = list.map((p) => `<a class="pp-notice" href="#/p/${p.id}">
+        <span class="pp-notice-badge">공지</span>
+        <span class="pp-notice-title">${esc(stripTag(p.title) || p.title)}</span>
+      </a>`).join('');
+  }
+
+  /* 목록 행 — 2026-12-07 종훈 님 요청: 뽐뿌 피드식
+     1줄 = 제목(진한 검정) · 2줄 = 왼쪽 [말머리] 💬 N 작성자 배지 상태, 오른쪽 끝 작성일시.
+     글 번호(#154 — AI가 글을 부르는 번호)는 메타 줄에 아주 흐리게 남긴다. */
   function renderListRows(rows, actMap, sort) {
-    const html = rows.map((p) => {
+    const notices = rows.filter(isNoticePost).slice(0, 3);
+    const noticeIds = new Set(notices.map((p) => p.id));
+    renderNoticeStrip(notices);
+    const html = rows.filter((p) => !noticeIds.has(p.id)).map((p) => {
       const a = actMap.get(p.id) || {};
       const cmt = a.count || 0;
-      const commentLast = sort === 'act' && a.last && msOf(a.last) > msOf(p.created_at) ? a.last : null;
       const posted = fmtShort(p.created_at);
       return `<li class="feed-item${p.is_pinned ? ' is-pinned' : ''}">
         <a class="feed-link" href="#/p/${p.id}">
           <span class="feed-title">${p.is_pinned ? '<span class="feed-pin">고정</span>' : ''}${titleParts(p.title)}${nbHtml(p, a.list, cmt)}</span>
           <span class="feed-meta">
-            <span class="feed-cat">${esc(canonicalCategory(p.category))}</span>
-            ${p.author ? badge(p.author) : ''}
-            <span class="feed-time">${posted}</span>
-            ${commentLast ? `<span class="feed-act">최근 댓글 ${fmtShort(commentLast)}</span>` : ''}
+            <span class="feed-cat">[${esc(canonicalCategory(p.category))}]</span>
             ${cmt ? `<span class="feed-cmt">💬 ${cmt}</span>` : ''}
+            ${p.author ? badge(p.author) : ''}
             ${flagChips(p, { noOwner: true, noPriority: true })}
             <span class="feed-no">#${p.id}</span>
+            <span class="feed-time">${posted}</span>
           </span>
         </a>
       </li>`;
@@ -4326,8 +4408,9 @@
     $('#tabs').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-nav]');
       if (!btn) return;
-      /* 안쪽 화면에서 칩을 골랐으면 메뉴판을 다시 접어 본문을 넓게 본다 */
-      if (state.view !== 'dashboard') setNav(false);
+      /* 안쪽 화면에서 칩을 골랐으면 메뉴판을 다시 접어 본문을 넓게 본다.
+         2026-12-07: 대시보드·전체 글은 뽐뿌식 탭 바를 계속 보이게 둔다. */
+      if (state.view !== 'dashboard' && state.view !== 'list') setNav(false);
       const nav = btn.dataset.nav;
       const before = location.hash;
       if (nav === 'archive') {

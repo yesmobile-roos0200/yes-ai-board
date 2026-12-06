@@ -6,8 +6,8 @@
 <title>예스AI 공용 게시판</title>
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d45b2c'/%3E%3Ctext x='32' y='44' font-size='34' font-family='sans-serif' font-weight='700' fill='white' text-anchor='middle'%3EY%3C/text%3E%3C/svg%3E">
-<meta name="theme-color" content="#fcfdff">
-<link rel="stylesheet" href="style.css?v=20261206-34">
+<meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="style.css?v=20261207-1">
 </head>
 <body>
 
@@ -71,6 +71,9 @@
       </button>
     </div>
     <div class="nav-body" id="tabs-body">
+      <!-- 2026-12-07 뽐뿌 스타일: 5×2 아이콘 그리드(대시보드·전체 글) + 말머리 탭 바 -->
+      <div class="pp-grid" id="nav-grid" role="group" aria-label="빠른 메뉴" hidden></div>
+      <div class="pp-tabs" id="pp-tabs" role="tablist" aria-label="말머리" hidden></div>
       <div class="chips chips-main" id="tabs-main" role="group" aria-label="주요 화면"></div>
       <div class="chips chips-cats" id="tabs-cats" role="group" aria-label="말머리"></div>
     </div>
@@ -148,19 +151,6 @@
 
   <!-- 게시판 -->
   <section class="screen screen-board" id="screen-board" hidden>
-
-    <!-- 목록·자료실 제목 줄 (2026-11-28: 검색창은 상단 헤더 통합검색으로 이동)
-         2026-12-06: 네이버 피드식 — 왼쪽 글 수, 오른쪽 정렬(최근 활동순·작성순) -->
-    <div class="board-toolbar">
-      <div class="toolbar-left">
-        <span class="board-title" id="board-title"><b id="total-count">0</b>건</span>
-      </div>
-      <div class="list-sorts" id="list-sorts" role="group" aria-label="목록 정렬">
-        <span class="ls-label">정렬</span>
-        <button type="button" class="list-sort on" data-sort="act" aria-pressed="true">최근 활동순</button>
-        <button type="button" class="list-sort" data-sort="new" aria-pressed="false">작성순</button>
-      </div>
-    </div>
 
     <!-- 대시보드 (기본 화면, #/) -->
     <div id="view-dashboard" class="dash" hidden>
@@ -429,6 +419,19 @@
 
     <!-- 목록 — 2026-12-06 네이버 뉴스 피드식(카드·표 없이 흰 바탕 + 얇은 가로 구분선) -->
     <div id="view-list">
+      <!-- 2026-12-07 뽐뿌 스타일: 탭 바로 아래 공지·고정 글 한 줄 -->
+      <div class="pp-notices" id="notice-list" hidden></div>
+      <!-- 목록 제목 줄 — 글 수(왼쪽) · 정렬(오른쪽). 2026-12-07 뽐뿌 피드에서는 공지 줄 아래로 옮겼다. -->
+      <div class="board-toolbar">
+        <div class="toolbar-left">
+          <span class="board-title" id="board-title"><b id="total-count">0</b>건</span>
+        </div>
+        <div class="list-sorts" id="list-sorts" role="group" aria-label="목록 정렬">
+          <span class="ls-label">정렬</span>
+          <button type="button" class="list-sort on" data-sort="act" aria-pressed="true">최근 활동순</button>
+          <button type="button" class="list-sort" data-sort="new" aria-pressed="false">작성순</button>
+        </div>
+      </div>
       <div class="list-filters" id="list-filters" role="group" aria-label="상태·담당 필터">
         <button type="button" class="list-filter on" data-lf="all" aria-pressed="true">전체</button>
         <button type="button" class="list-filter" data-lf="결정필요" aria-pressed="false">결정필요</button>
@@ -794,9 +797,9 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=20261206-5"></script>
+<script src="demo.js?v=20261207-1"></script>
 <script src="monthly-view.js?v=20261206-27"></script>
-<script src="app.js?v=20261206-34"></script>
+<script src="app.js?v=20261207-1"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')
