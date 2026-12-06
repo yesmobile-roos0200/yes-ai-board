@@ -456,6 +456,11 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 .md-c-hex{font-weight:600}
 .md-c-hl{background:#fef08a;padding:1px 4px;border-radius:4px;color:#111827}
 .md-table .md-c-hl{padding:0 3px}
+/* 글자 크기 (2026-12-06 추가) — `{sm:...}` `{lg:...}` `{xl:...}` */
+.md-sz-sm{font-size:.86em}
+.md-sz-lg{font-size:1.18em;font-weight:600}
+.md-sz-xl{font-size:1.38em;font-weight:700;line-height:1.45}
+.md-table .md-sz-xl{line-height:1.35}
 .post-body a{word-break:break-all}
 .post-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line-soft);padding-top:14px;flex-wrap:wrap}
 .post-foot-left,.post-foot-right{display:flex;gap:6px}

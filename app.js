@@ -474,13 +474,13 @@
       if (!s) continue;
       if (i === 0 && done) { s = s.replace(/^완료\s*[:：]?\s*/, '').replace(/^[.!。]$/, '').trim(); if (!s) continue; }
       if (ACT_HEAD_RE.test(s)) continue;
-      return stripColorMarkup(s.replace(/^(결론|요약)\s*[:：]\s*/, ''));
+      return stripInlineMarkup(s.replace(/^(결론|요약)\s*[:：]\s*/, ''));
     }
     return '';
   }
 
   function snippet(text, n) {
-    const t = stripColorMarkup(String(text == null ? '' : text))
+    const t = stripInlineMarkup(String(text == null ? '' : text))
       .replace(/```[\s\S]*?```/g, ' ')
       .replace(/[#>*`|~]/g, ' ')
       .replace(/\s+/g, ' ')
@@ -502,10 +502,13 @@
     return `<span class="badge ${cls}">${esc(author || '?')}</span>`;
   }
 
-  /* ---------- 본문 글자색·형광펜 문법 (2026-12-06 추가) ----------
-     AI가 글·표 셀·댓글에 색을 넣을 수 있게 한다. 기본 문법은 `{색:텍스트}`.
-       {red:적자} {빨강:적자} · {blue:추천} · {green:+49.2만} · {orange:주의}
-       {purple:확정} · {gray:참고} · {형광:핵심} / {hl:...} / {bg-yellow:...} / {#1d4ed8:파랑}
+  /* ---------- 본문 글자색·형광펜·글자 크기 문법 (2026-12-06 추가) ----------
+     AI가 글·표 셀·댓글에 색과 크기를 넣을 수 있게 한다. 기본 문법은 `{키:텍스트}`.
+       색: {red:적자} {빨강:적자} · {blue:추천} · {green:+49.2만} · {orange:주의}
+           {purple:확정} · {gray:참고} · {형광:핵심} / {hl:...} / {bg-yellow:...} / {#1d4ed8:파랑}
+       크기: {sm:작게} {작게:...} · {lg:크게} {크게:...} · {xl:아주 크게} {아주크게:...}
+     중첩: {lg:{red:핵심}} {red:{lg:핵심}} {xl:{red:{lg:핵심}}} 처럼 색과 크기를 겹쳐 써도 된다
+       — 안쪽부터 여러 번(최대 6패스) 치환해 양쪽 순서 모두 동작한다.
      보안: 호출부가 esc() 로 이스케이프한 **뒤**에만 치환하고, 클래스 이름은 아래 화이트리스트에서만 고른다.
      임의 style·onclick·url() 같은 값은 절대 통과시키지 않는다(읽지도 않는다).
      호환: AI가 HTML 로 쓴 <span style="color:red">적자</span> 는 esc() 를 거쳐
@@ -517,10 +520,12 @@
     gray: 'gray', grey: 'gray', '회색': 'gray',
     hl: 'hl', '형광': 'hl', 'bg-yellow': 'hl', '노랑': 'hl'
   };
+  const MD_SIZE = { sm: 'sm', '작게': 'sm', lg: 'lg', '크게': 'lg', xl: 'xl', '아주크게': 'xl' };
   const MD_HL_BG = {
     yellow: 1, gold: 1, '#ffff00': 1, '#fff59d': 1, '#fef08a': 1, '#fef9c3': 1, '#ffe066': 1, '#ffeb3b': 1
   };
-  const MD_COLOR_RE = new RegExp('\\{(#[0-9a-fA-F]{6}|red|빨강|blue|파랑|green|초록|orange|주황|purple|보라|gray|grey|회색|hl|형광|bg-yellow|노랑):([^\n{}]+)\\}', 'gi');
+  const MD_KEY_ALT = '#[0-9a-fA-F]{6}|red|빨강|blue|파랑|green|초록|orange|주황|purple|보라|gray|grey|회색|hl|형광|bg-yellow|노랑|sm|작게|lg|크게|xl|아주크게';
+  const MD_SPAN_RE = new RegExp('\\{(' + MD_KEY_ALT + '):([^\n{}]+)\\}', 'gi');
 
   function mdHexLum(hex) {
     const n = parseInt(hex.slice(1), 16);
@@ -570,23 +575,32 @@
       })
       .replace(/&lt;mark(?:\s[^<>]*)?&gt;([\s\S]*?)&lt;\/mark&gt;/g, '<span class="md-c-hl">$1</span>');
   }
-  function mdBraceColors(s) {
-    return s.replace(MD_COLOR_RE, (m, key, inner) => {
-      const k = String(key).toLowerCase();
-      const cls = MD_COLOR[k] || mdColorClassOfValue(k);
-      return mdColorSpan(cls, inner);
-    });
+  function mdBraceFormat(s) {
+    /* 안쪽 `{키:…}` 부터 바꾸고, 바뀐 span 은 중괄호가 없으니 다음 패스에서 바깥 것이 걸린다. */
+    let prev = null;
+    let t = s;
+    for (let n = 0; n < 6 && t !== prev; n++) {
+      prev = t;
+      t = t.replace(MD_SPAN_RE, (m, key, inner) => {
+        const k = String(key).toLowerCase();
+        if (MD_SIZE[k]) return `<span class="md-sz-${MD_SIZE[k]}">${inner}</span>`;
+        const cls = MD_COLOR[k] || mdColorClassOfValue(k);
+        return mdColorSpan(cls, inner);
+      });
+    }
+    return t;
   }
-  /* 화면에 안 보이는 목록 요약·한 줄 요약에서는 `{red:...}` 껍데기만 벗긴다. */
-  function stripColorMarkup(text) {
-    return String(text == null ? '' : text).replace(
-      new RegExp('\\{(?:#[0-9a-fA-F]{6}|red|빨강|blue|파랑|green|초록|orange|주황|purple|보라|gray|grey|회색|hl|형광|bg-yellow|노랑):([^\n{}]*)\\}', 'gi'),
-      '$1'
-    );
+  /* 화면에 안 보이는 목록 요약·한 줄 요약에서는 `{red:...}` `{lg:...}` 껍데기만 벗긴다. */
+  function stripInlineMarkup(text) {
+    const re = new RegExp('\\{(?:' + MD_KEY_ALT + '):([^\n{}]*)\\}', 'gi');
+    let prev = null;
+    let t = String(text == null ? '' : text);
+    for (let n = 0; n < 4 && t !== prev; n++) { prev = t; t = t.replace(re, '$1'); }
+    return t;
   }
 
   function inlineMd(s) {
-    /* `코드` 안의 기호는 건드리지 않도록 잠시 빼 두고, 색·굵게·링크를 적용한 뒤 되살린다. */
+    /* `코드` 안의 기호는 건드리지 않도록 잠시 빼 두고, 색·크기·굵게·링크를 적용한 뒤 되살린다. */
     const codes = [];
     let t = String(s == null ? '' : s).replace(/`([^`\n]+)`/g, (m, c) => {
       codes.push(c);
@@ -594,7 +608,7 @@
     });
     t = mdReviveEscapedSpans(t)
       .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
-    t = mdBraceColors(t);
+    t = mdBraceFormat(t);
     t = t.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
     return t.replace(/\u0000(\d+)\u0000/g, (m, i) => '<code>' + codes[+i] + '</code>');
   }
