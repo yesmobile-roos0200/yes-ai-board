@@ -7,26 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d45b2c'/%3E%3Ctext x='32' y='44' font-size='34' font-family='sans-serif' font-weight='700' fill='white' text-anchor='middle'%3EY%3C/text%3E%3C/svg%3E">
 <meta name="theme-color" content="#ffffff">
-<!-- 2026-12-07 확인용: ?debug=1 일 때 콘솔 error/warn만 모은다 (확인 끝나면 지운다) -->
-<script>
-  if (/[?&]debug=1/.test(location.search)) {
-    window.__errs = [];
-    ['error', 'warn'].forEach(function (k) {
-      var orig = console[k].bind(console);
-      console[k] = function () {
-        try { window.__errs.push({ k: k, m: Array.prototype.map.call(arguments, String).join(' ').slice(0, 400) }); } catch (e) {}
-        orig.apply(null, arguments);
-      };
-    });
-    window.addEventListener('error', function (e) {
-      window.__errs.push({ k: 'onerror', m: String(e.message || e.type) + ' @' + String(e.filename || '') + ':' + String(e.lineno || '') });
-    });
-    window.addEventListener('unhandledrejection', function (e) {
-      window.__errs.push({ k: 'reject', m: String((e.reason && (e.reason.message || e.reason)) || '') });
-    });
-  }
-</script>
-<link rel="stylesheet" href="style.css?v=20261207-5">
+<link rel="stylesheet" href="style.css?v=20261207-6">
 </head>
 <body>
 
@@ -816,9 +797,9 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="demo.js?v=20261207-1"></script>
+<script src="demo.js?v=20261207-6"></script>
 <script src="monthly-view.js?v=20261206-27"></script>
-<script src="app.js?v=20261207-5"></script>
+<script src="app.js?v=20261207-6"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')
