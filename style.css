@@ -2104,3 +2104,10 @@ body.is-monthly-view{background:#f4f6fa}
 .feed-title,.fresh-title,.pulse-title,.key-title,.rule-title,.act-title,.area-title,.area-summary-text,.kg-slim-title{
   word-break:keep-all;overflow-wrap:anywhere;
 }
+
+/* 390에서는 메타 줄을 한 줄로 — 댓글 시각은 접고 개수만 (2026-12-06) */
+@media (max-width:720px){
+  .feed-meta{row-gap:4px}
+  .feed-act{display:none}
+  .feed-meta .flag{height:18px;font-size:10.2px;padding:0 6px}
+}
