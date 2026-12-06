@@ -9,7 +9,7 @@
      월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav). */
 (() => {
   'use strict';
-  const VER = '20261206-22';
+  const VER = '20261206-23';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null };
 
@@ -767,7 +767,7 @@
   function loadingHtml(t){ return '<div class="loading"><div class="spinner"></div><div>' + escapeHtml(t || '대시보드 불러오는 중') + '</div></div>'; }
 
   /* ---------- [입력] 10초 메모 (2026-12-05, 종훈 승인 #124) ----------
-     이번 달 후불 개통·현금지출을 '더하기'만 한다. 저장은 기존 월간 시트 저장 함수로만(중계 웹앱 → 월간 웹앱), 저장 뒤 바로 DB 복사. */
+     이번 달 후불 개통·현금지출을 '더하기'만 한다. 후불 개통·지출·고정비는 Supabase에 먼저 저장하고 1분 거울이 시트에 옮긴다. */
   const INPUT_API = 'https://script.google.com/macros/s/AKfycbwOiL-xv6WhMAZVY0dTYFu7iel3BC6hkzr6xfxvxEu4rprUi-HW_2uKU0pcoRcSxC63/exec';
   const EXP_CATS = [
     { t: '식대', s: '중고판매_월간', f: '식대' },
@@ -780,7 +780,7 @@
   /* 2026-12-06 1단계: 고정비·변동지출은 Supabase에 먼저 저장(DB-first)하고 1분 거울이 시트에 옮긴다.
      - monthly_input_state(로그인 멤버) = 지금 값·프리필·대기 건수·즉시 재계산 손익
      - monthly_input_apply = 저장(요청번호 중복 방지·이번 달만), 실패하면 기존 중계 경로로 넘어간다
-     - 후불 개통(판매댓수·순이익세후)은 2단계라 아직 기존 경로(INPUT_API)를 쓴다 */
+     - 후불 개통(판매댓수·순이익세후)도 2단계에서 같은 DB 경로(postpaid_add)로 더한다 */
   const IN = { cat: 0, busy: false, msg: '', err: '', dbi: null };
   async function inputRpc_(fn, args){
     const { data } = await S.db.auth.getSession();
@@ -960,7 +960,7 @@
 
   function renderInput(){
     const m = curMonth(), mm = Number(m.slice(5, 7));
-    const ppN = curInputVal('후불판매_월간', '판매댓수'), ppW = curInputVal('후불판매_월간', '순이익세후');
+    const ppNow = postpaidNow_(), ppN = ppNow.n, ppW = ppNow.w;
     const chips = EXP_CATS.map((c, i) => '<button type="button" class="in-chip' + (i === IN.cat ? ' on' : '') + '" data-cat="' + i + '" aria-pressed="' + (i === IN.cat) + '">' + c.t + '</button>').join('');
     const sums = EXP_CATS.map(c => ({ t: c.t, v: dbiExpenseAmount_(c) })).filter(x => x.v).map(x => '<span>' + x.t + ' ' + formatWonClient_(x.v) + '</span>').join('');
     /* 이번 달 변동지출 합계는 입력 상태의 재계산값(monthly_calc totals.variable)을 쓴다 — 종합 탭의 `변동지출`과 같은 숫자 */
@@ -978,7 +978,7 @@
         '<div class="in-chips">' + chips + '</div>' +
         '<div class="in-row"><input id="in-ex-w" class="in-money" inputmode="numeric" placeholder="지출 금액" aria-label="지출 금액" autocomplete="off">' +
         '<button type="button" class="in-go" id="in-ex-go">더하기</button></div>' +
-        (sums ? '<div class="in-sums">' + sums + '</div>' : '') + '</section>' +
+        (sums ? '<div class="in-sums">' + sums + '</div>' : '<div class="in-none">이번 달 입력 없음 · 케이스·부자재는 예스물류가 넣어</div>') + '</section>' +
       fixedHtmlV58_() +
       (mirror ? '<div class="in-mirror page' + (mirrorPending ? ' pending' : '') + '"><span>' + escapeHtml(mirror) + '</span></div>' : '') +
       '<div class="in-msg' + (IN.err ? ' err' : '') + '" id="in-msg"' + (IN.msg || IN.err ? '' : ' hidden') + '>' + escapeHtml(IN.err || IN.msg) + '</div>');
@@ -1003,6 +1003,16 @@
   }
   function showInMsg(msg, err){ IN.msg = msg || ''; IN.err = err || ''; const el = S.root && S.root.getElementById('in-msg'); if (el) { el.textContent = IN.err || IN.msg; el.className = 'in-msg' + (IN.err ? ' err' : ''); el.hidden = !(IN.err || IN.msg); } }
   function isExpenseAdd_(adds){ return adds.length>0 && adds.every(a => EXP_CATS.some(c => c.s===a.sourceSheet && c.f===a.sourceField)); }
+  function isPostpaidAdd_(adds){ return adds.length>0 && adds.every(a => a.sourceSheet==='후불판매_월간' && (a.sourceField==='판매댓수' || a.sourceField==='순이익세후')); }
+  /* 후불 개통 현재값: DB 상태(monthly_input_state.postpaid)를 먼저 보고, 없으면 시트 복사본을 쓴다 */
+  function postpaidNow_(){
+    const st = IN.dbi && IN.dbi.state;
+    if (st && Array.isArray(st.postpaid)) {
+      const c = st.postpaid.find(x => x.sourceField === '판매댓수'), w = st.postpaid.find(x => x.sourceField === '순이익세후');
+      if (c || w) return { n: Number((c && c.amount) || 0), w: Number((w && w.amount) || 0) };
+    }
+    return { n: curInputVal('후불판매_월간', '판매댓수'), w: curInputVal('후불판매_월간', '순이익세후') };
+  }
   async function sendInput(adds, label){
     if (IN.busy) return;
     setInputBusyV58_(true); showInMsg('', '');
@@ -1020,6 +1030,25 @@
         showInMsg('', (e && e.message) || String(e));
       }
       return;
+    }
+    if (isPostpaidAdd_(adds)) {
+      let dbErr = null, dbOk = false;
+      try {
+        const reqId = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+        const j = await inputRpc_('monthly_input_apply', { p: { month: curMonth(), kind: 'postpaid_add', req_id: reqId,
+          adds: adds.map(a => ({ sourceSheet: a.sourceSheet, sourceField: a.sourceField, amount: a.amount })) } });
+        if (!j || j.status !== 'success') throw Error((j && j.message) || '저장 실패');
+        if (j.state) IN.dbi = { state: j.state, at: Date.now() };
+        IN.msg = '더했어: ' + label + ' ' + dbiPendingText_(); IN.err = '';
+        dbOk = true;
+      } catch (e) { dbErr = e; }
+      if (dbOk) { setInputBusyV58_(false); if (S.tab === 'input') renderInput(); await load(true); return; }
+      /* 함수가 아직 없거나 권한이 없을 때만 기존 중계로 폴백한다.
+         응답을 못 받은 경우(네트워크)는 이미 더해졌을 수 있어 중계로 다시 보내지 않는다. */
+      const dm = String((dbErr && dbErr.message) || dbErr || '');
+      if (!/could not find|does not exist|not allowed|permission|schema cache|function/i.test(dm)) {
+        setInputBusyV58_(false); showInMsg('', dm || '저장 실패'); return;
+      }
     }
     try {
       const { data } = await S.db.auth.getSession();
