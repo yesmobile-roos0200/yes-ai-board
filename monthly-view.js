@@ -799,6 +799,14 @@
     if (lm) { const k = kst(lm); return '· 시트 반영됨 ' + k.hh + ':' + k.mi; }
     return '';
   }
+  function mirrorStatusText_(){
+    const st = IN.dbi && IN.dbi.state; if (!st) return '';
+    const p = Number(st.pending || 0);
+    const lm = st.last_mirrored_at ? toDate(st.last_mirrored_at) : null;
+    if (p > 0) return '시트 반영 대기 ' + p + '건' + (lm ? ' · 최근 ' + kst(lm).hh + ':' + kst(lm).mi : '');
+    if (lm) return '시트 반영됨 · 최근 ' + kst(lm).hh + ':' + kst(lm).mi;
+    return '시트 반영 대기 없음';
+  }
   function dbiExpenseAmount_(c){
     const st = IN.dbi && IN.dbi.state;
     if (st && Array.isArray(st.expenses)) {
@@ -955,7 +963,7 @@
         '<div class="in-row"><input id="in-ex-w" class="in-money" inputmode="numeric" placeholder="금액" autocomplete="off"></div>' +
         '<button type="button" class="in-go" id="in-ex-go">더하기</button>' +
         (sums ? '<div class="in-sums">' + sums + '</div>' : '') +
-        (IN.dbi && IN.dbi.state ? '<div class="in-mirror">' + escapeHtml((Number(IN.dbi.state.pending || 0) > 0 ? '시트 반영 대기 ' + IN.dbi.state.pending + '건' : '시트 반영됨') + (IN.dbi.state.last_mirrored_at ? ' · 최근 ' + (() => { const k = kst(toDate(IN.dbi.state.last_mirrored_at)); return k.hh + ':' + k.mi; })() : '')) + '</div>' : '') + '</section>' +
+        (IN.dbi && IN.dbi.state ? '<div class="in-mirror">' + escapeHtml(mirrorStatusText_()) + '</div>' : '') + '</section>' +
       fixedHtmlV58_() +
       '<div class="in-msg' + (IN.err ? ' err' : '') + '" id="in-msg"' + (IN.msg || IN.err ? '' : ' hidden') + '>' + escapeHtml(IN.err || IN.msg) + '</div>');
     const R = S.root, $i = (id) => R.getElementById(id);
