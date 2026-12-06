@@ -1744,8 +1744,6 @@
     if (kp.pinned.length) keyHtml += kp.pinned.map((p) => fullRow(p)).join('');
     if (kp.mine.length) {
       keyHtml += `<li class="kg kg-mine"><div class="kg-head">종훈 님 차례 <b>${kp.mine.length}</b></div><ul class="kg-list">${kp.mine.map((p) => fullRow(p, mineReason(p, byPost), decideBarHtml(p, byPost.get(p.id), true))).join('')}</ul></li>`;
-    } else {
-      keyHtml += '<li class="kg kg-clear">지금 종훈 님이 할 일은 없어요</li>';
     }
     if (kp.doing.length) {
       keyHtml += `<li class="kg kg-doing"><div class="kg-head">AI 진행 중 <b>${kp.doing.length}</b></div><ul class="kg-list">${kp.doing.slice(0, KEY_DOING_SHOW).map(slimRow).join('')}</ul>${kp.doing.length > KEY_DOING_SHOW ? `<a class="kg-more" href="#/list">+${kp.doing.length - KEY_DOING_SHOW}건 더 · 전체 글</a>` : ''}</li>`;
@@ -1755,8 +1753,11 @@
     }
     $('#dash-todo-list').innerHTML = keyHtml;
     $('#dash-todo-list').hidden = !keyHtml;
-    $('#dash-todo-empty').hidden = !!keyHtml;
-    $('#dash-todo-empty').textContent = '아직 글이 없습니다.';
+    $('#dash-todo-empty').hidden = true;
+    /* 2026-12-07 종훈 님 지시: `내 결정·확인 필요`는 종훈 님이 할 일이 있을 때만 보여 준다 —
+       0건이면 빈 칸·`없음` 안내 없이 섹션 자체를 숨긴다. */
+    const todoBox = $('#dash-todo');
+    if (todoBox) todoBox.hidden = kp.mine.length === 0;
 
     /* ① 오늘 매장 한눈에 — 2026-12-01 두 번째 개편: 맨 위(1번)·최대 5건.
        작성자마다 최신 본업 글 1건 → 모자라면 최신순 보충(개발·개인·공지 글은 뺀다).
@@ -1945,6 +1946,14 @@
     $('#dash-personal-list').hidden = !state.personalOpen;
     pt.setAttribute('aria-expanded', String(!!state.personalOpen));
     pt.textContent = `${state.personalOpen ? '접기' : '개인 활동 보기'} (${personal.length}건)`;
+
+    /* 섹션 번호 — 숨긴 칸(내 결정 필요·개발)이 있으면 보이는 칸만 1·2·3… 으로 다시 매긴다 (2026-12-07) */
+    let secNo = 0;
+    $$('#view-dashboard .dash-block').forEach((sec) => {
+      if (sec.hidden) return;
+      const n = sec.querySelector('.dash-num');
+      if (n && !n.classList.contains('dash-num-hot')) n.textContent = String(++secNo);
+    });
 
     $('#dash-foot-text').textContent = `기준 ${fmtFull(d.at.toISOString())} · 글 ${posts.length}건 · 댓글 ${d.cmts.length}건`;
   }

@@ -2315,3 +2315,6 @@ body:not(.is-monthly-view) #tabs.is-pp .navband-top{display:none}
   .pp-cat{height:28px;max-width:104px;margin-right:10px;font-size:12px}
   .btn-top-search{width:29px;height:29px}
 }
+
+/* 2026-12-07 종훈 님 지시: 숨긴 대시보드 칸(내 결정 필요 등) 다음 칸은 위 띠 없이 이어지게 */
+#view-dashboard .dash-block[hidden]+.dash-block{border-top:0}
