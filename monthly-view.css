@@ -2026,6 +2026,7 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
 /* 넓은 화면: 위 두 카드는 한 줄에, 고정비는 두 칸 폭을 다 쓰고 7칸을 2열로 나눈다.
    저장 줄은 오른쪽으로 모아 폭 1,000px짜리 버튼이 되지 않게 한다. */
 @media (min-width:760px){
+  .safe > .in-card{align-self:start}
   .safe > .fixed-card{grid-column:1 / -1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:26px;row-gap:0;align-items:start}
   .safe > .fixed-card > .section-head,
   .safe > .fixed-card > .fixed-note,
