@@ -12,7 +12,7 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261206-25';
+  const VER = '20261206-26';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
@@ -1223,7 +1223,7 @@
       (CL.err && st ? '<div class="mg-msg err">' + escapeHtml(CL.err) + '</div>' : '') + '</section>' +
       '<section class="section in-card mg-card"><div class="section-head"><div class="section-title">마감 기록</div><div class="in-sum">' + (rows ? list.length + '개월' : '없음') + '</div></div>' +
       (rows ? '<div class="mg-list">' + rows + '</div>' : '<div class="mg-note">아직 마감 기록이 없어.</div>') + '</section>' +
-      '<div class="mg-help">마감한 달은 고정돼. 값을 고치하려면 마감을 풀고 고친 뒤 다시 마감해. 시트 쪽 마감(월초 자동 기록)은 세무자료로 그대로 남아. 종합·손익은 이제 DB 계산으로 바로 반영돼.</div>';
+      '<div class="mg-help">마감한 달은 고정돼. 값을 고치려면 마감을 풀고 고친 뒤 다시 마감해. 시트 쪽 마감(월초 자동 기록)은 세무자료로 그대로 남아. 종합·손익은 이제 DB 계산으로 바로 반영돼.</div>';
   }
   function renderManage(){
     if (S.month !== CL.month) { CL.loaded = false; CL.state = null; CL.list = null; CL.msg = ''; CL.err = ''; CL.mode = ''; CL.reason = ''; CL.month = S.month; }
