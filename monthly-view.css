@@ -2065,3 +2065,6 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
 }
 /* 한글 단어가 줄끝에서 쪼개지지 않게 (동기화 → 동/기화) — 종합 히어로·중고 요약 줄 */
 .hero-meta,.used-profit-sub{word-break:keep-all}
+/* 지난달 화면에서 [입력] 탭을 열 때 안내 한 줄 */
+.in-hint{margin:0 0 10px;padding:10px 12px;border-radius:14px;background:var(--warm);border:1px solid var(--line);color:var(--text2);font-size:12px;font-weight:750;line-height:1.45;word-break:keep-all}
+@media (min-width:760px){.safe > .in-hint{grid-column:1 / -1;margin:0}}

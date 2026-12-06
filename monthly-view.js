@@ -9,7 +9,7 @@
      월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav). */
 (() => {
   'use strict';
-  const VER = '20261206-19';
+  const VER = '20261206-20';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null };
 
@@ -858,7 +858,8 @@
       const it=FI.form&&FI.form.items.find(x=>x.sourceField===f);
       const tag=!it?'':(it.prefilled?'<small class="prefill" title="지난달 '+escapeAttr(it.sourceMonth)+' 값으로 채움">지난달</small>':((it.currentValue===''||it.currentValue===null)?'<small>입력 전</small>':''));
       const value=FI.draft&&FI.draft[f]!==undefined?FI.draft[f]:'';
-      return '<label class="fixed-row"><span class="fixed-label">'+escapeHtml(f)+tag+'</span><span class="fixed-value"><input class="in-money fixed-money" data-fixed-field="'+escapeAttr(f)+'" aria-label="고정비 '+escapeAttr(f)+'" inputmode="numeric" autocomplete="off" placeholder="금액" value="'+escapeAttr(value)+'"'+(disabled?' disabled':'')+'><span>원</span></span></label>';
+      const shown=value===''?'':Number(String(value).replace(/[^0-9]/g,'')||0).toLocaleString('ko-KR');
+      return '<label class="fixed-row"><span class="fixed-label">'+escapeHtml(f)+tag+'</span><span class="fixed-value"><input class="in-money fixed-money" data-fixed-field="'+escapeAttr(f)+'" aria-label="고정비 '+escapeAttr(f)+'" inputmode="numeric" autocomplete="off" placeholder="금액" value="'+escapeAttr(shown)+'"'+(disabled?' disabled':'')+'><span>원</span></span></label>';
     }).join('');
     return '<section class="section in-card fixed-card"><div class="section-head"><div class="section-title">고정비용</div><div class="in-sum" id="fixed-total">합계 '+formatWonClient_(fixedTotalV58_())+'</div></div>'+rows+
       '<div class="fixed-note">빈칸만 지난달 값으로 채웠어 · 저장하면 바로 반영, 시트에는 1분 안에</div>'+
@@ -947,7 +948,9 @@
     const R=S.root;
     R.querySelectorAll('[data-fixed-field]').forEach(el=>el.addEventListener('input',()=>{
       if(IN.busy)return;
-      if(!FI.draft)FI.draft={};FI.draft[el.dataset.fixedField]=el.value;
+      const digits=el.value.replace(/[^0-9]/g,''), shown=digits?Number(digits).toLocaleString('ko-KR'):'';
+      if(el.value!==shown)el.value=shown;
+      if(!FI.draft)FI.draft={};FI.draft[el.dataset.fixedField]=shown;
       const total=R.getElementById('fixed-total');if(total)total.textContent='합계 '+formatWonClient_(fixedTotalV58_());
     }));
     R.getElementById('fixed-save').addEventListener('click',saveFixedV58_);
@@ -964,7 +967,9 @@
     const exTotal = (() => { const t = IN.dbi && IN.dbi.state && IN.dbi.state.totals; const v = t ? Number(String(t.variable === undefined || t.variable === null ? '' : t.variable).replace(/,/g, '')) : NaN; return Number.isFinite(v) ? Math.abs(v) : 0; })();
     const mirror = IN.dbi && IN.dbi.state ? mirrorStatusText_() : '';
     const mirrorPending = !!(IN.dbi && IN.dbi.state && Number(IN.dbi.state.pending || 0) > 0);
+    const pastHint = (S.month && S.month !== m) ? '<div class="in-hint">' + escapeHtml(S.month) + ' 화면이야 · 입력은 항상 이번 달(' + mm + '월)에 들어가</div>' : '';
     paint(
+      pastHint +
       '<section class="section in-card"><div class="section-head"><div class="section-title">후불 개통</div><div class="in-sum">' + mm + '월 ' + ppN + '대 · ' + formatWonClient_(ppW) + '</div></div>' +
         '<div class="in-row"><div class="in-step"><button type="button" class="in-stepb" data-step="-1" aria-label="한 대 빼기">−</button><span id="in-pp-n">1</span><em>대</em><button type="button" class="in-stepb" data-step="1" aria-label="한 대 더하기">+</button></div>' +
         '<input id="in-pp-w" class="in-money" inputmode="numeric" placeholder="세후 순이익" aria-label="후불 개통 세후 순이익" autocomplete="off">' +
