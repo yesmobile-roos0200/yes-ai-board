@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>390 확인용 틀 (확인 후 삭제)</title>
+<style>
+  html,body{margin:0;padding:0;background:#8a8f99}
+  iframe{display:block;width:390px;height:844px;border:0;background:#fff}
+</style>
+</head>
+<body>
+<iframe id="f" title="390 확인"></iframe>
+<script>
+  /* 임시 확인용 — 390×844 뷰포트 안에서 게시판을 연다. 확인 끝나면 이 파일은 지운다.
+     ?to=archive|lines|issues|monthly|list 로 첫 화면, ?y= 로 안쪽 스크롤. */
+  var q = new URLSearchParams(location.search);
+  var map = { archive: '#/archive', lines: '#/lines', issues: '#/issues', monthly: '#/monthly', list: '#/list', dash: '#/' };
+  var hash = map[q.get('to')] || '#/';
+  var f = document.getElementById('f');
+  f.addEventListener('load', function(){
+    try {
+      var d = f.contentDocument, s = d.createElement('style');
+      s.textContent = 'html::-webkit-scrollbar{width:0;height:0}html{scrollbar-width:none}';
+      d.head.appendChild(s);
+      var y = Number(q.get('y') || 0);
+      if (y) f.contentWindow.scrollTo(0, y);
+    } catch (e) {}
+  });
+  f.src = 'verify-top-20261207.html?cb=' + Date.now() + hash;
+</script>
+</body>
+</html>

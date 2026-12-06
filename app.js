@@ -1003,7 +1003,8 @@
     if (hide) return;
     /* 2026-12-06: 전체 글 목록에서도 네이버식 탭 줄을 펼쳐 둔다(말머리 탭이 바로 보이게)
        2026-12-07: 월간도 상단 기본틀(5×2 그리드 + 소제목 탭)을 펼쳐 둔다 */
-    setNav(state.view === 'dashboard' || state.view === 'list' || state.view === 'monthly');
+    setNav(state.view === 'dashboard' || state.view === 'list' || state.view === 'monthly' ||
+      state.view === 'archive' || state.view === 'lines' || state.view === 'issues');
   }
 
   /* 월간 화면 전용 상단 바 조각 — 연월 선택기(`‹ 2026-12 ›`) 자리만 보이거나 숨긴다.
@@ -1218,18 +1219,30 @@
     const linesOn = state.view === 'lines';
     const issOn = state.view === 'issues';
     const monOn = state.view === 'monthly';
-    /* 2026-12-07 뽐뿌 스타일: 대시보드·목록은 아이콘 그리드 + 3탭, 나머지는 기존 칩 메뉴판.
-       2026-12-07 (2) 종훈 님 지시: 월간도 같은 상단 기본틀을 쓴다 — 그리드를 그대로 두고,
-       그 아래 3탭 자리에 월간 소제목 탭(종합·중고·손익·+ 입력·관리)을 놓는다. */
-    const pp = state.view === 'dashboard' || state.view === 'list' || monOn;
+    /* 2026-12-07 (2) 종훈 님 지시: 자료실·회선·일정도 월간과 같은 상단 기본틀을 쓴다 —
+       그리드를 그대로 두고, 그 아래 소제목 줄에 그 화면의 탭·필터를 놓는다. */
+    const ppList = state.view === 'dashboard' || state.view === 'list';
+    const pp = ppList || monOn || archOn || linesOn || issOn;
+    /* 2026-12-07: 모든 화면이 같은 상단 기본틀(5×2 그리드)을 쓰고, 그 아래 줄에 화면별 소제목·필터를 놓는다.
+       대시보드·전체 글 = 3탭(전체·결정필요·최신글) / 월간 = 종합·중고·손익·+입력·관리 /
+       자료실·회선·일정 = 그 화면의 탭·필터. 옛 칩 메뉴판(#tabs-main·#tabs-cats)은 이제 쓰지 않는다. */
     const nav = $('#tabs');
-    if (nav) nav.classList.toggle('is-pp', pp);
+    if (nav) {
+      nav.classList.toggle('is-pp', pp);
+      nav.classList.toggle('has-subrow', archOn || linesOn || issOn);
+    }
     const gridEl = $('#nav-grid');
     const tabEl = $('#pp-tabs');
     const rowEl = $('#pp-navrow');
-    if (rowEl) rowEl.hidden = !pp || monOn;
+    if (rowEl) rowEl.hidden = !ppList;
     const mRow = $('#nav-month-row');
     if (mRow) mRow.hidden = !monOn;
+    const aRow = $('#nav-arch-row');
+    if (aRow) aRow.hidden = !archOn;
+    const lRow = $('#nav-lines-row');
+    if (lRow) lRow.hidden = !linesOn;
+    const iRow = $('#nav-iss-row');
+    if (iRow) iRow.hidden = !issOn;
     if (gridEl && tabEl) {
       gridEl.hidden = !pp;
       if (pp) renderPpNav(gridEl, tabEl);
@@ -2073,6 +2086,16 @@
     if (histN) histN.textContent = state.issues ? String(issueStats().done) : '…';
     const issN = $('#iss-hist-n');
     if (issN) issN.textContent = String(issueStats().done);
+  }
+
+  /* 결산·자료실 세 탭 이동 — 상단 그리드 아래 소제목 탭(#nav-arch-row)에서 부른다 (2026-12-07) */
+  function selectArchMode(want) {
+    const tab = want === 'history' || want === 'daily' ? want : 'core';
+    if (tab === archTabKey()) { renderArchive(); return; }
+    state.archTab = tab;
+    const target = `#/archive?tab=${tab}`;
+    if (location.hash === target) renderArchive();
+    else location.hash = target;
   }
 
   async function loadArchive(force) {
@@ -3793,17 +3816,6 @@
     const archView = $('#view-archive');
     if (archView) {
       archView.addEventListener('click', (e) => {
-        const mode = e.target.closest('[data-arch-mode]');
-        if (mode) {
-          const want = mode.dataset.archMode;
-          const tab = want === 'history' || want === 'daily' ? want : 'core';
-          if (tab === archTabKey()) { renderArchive(); return; }
-          state.archTab = tab;
-          const target = `#/archive?tab=${tab}`;
-          if (location.hash === target) renderArchive();
-          else location.hash = target;
-          return;
-        }
         const hf = e.target.closest('[data-arch-hist-filter]');
         if (hf) { state.archHistCat = hf.dataset.archHistFilter; renderArchive(); return; }
         const ed = e.target.closest('[data-iss-edit]');
@@ -4525,11 +4537,19 @@
     });
 
     $('#tabs').addEventListener('click', (e) => {
+      /* 2026-12-07 통일: 그리드 아래 소제목 줄(자료실·회선·일정)의 탭·필터·등록 버튼.
+         화면 안에 있던 필터를 그리드 아래로 옮겨 왔으므로 여기서 받는다. */
+      const am = e.target.closest('[data-arch-mode]');
+      if (am) { selectArchMode(am.dataset.archMode); return; }
+      const lf = e.target.closest('[data-ln-filter]');
+      if (lf) { state.linesFilter = lf.dataset.lnFilter; renderLines(); return; }
+      if (e.target.closest('#btn-line-new')) { openLineForm(null); return; }
+      const ifl = e.target.closest('[data-iss-filter]');
+      if (ifl) { state.issuesFilter = ifl.dataset.issFilter; renderIssues(); return; }
+      if (e.target.closest('#btn-issue-new')) { openIssueForm(null); return; }
       const btn = e.target.closest('[data-nav]');
       if (!btn) return;
-      /* 안쪽 화면에서 칩을 골랐으면 메뉴판을 다시 접어 본문을 넓게 본다.
-         2026-12-07: 대시보드·전체 글은 뽐뿌식 탭 바를 계속 보이게 둔다. */
-      if (state.view !== 'dashboard' && state.view !== 'list') setNav(false);
+      /* 2026-12-07: 모든 화면이 같은 그리드 기본틀을 쓰므로 메뉴판을 접지 않는다. */
       const nav = btn.dataset.nav;
       const before = location.hash;
       if (nav === 'archive') {

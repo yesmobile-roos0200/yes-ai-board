@@ -2351,3 +2351,67 @@ body.is-monthly-view #tabs.is-pp{background:#ffffff;border-bottom:1px solid #e9e
   /* 다섯 탭이 폭을 똑같이 나눠 갖고, 오른쪽 끝에 연월 알약이 붙는다 */
   .mv-line .pp-tabs .pp-tab{flex:1 1 0;min-width:0;padding:0 3px;font-size:13px;letter-spacing:-.5px;text-align:center}
 }
+
+/* =====================================================================
+   2026-12-07 (4) 종훈 님 지시 — 자료실·회선·일정도 같은 상단 기본틀
+   · 헤더 + 5×2 아이콘 그리드(해당 타일 활성) + 그 아래 소제목 줄
+   · 안쪽 화면의 중복 제목 줄(`회선 현황`·`일정 현황`)은 지우고 필터만 위로 올렸다
+   · 필터 글자·밑줄은 목록 탭(.pp-tab)과 같은 결로 맞춘다
+   ===================================================================== */
+body:not(.is-monthly-view) #tabs.is-pp.has-subrow{background:#ffffff;border-bottom:1px solid #e9ebef}
+#tabs .sub-row{display:flex;align-items:center;gap:8px;min-width:0;background:#ffffff;border-bottom:0;padding-right:12px}
+#tabs .sub-row[hidden]{display:none}
+
+/* 왼쪽 필터 줄 — 한 줄 고정, 넘치면 이 줄 안에서만 가로로 밀린다(화면 자체는 안 넘침) */
+#tabs .sub-row .ln-filters{flex:1 1 auto;min-width:0;display:flex;flex-wrap:nowrap;align-items:stretch;gap:0;overflow-x:auto;scrollbar-width:none}
+#tabs .sub-row .ln-filters::-webkit-scrollbar{display:none}
+#tabs .sub-row .ln-filter{
+  position:relative;display:inline-flex;align-items:center;gap:5px;flex:none;
+  height:48px;padding:0 15px;border:0;border-radius:0;background:none;
+  color:#6f7683;font-family:inherit;font-size:15px;font-weight:600;letter-spacing:-.35px;
+  white-space:nowrap;box-shadow:none;transition:color .12s;
+}
+#tabs .sub-row .ln-filter:hover{background:none;border:0;color:#2b2f38}
+#tabs .sub-row .ln-filter+.ln-filter::before{
+  content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);
+  width:1px;height:15px;background:#dcdfe4;
+}
+#tabs #ln-filters .ln-filter.active,
+#tabs #iss-filters .ln-filter.active{background:none;border:0;color:#111318;font-weight:800;box-shadow:none}
+#tabs .sub-row .ln-filter.active::after{
+  content:"";position:absolute;left:11px;right:11px;bottom:0;height:2.5px;border-radius:2px;background:#111318;
+}
+#tabs .sub-row .ln-n{font-size:11.6px;font-weight:700;color:#9aa0aa}
+#tabs .sub-row .ln-filter.active .ln-n{color:#111318}
+
+/* 자료실 세 탭(핵심 결산·자료 / 일일 브리핑·일일결산 / 완료 기록) — 같은 밑줄 탭 결 */
+#tabs .sub-row .iss-subtabs{flex:1 1 auto;min-width:0;display:flex;flex-wrap:nowrap;align-items:stretch;gap:0;margin:0;border-bottom:0;overflow-x:auto;scrollbar-width:none}
+#tabs .sub-row .iss-subtabs::-webkit-scrollbar{display:none}
+#tabs .sub-row .iss-subtabs button{
+  position:relative;display:inline-flex;align-items:center;gap:5px;flex:none;
+  height:48px;margin:0;padding:0 16px;border:0;background:none;
+  color:#6f7683;font-family:inherit;font-size:15px;font-weight:600;letter-spacing:-.35px;white-space:nowrap;
+}
+#tabs .sub-row .iss-subtabs button:hover{color:#2b2f38}
+#tabs .sub-row .iss-subtabs button.on{color:#111318;font-weight:800;border-bottom-color:transparent}
+#tabs .sub-row .iss-subtabs button.on::after{
+  content:"";position:absolute;left:11px;right:11px;bottom:0;height:2.5px;border-radius:2px;background:#111318;
+}
+#tabs .sub-row .iss-subtabs button+button::before{
+  content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);
+  width:1px;height:15px;background:#dcdfe4;
+}
+#tabs .sub-row .iss-n{font-size:11.6px;font-weight:700;color:#9aa0aa}
+#tabs .sub-row .iss-subtabs button.on .iss-n{color:#111318}
+
+/* 오른쪽 등록 버튼 (+ 등록 / + 일정) */
+#tabs .sub-row .sub-add{flex:none;height:30px;padding:0 12px;font-size:12.6px;font-weight:800;border-radius:7px;box-shadow:0 1px 2px rgba(51,67,120,.14)}
+
+@media (max-width:720px){
+  #tabs .sub-row{gap:6px;padding-right:10px}
+  #tabs .sub-row .ln-filter,
+  #tabs .sub-row .iss-subtabs button{height:44px;padding:0 11px;font-size:14px}
+  #tabs .sub-row .ln-filter.active::after,
+  #tabs .sub-row .iss-subtabs button.on::after{left:9px;right:9px;height:2.5px}
+  #tabs .sub-row .sub-add{height:29px;padding:0 10px;font-size:12.2px}
+}
