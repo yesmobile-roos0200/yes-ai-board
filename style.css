@@ -2420,10 +2420,10 @@ body:not(.is-monthly-view) #tabs.is-pp.has-subrow{background:#ffffff;border-bott
 /* 좁은 폰(≤480): 다섯 칸·긴 이름이 한 줄에 들어가게 글자·여백을 줄이고, 자료실 탭은 짧은 이름으로 */
 @media (max-width:480px){
   #tabs .sub-row .ln-filter,
-  #tabs .sub-row .iss-subtabs button{padding:0 9px;font-size:13.2px;gap:4px}
+  #tabs .sub-row .iss-subtabs button{padding:0 8px;font-size:13px;gap:4px}
   #tabs .sub-row .ln-n,
-  #tabs .sub-row .iss-n{font-size:10.8px}
-  #tabs .sub-row .sub-add{height:28px;padding:0 9px;font-size:11.8px}
+  #tabs .sub-row .iss-n{font-size:10.6px}
+  #tabs .sub-row .sub-add{height:28px;padding:0 8px;font-size:11.6px}
   .sub-long{display:none}
   .sub-short{display:inline}
 }
