@@ -1398,6 +1398,18 @@
     loadPosts();
   }
 
+  /* 3탭처럼 주소가 이미 같은 자리일 때: 상태만 바꾸고 목록·탭 표시를 다시 그린다 */
+  function applyListState(patch) {
+    Object.assign(state, patch || {});
+    state.page = 1;
+    if (!DEMO) { try { localStorage.setItem('yes_ai_board_list_sort', state.listSort === 'new' ? 'new' : 'act'); } catch (e) {} }
+    syncListFilters();
+    syncListSorts();
+    syncTopSearch();
+    if (state.view !== 'list') showView('list'); else buildTabs();
+    loadPosts();
+  }
+
   async function loadPosts() {
     const sort = state.listSort === 'new' ? 'new' : 'act';
     const key = `${state.category}|${state.q}|${state.page}|${state.listFilter}|${sort}`;
@@ -4521,33 +4533,17 @@
         if (location.hash === before) loadMonthly();
         return;
       }
-      if (nav === 'decide') {
-        /* 결정필요 탭 — 상태 결정필요 글만, 최근 활동순 */
-        state.listSort = 'act';
-        const target = '#/list?lf=' + encodeURIComponent('결정필요');
-        if (location.hash === target) { showView('list'); loadPosts(); return; }
-        state.listFilter = '결정필요';
+      /* 3탭은 주소(?lf=·?sort=)로 옮긴다. 이미 그 주소면 상태만 바꿔 다시 그린다
+         — route가 '같은 화면'으로 보고 건너뛰어 탭·정렬 표시가 남는 일을 막는다 (2026-12-07) */
+      if (nav === 'decide' || nav === 'new' || nav === 'all') {
+        const lf = nav === 'decide' ? '결정필요' : 'all';
+        const sort = nav === 'decide' ? 'act' : (nav === 'new' ? 'new' : 'act');
+        const target = lf === 'all' ? `#/list?sort=${sort}` : '#/list?lf=' + encodeURIComponent(lf) + '&sort=act';
+        if (location.hash === target) {
+          applyListState({ category: ALL, q: '', listFilter: lf, listSort: sort });
+          return;
+        }
         location.hash = target;
-        if (location.hash === before) { showView('list'); loadPosts(); }
-        return;
-      }
-      if (nav === 'new') {
-        /* 최신글 탭 — 작성순 */
-        state.listSort = 'new';
-        const target = '#/list?sort=new';
-        if (location.hash === target) { showView('list'); loadPosts(); return; }
-        location.hash = target;
-        if (location.hash === before) { showView('list'); loadPosts(); }
-        return;
-      }
-      if (nav === 'all') {
-        /* 전체 탭 — 기본(최근 활동순) */
-        state.listFilter = 'all';
-        state.listSort = 'act';
-        const target = '#/list?sort=act';
-        if (state.view === 'list' && state.category === ALL && !state.q && location.hash === target) { loadPosts(); return; }
-        location.hash = target;
-        if (location.hash === before) { setCategory(ALL); }
         return;
       }
       if (nav === state.category && state.view === 'list') return;
