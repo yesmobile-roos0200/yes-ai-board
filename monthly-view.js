@@ -855,7 +855,7 @@
       return '<label class="fixed-row"><span class="fixed-label">'+escapeHtml(f)+tag+'</span><span class="fixed-value"><input class="in-money fixed-money" data-fixed-field="'+escapeAttr(f)+'" aria-label="고정비 '+escapeAttr(f)+'" inputmode="numeric" autocomplete="off" placeholder="금액" value="'+escapeAttr(value)+'"'+(disabled?' disabled':'')+'><span>원</span></span></label>';
     }).join('');
     return '<section class="section in-card fixed-card"><div class="section-head"><div class="section-title">고정비용</div><div class="in-sum" id="fixed-total">합계 '+formatWonClient_(fixedTotalV58_())+'</div></div>'+rows+
-      '<div class="fixed-note">이번 달 저장값은 그대로, 빈칸만 지난달 값으로 채웠어. 저장하면 바로 반영되고 시트에는 1분 안에 들어가.</div>'+
+      '<div class="fixed-note">빈칸만 지난달 값으로 채웠어 · 저장하면 바로 반영, 시트에는 1분 안에</div>'+
       '<div class="fixed-actions"><button type="button" class="in-go" id="fixed-save"'+(disabled||FI.conflict?' disabled':'')+'>저장</button><button type="button" class="fixed-reload" id="fixed-reload"'+(IN.busy||FI.loading?' disabled':'')+'>최신 값 불러오기</button></div>'+
       '<div class="fixed-status'+(FI.err?' err':'')+'" role="status" id="fixed-status">'+escapeHtml(FI.err||FI.msg||(FI.loading?'고정비를 불러오는 중…':''))+'</div></section>';
   }
@@ -954,7 +954,8 @@
     const ppN = curInputVal('후불판매_월간', '판매댓수'), ppW = curInputVal('후불판매_월간', '순이익세후');
     const chips = EXP_CATS.map((c, i) => '<button type="button" class="in-chip' + (i === IN.cat ? ' on' : '') + '" data-cat="' + i + '" aria-pressed="' + (i === IN.cat) + '">' + c.t + '</button>').join('');
     const sums = EXP_CATS.map(c => ({ t: c.t, v: dbiExpenseAmount_(c) })).filter(x => x.v).map(x => '<span>' + x.t + ' ' + formatWonClient_(x.v) + '</span>').join('');
-    const exTotal = EXP_CATS.reduce((sum, c) => sum + (dbiExpenseAmount_(c) || 0), 0);
+    /* 이번 달 변동지출 합계는 입력 상태의 재계산값(monthly_calc totals.variable)을 쓴다 — 종합 탭의 `변동지출`과 같은 숫자 */
+    const exTotal = (() => { const t = IN.dbi && IN.dbi.state && IN.dbi.state.totals; const v = t ? Number(String(t.variable === undefined || t.variable === null ? '' : t.variable).replace(/,/g, '')) : NaN; return Number.isFinite(v) ? Math.abs(v) : 0; })();
     const mirror = IN.dbi && IN.dbi.state ? mirrorStatusText_() : '';
     const mirrorPending = !!(IN.dbi && IN.dbi.state && Number(IN.dbi.state.pending || 0) > 0);
     paint(
@@ -962,7 +963,7 @@
         '<div class="in-row"><div class="in-step"><button type="button" class="in-stepb" data-step="-1" aria-label="한 대 빼기">−</button><span id="in-pp-n">1</span><em>대</em><button type="button" class="in-stepb" data-step="1" aria-label="한 대 더하기">+</button></div>' +
         '<input id="in-pp-w" class="in-money" inputmode="numeric" placeholder="세후 순이익" aria-label="후불 개통 세후 순이익" autocomplete="off">' +
         '<button type="button" class="in-go" id="in-pp-go">더하기</button></div></section>' +
-      '<section class="section in-card"><div class="section-head"><div class="section-title">지출</div><div class="in-sum">이번 달 ' + formatWonClient_(exTotal) + '</div></div>' +
+      '<section class="section in-card"><div class="section-head"><div class="section-title">지출</div>' + (exTotal > 0 ? '<div class="in-sum">이번 달 ' + formatWonClient_(exTotal) + '</div>' : '') + '</div>' +
         '<div class="in-chips">' + chips + '</div>' +
         '<div class="in-row"><input id="in-ex-w" class="in-money" inputmode="numeric" placeholder="지출 금액" aria-label="지출 금액" autocomplete="off">' +
         '<button type="button" class="in-go" id="in-ex-go">더하기</button></div>' +

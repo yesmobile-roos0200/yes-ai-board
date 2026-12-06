@@ -2046,3 +2046,9 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
   .pf-card{padding:14px}
   .pf-card-title{font-size:17.5px}
 }
+/* 390 폰에서 히어로 도넛 범례가 두 줄로 접히던 것 — 한 줄 유지 */
+@media (max-width:430px){
+  .hero{gap:6px}
+  .donut-legend{gap:4px;font-size:11px}
+  .donut-legend div{white-space:nowrap}
+}
