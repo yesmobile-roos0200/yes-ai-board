@@ -9,7 +9,7 @@
      월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav). */
 (() => {
   'use strict';
-  const VER = '20261205-5';
+  const VER = '20261206-6';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null };
 
@@ -176,29 +176,160 @@
     return { tables, runAt: run ? (run.finished_at || run.snapshot_at) : null };
   }
 
-  /* 이번 달만: 중고·현금 '지난달 같은 기간(1일~어제)' 비교 — 월간 앱 appGetNowAnalysisCoreV52_ 와 같은 기준 */
+  /* ---------- 이번 달 비교 (monthly-read v1.1 · 2026-12-06) ----------
+     DB 함수 public.monthly_read_compare(text) 는 service_role 전용이다
+     (ACL: postgres·service_role 만, anon/authenticated 없음 — monthly-read/v1.1-20261206/db-evidence.json).
+     그래서 브라우저에 키를 넣지 않고, 로그인 멤버 권한으로 읽어 compare.sql 과 같은 기준으로 다시 센다:
+       · 중고 마진 = 판매완료 sold_price − buy_price (판매일 기준) + 반품 원판매일(orig_sold_date) 마진
+       · 현금성 수익 = used_t2_cash '정상' · 현금일(cash_date) 기준
+       · 반품 환수 = return_date 기준 recovered 차감
+       · 같은 일수 = min(어제까지 끝난 날 수, 전월 일수) — 이번 달도 전월과 같은 날 수까지만
+       · 전년 = 일 단위 자료가 없어 월 전체 합계(used_live_month_summary)만. 진행 중인 이번 달과 증감은 만들지 않는다
+     Flip6(YS-20261105-V253NUO4A)은 원장에서 이미 빠져 있어 숫자 조정 없음(v1.1과 같음).
+     자료가 어긋나면(날짜·금액 빈칸) SQL 과 같이 '자료 없음'으로 두고 숫자를 만들지 않는다. */
+  function dayShift_(ymd, add){
+    const d = new Date(Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)) - 1, Number(ymd.slice(8, 10)) + add));
+    return d.toISOString().slice(0, 10);
+  }
+  function mdLabel_(ymd){ return Number(ymd.slice(5, 7)) + '/' + Number(ymd.slice(8, 10)); }
+  function liveMonth_(m){
+    return S.db.rpc('used_t2_month_live', { p_month: m }).then(r => {
+      if (r.error) throw r.error;
+      const d = r.data; return (Array.isArray(d) ? d[0] : d) || null;
+    });
+  }
   async function fetchCompare(month){
     const todayStr = kstYmd(new Date());
-    if (todayStr.slice(0, 7) !== month) return null;
-    const y = Number(month.slice(0, 4)), m = Number(month.slice(5, 7));
-    const completed = Number(todayStr.slice(8, 10)) - 1;
+    if (todayStr.slice(0, 7) !== month) return null;   /* 지난 달 화면엔 비교를 그리지 않는다(계약과 같음) */
+    const completed = Number(todayStr.slice(8, 10)) - 1;   /* 어제까지 끝난 날 수 */
+    if (completed < 1) return null;
     const prevMonth = prevMonthOf(month);
-    const prevDays = new Date(m === 1 ? y - 1 : y, m === 1 ? 12 : m - 1, 0).getDate();
-    const upto = Math.min(completed, prevDays);
-    if (upto < 1) return null;
-    const from = prevMonth + '-01', to = month + '-' + String(new Date(y, m, 0).getDate()).padStart(2, '0');
-    const [it, ca] = await Promise.all([
-      S.db.from('used_t2_items').select('sold_date,sold_price,buy_price,margin_sheet').eq('status', '판매완료').gte('sold_date', from).lte('sold_date', to).range(0, 9999),
-      S.db.from('used_t2_cash').select('cash_date,amount,status').gte('cash_date', from).lte('cash_date', to).range(0, 9999)
+    const prevDays = Number(dayShift_(month + '-01', -1).slice(8, 10));
+    const cap = Math.min(completed, prevDays);
+    const yearMonth = (Number(month.slice(0, 4)) - 1) + month.slice(4);
+    const curFrom = month + '-01', curUntil = dayShift_(curFrom, cap);
+    const prevFrom = prevMonth + '-01', prevUntil = dayShift_(prevFrom, cap);
+    const from = prevFrom < curFrom ? prevFrom : curFrom;
+    const [it, ca, rCur, rPrev, liveCur, liveRef] = await Promise.all([
+      S.db.from('used_t2_items').select('sold_date,sold_price,buy_price,status').eq('status', '판매완료').gte('sold_date', from).lt('sold_date', todayStr).range(0, 9999),
+      S.db.from('used_t2_cash').select('cash_date,amount,status,month').gte('cash_date', from).lt('cash_date', todayStr).range(0, 9999),
+      S.db.rpc('used_t2_returns_month', { p_month: month }),
+      S.db.rpc('used_t2_returns_month', { p_month: prevMonth }),
+      liveMonth_(month),
+      liveMonth_(yearMonth)
     ]);
-    if (it.error || ca.error) throw (it.error || ca.error);
-    const sum = (ym) => {
-      let t = 0;
-      (it.data || []).forEach(r => { const d = String(r.sold_date || ''); if (d.slice(0, 7) !== ym || Number(d.slice(8, 10)) > upto) return; t += (r.margin_sheet !== null && r.margin_sheet !== undefined && r.margin_sheet !== '') ? n_(r.margin_sheet) : (n_(r.sold_price) - n_(r.buy_price)); });
-      (ca.data || []).forEach(r => { const st = String(r.status || '정상').trim() || '정상'; if (st !== '정상') return; const d = String(r.cash_date || ''); if (d.slice(0, 7) !== ym || Number(d.slice(8, 10)) > upto) return; t += n_(r.amount); });
-      return t;
+    const err = it.error || ca.error || rCur.error || rPrev.error;
+    if (err) throw err;
+    const seen = {};
+    const rets = [].concat(Array.isArray(rCur.data) ? rCur.data : [], Array.isArray(rPrev.data) ? rPrev.data : [])
+      .filter(x => x && !seen[x.id] && (seen[x.id] = 1));
+    /* 자료가 어긋난 줄(날짜·금액 빈칸, 적은 달과 현금일 불일치)이 있으면 숫자를 만들지 않는다 */
+    const badIn = (f, u, key) => {
+      let bad = 0;
+      (S.usedItems || []).forEach(r => {
+        if (String(r.status || '').trim() !== '판매완료') return;
+        const d = String(r.sold_date || '').slice(0, 10);
+        if (!d) { bad++; return; }
+        if (d >= f && d < u && (r.sold_price === null || r.sold_price === undefined || r.buy_price === null || r.buy_price === undefined)) bad++;
+      });
+      (S.usedCash || []).forEach(r => {
+        const st = String(r.status || '정상').trim() || '정상'; if (st !== '정상') return;
+        const d = String(r.cash_date || '').slice(0, 10);
+        if (!d) { bad++; return; }
+        const mk = String(r.month || '').trim() || d.slice(0, 7);
+        if ((mk === key || (d >= f && d < u)) && (mk !== d.slice(0, 7) || r.amount === null || r.amount === undefined)) bad++;
+      });
+      rets.forEach(r => {
+        const o = String(r.orig_sold_date || '').slice(0, 10), rd = String(r.return_date || '').slice(0, 10);
+        if (!o || !rd) { bad++; return; }
+        if (o >= f && o < u && (r.sold_price === null || r.sold_price === undefined || r.buy_price === null || r.buy_price === undefined)) bad++;
+        if (rd >= f && rd < u && (r.recovered === null || r.recovered === undefined)) bad++;
+      });
+      return bad;
     };
-    return { upto, diff: sum(month) - sum(prevMonth) };
+    const leg = (f, u, key) => {
+      let sold = 0, margin = 0, cash = 0, recovered = 0;
+      (it.data || []).forEach(r => { const d = String(r.sold_date || '').slice(0, 10); if (!(d >= f && d < u)) return; sold++; margin += n_(r.sold_price) - n_(r.buy_price); });
+      (ca.data || []).forEach(r => { const st = String(r.status || '정상').trim() || '정상'; if (st !== '정상') return; const d = String(r.cash_date || '').slice(0, 10); if (!(d >= f && d < u)) return; cash += n_(r.amount); });
+      rets.forEach(r => {
+        const o = String(r.orig_sold_date || '').slice(0, 10), rd = String(r.return_date || '').slice(0, 10);
+        if (o >= f && o < u) { sold++; margin += n_(r.sold_price) - n_(r.buy_price); }
+        if (rd >= f && rd < u) recovered += n_(r.recovered);
+      });
+      return { sold, margin, cash, recovered, amount: margin + cash - recovered, availability: badIn(f, u, key) > 0 ? 'unavailable_source_date_or_value' : 'available' };
+    };
+    const sameDays = leg(curFrom, curUntil, month);
+    const prevLeg = leg(prevFrom, prevUntil, prevMonth);
+    const delta = (sameDays.availability === 'available' && prevLeg.availability === 'available') ? sameDays.amount - prevLeg.amount : null;
+    const liveAmt = (L) => {
+      if (!L) return null;
+      const v = L.total_income_after_returns;
+      return (v === null || v === undefined || v === '') ? null : n_(v);
+    };
+    let refAmt = liveAmt(liveRef);
+    /* 작년 그 달에 기록이 하나도 없으면 '0원'이 아니라 자료 없음으로 둔다(SQL 과 같음) */
+    if (refAmt !== null && !n_(liveRef.sold_count) && !n_(liveRef.cash_count) && !n_(liveRef.return_count)) refAmt = null;
+    const curAmt = liveAmt(liveCur);
+    return {
+      month, contract: '1.1', completed, cap, prevMonth, yearMonth,
+      sameDays: { from: curFrom, until: curUntil, amount: sameDays.amount, sold: sameDays.sold, availability: sameDays.availability },
+      previousMonth: { month: prevMonth, from: prevFrom, until: prevUntil, amount: prevLeg.amount, sold: prevLeg.sold, delta, availability: prevLeg.availability },
+      monthly: {
+        current: { month, amount: curAmt, inProgress: true },
+        reference: { month: yearMonth, amount: refAmt },
+        availability: (curAmt !== null && refAmt !== null) ? 'available' : 'unavailable_month_source'
+      },
+      at: Date.now()
+    };
+  }
+  /* 같은 화면을 다시 그릴 때 DB를 또 읽지 않게 60초만 기억한다 */
+  let cmpCache = null, cmpLoading = null;
+  function loadCompare(month){
+    if (cmpCache && cmpCache.month === month && Date.now() - cmpCache.at < 60 * 1000) return Promise.resolve(cmpCache.data);
+    if (cmpLoading && cmpLoading.month === month) return cmpLoading.p;
+    const p = fetchCompare(month).then(d => { cmpCache = { month, at: Date.now(), data: d }; cmpLoading = null; return d; },
+      e => { cmpLoading = null; throw e; });
+    cmpLoading = { month, p };
+    return p;
+  }
+
+  /* ---------- 비교 카드 ----------
+     종합 탭 첫 화면 히어로 바로 아래: 이번 달 같은 일수 / 지난달 같은 일수 / 차이 + 월 전체(이번 달 진행 중 · 작년 전체). */
+  function compareHtml(c){
+    if (!c) return '';
+    const sd = c.sameDays, pm = c.previousMonth, mo = c.monthly;
+    const okSame = sd.availability === 'available' && pm.availability === 'available';
+    const money = (v) => (v === null || v === undefined) ? '자료 없음' : formatWonClient_(v);
+    const diff = okSame ? sd.amount - pm.amount : null;
+    const diffCls = diff === null ? '' : (diff > 0 ? ' pos' : (diff < 0 ? ' neg' : ''));
+    const range = mdLabel_(sd.from) + '~' + mdLabel_(dayShift_(sd.from, c.cap - 1)) + ' vs ' + mdLabel_(pm.from) + '~' + mdLabel_(dayShift_(pm.from, c.cap - 1));
+    const shortNote = c.cap < c.completed ? '지난달이 ' + c.cap + '일까지라 이번 달 ' + c.completed + '일 중 ' + c.cap + '일까지만 맞춤' : '';
+    const refOk = mo.reference.amount !== null && mo.reference.amount !== undefined;
+    return '<section class="cmp-card" id="cmp-card">' +
+      '<div class="cmp-head"><div class="cmp-title">지난달 같은 일수</div><div class="cmp-range">' + escapeHtml(range) + '</div></div>' +
+      '<div class="cmp-grid">' +
+        '<div class="cmp-cell"><span class="cmp-lab">이번 달</span><strong class="cmp-val">' + escapeHtml(okSame ? money(sd.amount) : '자료 없음') + '</strong></div>' +
+        '<div class="cmp-cell"><span class="cmp-lab">지난달</span><strong class="cmp-val">' + escapeHtml(okSame ? money(pm.amount) : '자료 없음') + '</strong></div>' +
+        '<div class="cmp-cell cmp-diff"><span class="cmp-lab">차이</span><strong class="cmp-val' + diffCls + '">' + escapeHtml(diff === null ? '자료 없음' : (diff === 0 ? '0원' : (diff > 0 ? '+' : '') + formatWonClient_(diff))) + '</strong></div>' +
+      '</div>' +
+      '<div class="cmp-foot">' +
+        '<div><span class="cmp-lab">이번 달 전체 <em>진행 중</em></span><strong class="cmp-val">' + escapeHtml(mo.current.amount === null || mo.current.amount === undefined ? '자료 없음' : money(mo.current.amount)) + '</strong></div>' +
+        '<div><span class="cmp-lab">작년 ' + escapeHtml(Number(c.yearMonth.slice(5)) + '월 전체') + '</span><strong class="cmp-val">' + escapeHtml(refOk ? money(mo.reference.amount) : '자료 없음') + '</strong></div>' +
+      '</div>' +
+      '<div class="cmp-note">중고·현금만 · 전체 월 합계는 진행 중인 이번 달과 견주지 않음 · 작년은 일 단위 자료가 없어 전체만' + (shortNote ? ' · ' + escapeHtml(shortNote) : '') + '</div>' +
+    '</section>';
+  }
+  async function mountCompare(month){
+    if (!S.root) return;
+    const host = S.root.getElementById('content');
+    if (!host) return;
+    let c = null;
+    try { c = await loadCompare(month); } catch (e) { console.warn('월간 비교', e); }
+    if (!S.root || S.month !== month || S.tab !== 'home') return;
+    const old = host.querySelector('#cmp-card'); if (old) old.remove();
+    if (!c) return;
+    const hero = host.querySelector('.hero'); if (!hero) return;
+    hero.insertAdjacentHTML('afterend', compareHtml(c));
   }
 
   /* ---------- 이번 달 중고 숫자: 중고 DB에서 바로 (2026-12-05 종훈 승인 #124) ----------
@@ -759,6 +890,7 @@
           if (a && a.status === 'success') core.client.patchNow(d, a);
         }
         wireClicks();
+        try { await mountCompare(month); } catch (e) { console.warn('월간 비교', e); }
         done = true;
       }
     } catch (e) { console.warn('월간 코어', e); S.coreErr = e; }
@@ -769,7 +901,7 @@
   /* 코어를 못 쓸 때(불러오기 실패·새 달 첫날 자료 없음) 첫 화면만 그린다 */
   async function renderSimple(d){
     if (d.isCur) {
-      try { d.compare = await fetchCompare(d.month); } catch (e) { d.compare = null; d.compareFailed = true; }
+      try { d.compare = await loadCompare(d.month); } catch (e) { d.compare = null; d.compareFailed = true; }
     }
     if (S.month !== d.month) return;
     const profitClass = d.profitDiff >= 0 ? 'pos' : 'neg';
@@ -777,7 +909,7 @@
     let meta = '전월 대비 <span class="' + profitClass + '">' + escapeHtml(d.profitDiffText) + '</span>';
     if (d.isCur && !d.compareFailed) {
       const c = d.compare;
-      meta = c ? ('중고·현금 지난달 1~' + c.upto + '일보다 <span class="' + (c.diff >= 0 ? 'pos' : 'neg') + '">' + escapeHtml(nowSignedV49_(c.diff)) + '</span>') : '';
+      meta = (c && c.previousMonth.delta !== null) ? ('중고·현금 지난달 1~' + c.cap + '일보다 <span class="' + (c.previousMonth.delta >= 0 ? 'pos' : 'neg') + '">' + escapeHtml(nowSignedV49_(c.previousMonth.delta)) + '</span>') : '';
     }
     paint(`
     <section class="hero">
@@ -797,6 +929,7 @@
       <div class="section-head"><div><div class="section-title">월 매장 현황</div></div></div>
       <div class="ops-grid">${op('↗','일일수익',d.dailyProfitText)}${op('↘','일일비용',d.dailyCostText)}</div>
     </section>`);
+    if (d.isCur) { try { await mountCompare(d.month); } catch (e) { console.warn('월간 비교', e); } }
     paintNav(d);
   }
 
