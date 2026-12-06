@@ -1716,9 +1716,8 @@
       const tag = titleTag(p.title);
       const label = p.id === RULE_POST_ID ? '규칙' : (tag ? tag.slice(1, -1) : '기준');
       return `<li class="rule-item"><a class="rule-link" href="#/p/${p.id}">
-        <span class="rule-tag">${esc(label)}</span>
         <span class="rule-title">${esc(dashTitle(p))}</span>
-        <span class="rule-meta">${esc(p.author || '')} · ${fmtShort(p.created_at)}</span>
+        <span class="rule-meta"><span class="rule-tag">${esc(label)}</span>${esc(p.author || '')} · ${fmtShort(p.created_at)}</span>
       </a></li>`;
     }).join('');
     $('#dash-rules-empty').hidden = rules.length > 0;
