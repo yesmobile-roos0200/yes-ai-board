@@ -361,7 +361,9 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 .cat-dev{background:#f1eefb;color:#5d4a9e}
 .cat-tax{background:#e8f4ee;color:#17694a}
 .cat-personal{background:#edf0f7;color:#5f667a}
-.cat-archive{background:#eef0f6;color:#655d35}
+.cat-archive,
+.cat-일일보고,
+.cat-결산{background:#eef0f6;color:#655d35}
 .cat-ship{background:#e8eff4;color:#2c5b78}
 /* 2026-12-06 말머리 통일·추가: 정책(팔기 좋은 모델 일일 서머리) · 견적서(고객에게 보낸 견적서) */
 .cat-policy{background:#eaf1f8;color:#2b5a86}

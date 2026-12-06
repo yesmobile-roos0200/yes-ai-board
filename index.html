@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d45b2c'/%3E%3Ctext x='32' y='44' font-size='34' font-family='sans-serif' font-weight='700' fill='white' text-anchor='middle'%3EY%3C/text%3E%3C/svg%3E">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="style.css?v=20261207-10">
+<link rel="stylesheet" href="style.css?v=20261207-11">
 </head>
 <body>
 
@@ -271,11 +271,11 @@
             <button type="button" class="arch-filter" data-arch="buy" aria-pressed="false">매입·일련번호 <span class="arch-n">0</span></button>
             <button type="button" class="arch-filter" data-arch="market" aria-pressed="false">시세·기준 <span class="arch-n">0</span></button>
           </div>
-          <a class="btn btn-ghost btn-sm arch-write" id="arch-write" href="#/write?category=%EA%B2%B0%EC%82%B0">결산 글쓰기</a>
+          <a class="btn btn-ghost btn-sm arch-write" id="arch-write" href="#/write?category=%EC%9D%BC%EC%9D%BC%EB%B3%B4%EA%B3%A0">일일보고 글쓰기</a>
         </div>
         <p class="arch-lead">통장·카드·월마감·세무·매입·시세처럼 나중에 다시 찾아볼 자료만 모았습니다. 매일 쌓이는 브리핑은 🗓️ 탭에 있어요.</p>
         <div id="arch-list"></div>
-        <div class="empty" id="arch-empty" hidden>아직 모인 자료가 없습니다. <b>결산 글쓰기</b>로 첫 자료를 남겨 보세요.</div>
+        <div class="empty" id="arch-empty" hidden>아직 모인 자료가 없습니다. <b>일일보고 글쓰기</b>로 첫 자료를 남겨 보세요.</div>
         <p class="arch-foot" id="arch-foot"></p>
       </div>
 
@@ -565,7 +565,7 @@
             <button type="button" class="tag-chip" data-tag="[공지]">공지</button>
             <button type="button" class="tag-chip" data-tag="[공유]">공유</button>
             <button type="button" class="tag-chip tag-chip-arch" data-tag="[매입기록]">매입기록</button>
-            <button type="button" class="tag-chip tag-chip-arch" data-tag="[결산]">결산</button>
+            <button type="button" class="tag-chip tag-chip-arch" data-tag="[일일보고]">일일보고</button>
             <button type="button" class="tag-chip tag-chip-arch" data-tag="[시세]">시세</button>
           </div>
           <span class="field-label">제목</span>
@@ -806,7 +806,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="demo.js?v=20261207-6"></script>
 <script src="monthly-view.js?v=20261206-27"></script>
-<script src="app.js?v=20261207-10"></script>
+<script src="app.js?v=20261207-11"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')

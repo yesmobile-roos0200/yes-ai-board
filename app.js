@@ -12,10 +12,20 @@
   /* 2026-12-06 종훈 님 지시: 말머리를 한 단어로 통일(`개발·앱`→`개발`, `세무·정산`→`세무`,
      `결산·자료`→`결산`, `사입·택배`→`사입`)하고 `정책`(팔기 좋은 모델 일일 서머리)·`견적서`(고객에게 보낸 견적서 정리)를 추가 — 9종.
      2026-12-06 종훈 님 지시: 각종 데이터 통계·분석 보고서용 `리포트`를 10번째 말머리로 추가. */
-  const CATEGORIES = ['업무', '고객예약', '개발', '세무', '개인', '결산', '사입', '정책', '견적서', '리포트'];
+  /* 2026-12-07 종훈 님 확정: 말머리 `결산` → `일일보고`로 이름 변경.
+     이 말머리에 아침 브리핑·저녁 마감·시세·뉴스까지 하루치 보고가 다 들어가서 `일일보고`가 맞다.
+     옛 이름(`결산`·`결산·자료`)으로 저장된 글과 `#/c/결산`·`#/write?category=결산` 링크도 그대로 읽히게
+     CATEGORY_RENAMES에 남겨 두고, 목록 조회도 옛 이름 글을 함께 찾는다(CATEGORY_ALIASES). */
+  const CATEGORIES = ['업무', '고객예약', '개발', '세무', '개인', '일일보고', '사입', '정책', '견적서', '리포트'];
   /* 옛 말머리로 저장된 글(마이그레이션 전·다른 AI가 옛 이름으로 쓴 글)도 새 말머리로 읽어 준다. */
-  const CATEGORY_RENAMES = { '개발·앱': '개발', '세무·정산': '세무', '결산·자료': '결산', '사입·택배': '사입' };
+  const CATEGORY_RENAMES = { '개발·앱': '개발', '세무·정산': '세무', '결산·자료': '일일보고', '결산': '일일보고', '사입·택배': '사입' };
   const canonicalCategory = (c) => CATEGORY_RENAMES[c] || c;
+  /* 지금 이름 → 옛 이름 목록. DB에 옛 말머리 글이 남아 있는 동안 목록·검색에서 함께 보여 준다. */
+  const CATEGORY_ALIASES = {};
+  Object.keys(CATEGORY_RENAMES).forEach((old) => {
+    const now = CATEGORY_RENAMES[old];
+    (CATEGORY_ALIASES[now] = CATEGORY_ALIASES[now] || []).push(old);
+  });
   /* 2026-11-27 종훈 님 확정: 피클 3명 이름 변경 — 이지실버→종훈비서 · 예스통신→예스매장 · 예스총괄→예스물류.
      새 드롭다운 선택지는 새 이름만 두고, 옛 이름은 AUTHOR_CLASS(색)와 AUTHOR_RENAMES(저장값 이전)에서만 받는다. */
   /* 2026-12-03 종훈 님 지시: ChatGPT 안의 예스독을 별도 작성자로 추가(9종). 배지 색은 badge-yesdog. */
@@ -69,7 +79,7 @@
     { key: '정책', label: '정책', cls: 'area-policy' },
     { key: '견적서', label: '견적서', cls: 'area-quote' },
     { key: '세무', label: '세무', cls: 'area-tax' },
-    { key: '결산', label: '결산', cls: 'area-archive' },
+    { key: '일일보고', label: '일일보고', cls: 'area-archive' },
     { key: '리포트', label: '리포트', cls: 'area-report' }
   ];
   const AREA_EXTRA_LINK = {
@@ -112,7 +122,7 @@
   };
 
   /* 결산·자료실(#/archive) — 2026-11-27 추가.
-     DB 변경 없이 `결산`·`세무` 말머리와 제목 낱말로만 누적 자료를 골라낸다.
+     DB 변경 없이 `일일보고`(옛 `결산`)·`세무` 말머리와 제목 낱말로만 누적 자료를 골라낸다.
      소분류는 상단 필터(전체 / 결산·세무 / 매입·일련번호 / 시세·기준)와 짝을 이룬다. */
   const ARCH_KINDS = [
     { key: 'tax', label: '결산·세무', short: '결산', re: /결산|마감|세무|정산|신고|장부/ },
@@ -193,7 +203,7 @@
     '개발': 'cat-dev',
     '세무': 'cat-tax',
     '개인': 'cat-personal',
-    '결산': 'cat-archive',
+    '일일보고': 'cat-archive',
     '사입': 'cat-ship',
     '정책': 'cat-policy',
     '견적서': 'cat-quote',
@@ -432,7 +442,7 @@
     return out.join('');
   }
 
-  /* 2026-12-07 종훈 님 확정: 제목 앞 꺾쇠 말머리 `[결산]`·`[리포트]`·`[의견요청]` 등은 화면에서 가리고
+  /* 2026-12-07 종훈 님 확정: 제목 앞 꺾쇠 말머리 `[일일보고]`(옛 `[결산]`)·`[리포트]`·`[의견요청]` 등은 화면에서 가리고
      메타 줄 `[말머리]` 하나만 보여 준다(같은 말이 두 번 나오지 않게).
      말머리와 같은 이름의 꺾쇠표만 가리고, [매입기록]·[시세]·[브리핑]처럼 내용을 알려 주는 표는 그대로 둔다. */
   const TITLE_HIDE_TAGS = ['의견요청', '결정요청', '검토요청', '공지'];
@@ -780,7 +790,7 @@
 
   /* ---------- 2026-12-01 2번: 긴 글은 앞부분 요약 + `상세 내용 펼치기` ----------
      · 2026-12-01 종훈 님 지시("상세내용펼치기는 개발.앱만 적용")로 **`개발` 말머리 글에만** 접기를 적용한다.
-       나머지 말머리(업무·고객예약·세무·개인·결산·사입)는 길이와 상관없이 본문 전체를 처음부터 펼쳐 보여 준다.
+       나머지 말머리(업무·고객예약·세무·개인·일일보고·사입)는 길이와 상관없이 본문 전체를 처음부터 펼쳐 보여 준다.
      · 접는 글: `개발`이면서 본문 12줄 이상이거나 표가 들어간 글
      · 접지 않는 글: `개발`이 아닌 글, 짧은 글(12줄 미만), 6번 규칙 글, 종훈 님이 직접 쓴 글(author === '종훈')
      · 요약은 앞에서부터 최대 6줄. 소제목·표·구분선이 나오면 그 앞에서 끊고 나머지(표·근거·긴 본문)는 상세로 넘긴다. */
@@ -1143,7 +1153,7 @@
     report: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 15.5v-3.5M12 15.5V9M16 15.5v-5"/>',
     box: '<path d="M12 3.2 3.8 7.4v9.2L12 20.8l8.2-4.2V7.4z"/><path d="M3.8 7.4 12 11.7l8.2-4.3M12 11.7v9.1"/>'
   };
-  /* 2026-12-07 종훈 님 확정: 윗줄 `자료실·회선·일정·월간·사입` / 아랫줄 `업무·고객예약·결산·정책·리포트`.
+  /* 2026-12-07 종훈 님 확정: 윗줄 `자료실·회선·일정·월간·사입` / 아랫줄 `업무·고객예약·일일보고·정책·리포트`.
      그리드의 `전체 글`은 아래 `전체` 탭과 겹쳐서 빼고, 그 자리에 `사입`을 넣었다. */
   const PP_GRID = [
     { key: 'archive', label: '자료실', icon: 'archive' },
@@ -1153,7 +1163,7 @@
     { key: '사입', label: '사입', icon: 'box' },
     { key: '업무', label: '업무', icon: 'briefcase' },
     { key: '고객예약', label: '고객예약', icon: 'user' },
-    { key: '결산', label: '결산', icon: 'receipt' },
+    { key: '일일보고', label: '일일보고', icon: 'receipt' },
     { key: '정책', label: '정책', icon: 'doc' },
     { key: '리포트', label: '리포트', icon: 'report' }
   ];
@@ -1301,7 +1311,11 @@
   /* 목록 조회 한 벌 — 화면 아래 필터·검색을 그대로 적용한다 */
   function listFilterQuery(select, opts) {
     let query = db.from('ai_board_posts').select(select, opts || {});
-    if (state.category !== ALL) query = query.eq('category', state.category);
+    if (state.category !== ALL) {
+      /* 옛 말머리로 저장된 글도 지금 말머리 목록에 함께 보인다 — `일일보고`를 고르면 옛 `결산` 글도 */
+      const aliases = CATEGORY_ALIASES[state.category];
+      query = aliases && aliases.length ? query.in('category', [state.category].concat(aliases)) : query.eq('category', state.category);
+    }
     /* 상태·담당 빠른 필터 — 담당은 `owner:종훈` 형태 */
     if (state.listFilter.startsWith('owner:')) query = query.eq('owner', state.listFilter.slice(6));
     else if (state.listFilter && state.listFilter !== 'all') query = query.eq('status', state.listFilter);
@@ -2014,11 +2028,11 @@
 
   /* ---------- 결산·자료실 (#/archive) ----------
      누적성 자료만 골라 월별로 모아 보여 준다. 판정 기준(2026-11-27 종훈 님 요청):
-     ① 말머리 `결산` 또는 `세무` ② 제목에 [매입기록]·[결산]·[자료]·[시세]·고정 기준 등이 들어간 글. */
+     ① 말머리 `일일보고`(옛 `결산`) 또는 `세무` ② 제목에 [매입기록]·[결산]·[자료]·[시세]·고정 기준 등이 들어간 글. */
   function isArchivePost(p) {
     if (!p) return false;
     const title = String(p.title || '');
-    if (canonicalCategory(p.category) === '결산' || canonicalCategory(p.category) === '세무') return true;
+    if (canonicalCategory(p.category) === '일일보고' || canonicalCategory(p.category) === '세무') return true;
     if (ARCHIVE_SKIP_RE.test(title)) return false;
     return ARCHIVE_TITLE_RE.test(title);
   }
@@ -3264,12 +3278,12 @@
     'Claude': 'claude', '예스독': 'yesdog', 'ChatGPT': 'chatgpt', '제미나이': 'gemini', 'Vooy': 'vooy',
     '점주': 'lead', '매장비서': 'yes', '물류비서': 'chonggwal', '견적비서': 'jisilver'
   };
-  const ORG_LEAD = { name: '종훈', role: '대표 · 매장 운영 · 최종 결정 및 승인', tags: ['업무', '개인', '결산'] };
+  const ORG_LEAD = { name: '종훈', role: '대표 · 매장 운영 · 최종 결정 및 승인', tags: ['업무', '개인', '일일보고'] };
   const ORG_PICKLES = [
     { name: '종훈비서', handle: '@2026', role: '개인·생활·자택, 결정 마감, 시스템·API 개발, 모비고 모니터링', tags: ['개발', '업무', '개인'] },
-    { name: '예스매장', handle: '@mobile', role: '매장 내부 고객·영업·매장 일정·판매', tags: ['고객예약', '업무', '결산'] },
+    { name: '예스매장', handle: '@mobile', role: '매장 내부 고객·영업·매장 일정·판매', tags: ['고객예약', '업무', '일일보고'] },
     { name: '예스물류', handle: '@yeseuchonggwal7', role: '사입·택배·외부 물류·시세·뉴스', tags: ['사입', '업무'] },
-    { name: '예스분석', handle: '@yeseubunseog1', role: '정책표·AI 게시판 전체·세무 분석 및 보고', tags: ['리포트', '정책', '세무', '결산'] }
+    { name: '예스분석', handle: '@yeseubunseog1', role: '정책표·AI 게시판 전체·세무 분석 및 보고', tags: ['리포트', '정책', '세무', '일일보고'] }
   ];
   const ORG_AIS = [
     { name: 'Claude', sub: '앱·DB·웹', role: '앱·DB·웹 개발 전담', tags: ['개발'] },
