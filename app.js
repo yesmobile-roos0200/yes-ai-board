@@ -786,9 +786,7 @@
     $('#topbar-user').hidden = !state.session;
     const writeBtn = $('#btn-write');
     if (writeBtn) writeBtn.hidden = id !== '#screen-board';
-    const orgBtn = $('#btn-org');
-    if (orgBtn) orgBtn.hidden = id !== '#screen-board';
-    syncOrgBtn();
+    syncMenuOrg();
     const strip = $('#top-search-strip');
     if (strip) strip.hidden = id !== '#screen-board';
     if (!state.session) setMenu(false);
@@ -860,13 +858,12 @@
     }
   }
 
-  /* 상단 `조직도` 버튼 — 지금 조직도 화면이면 눌린 모양으로 둔다 (2026-12-06) */
-  function syncOrgBtn() {
-    const btn = $('#btn-org');
+  /* ☰ 메뉴의 `조직도` 항목 — 지금 조직도 화면이면 눌린(현재 위치) 모양으로 둔다 (2026-12-06) */
+  function syncMenuOrg() {
+    const btn = $('#menu-org');
     if (!btn) return;
     const on = state.view === 'org' && !$('#screen-board').hidden;
-    btn.classList.toggle('is-on', on);
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.setAttribute('aria-current', on ? 'page' : 'false');
   }
 
   function showView(v) {
@@ -887,12 +884,12 @@
     const bar = $('.board-toolbar');
     if (bar) bar.hidden = v !== 'list';   // 2026-11-29: 화면 이름은 상단 메뉴 줄이 이미 보여 준다 — 제목 줄은 개수만
     syncNav();
+    syncMenuOrg();
     if (v === 'list' && state.loaded) {
       renderBoardTitle();
     }
     buildTabs();
     syncTopSearch();
-    syncOrgBtn();
     window.scrollTo(0, 0);
   }
 
@@ -4099,7 +4096,7 @@
       return;
     }
 
-    /* #/org = 조직도 — 상단 `조직도` 버튼으로 들어온다 (2026-12-06) */
+    /* #/org = 조직도 — ☰ 메뉴의 `조직도`(#menu-org)로 들어온다 (2026-12-06) */
     if (path === '/org' || path === '/org/') {
       renderOrg();
       return;
@@ -4267,10 +4264,11 @@
       if (location.hash === before) setCategory(nav);
     });
 
-    /* 상단 `+ 글쓰기` 옆 `조직도` 버튼 — #/org 로 이동, 같은 화면이면 다시 그린다 */
-    const orgBtn = $('#btn-org');
-    if (orgBtn) {
-      orgBtn.addEventListener('click', () => {
+    /* ☰ 메뉴 안 `조직도` — 팝업을 닫고 #/org 로, 같은 화면이면 다시 그린다 */
+    const menuOrg = $('#menu-org');
+    if (menuOrg) {
+      menuOrg.addEventListener('click', () => {
+        setMenu(false);
         if (state.view === 'org') { renderOrg(); return; }
         const before = location.hash;
         location.hash = '#/org';

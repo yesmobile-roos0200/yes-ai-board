@@ -166,6 +166,16 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 .menu-hint{margin:-5px 0 10px;font-size:11.2px;color:var(--muted);line-height:1.5}
 .menu-logout{width:100%;height:34px;justify-content:center;font-size:13px;color:var(--danger);border-color:#f7cccc}
 .menu-logout:not(:disabled):hover{background:#fef2f2;border-color:#f7cccc}
+/* ☰ 메뉴 안 `조직도` — 2026-12-06 (기본 작성자·로그아웃 톤에 맞춤) */
+.menu-divider{height:1px;background:var(--line);margin:0 0 10px}
+.menu-nav-btn{width:100%;height:34px;justify-content:flex-start;gap:8px;padding:0 10px;margin:0 0 8px;font-size:13px;font-weight:700;letter-spacing:-.2px;color:var(--ink);border-color:var(--line);background:#ffffff}
+.menu-nav-btn:not(:disabled):hover{background:#f3f6fb;border-color:#d9e0ec;color:#26325c}
+.menu-nav-ico{flex:none;font-size:13.5px;line-height:1}
+.menu-nav-text{flex:1;text-align:left}
+.menu-nav-arrow{flex:none;color:#9aa3b7}
+.menu-nav-btn[aria-current="page"]{background:#eef2fb;border-color:#cfd9ec;color:#26325c}
+.menu-nav-btn[aria-current="page"]:not(:disabled):hover{background:#e6ebf8;border-color:#c3cfe6;color:#26325c}
+.menu-nav-btn[aria-current="page"] .menu-nav-arrow{color:#334378}
 .who{font-size:12.5px;color:#7d8497;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* 공통 */
@@ -255,11 +265,6 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 .btn-top-write{height:30px;padding:0 12px;border-radius:999px;font-size:12.8px;font-weight:800;gap:4px;letter-spacing:-.3px;background:#ffffff !important;border-color:#e3e7f0 !important;color:#1b1f2c !important;box-shadow:none}
 .btn-top-write:not(:disabled):hover{background:#f1f4fa !important;border-color:#d9e0ec !important;color:#1b1f2c !important}
 .btn-top-write-plus{font-size:14.5px;line-height:1;font-weight:800;margin-top:-1px}
-/* 2026-12-06 종훈 님 지시: `+ 글쓰기` 바로 옆 `조직도` — 지금 조직도 화면이면 네이비로 눌린 모양 */
-.btn-top-org{height:30px;padding:0 11px;border-radius:999px;font-size:12.6px;font-weight:800;letter-spacing:-.3px;color:#334378;background:#eef2fb;border-color:#dbe3f2;flex:none}
-.btn-top-org:not(:disabled):hover{background:#e4eafa;border-color:#cfd9ec;color:#26325c}
-.btn-top-org.is-on{background:#334378;border-color:#334378;color:#ffffff}
-.btn-top-org.is-on:not(:disabled):hover{background:#2a3a68;border-color:#2a3a68;color:#ffffff}
 
 /* ---------- 조직도 (#/org) — 2026-12-06 ---------- */
 .org{display:flex;flex-direction:column;gap:12px;margin-top:12px}
@@ -760,8 +765,7 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
   .top-search-btn{width:32px;height:30px}
   .who{display:none}
   .btn-top-write{height:29px;padding:0 10px;font-size:12.2px;gap:2px}
-  .btn-top-org{height:29px;padding:0 9px;font-size:12px}
-    .btn-top-menu{width:28px;height:28px;border-radius:7px}
+  .btn-top-menu{width:28px;height:28px;border-radius:7px}
   #btn-menu{width:28px;height:28px}
   .menu-pop{right:10px;width:min(268px,calc(100vw - 20px));padding:12px}
   .topbar-right{gap:5px}
