@@ -2262,3 +2262,10 @@ body:not(.is-monthly-view) #tabs.is-pp .navband-top{display:none}
   .dash-block+.dash-block{border-top-width:7px}
   .dash-head,.dash-todo .dash-head,.dash-pulse .dash-head,.dash-dev .dash-head,.dash-fresh .dash-head{padding:18px 14px 3px}
 }
+
+/* 데스크톱: 타일이 가로로 늘어나지 않게 폭을 잡아 둔다 (2026-12-07) */
+@media (min-width:721px){
+  .pp-grid{grid-template-columns:repeat(5,112px);gap:8px;margin:10px 0 14px}
+  .pp-tile{height:76px}
+  .pp-tabs{margin-top:2px}
+}

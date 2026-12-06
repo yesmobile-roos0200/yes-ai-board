@@ -1109,7 +1109,8 @@
 
   /* 그리드·탭에서 지금 자리 — 대시보드는 `전체 글`, 안쪽 화면은 그 화면, 목록은 고른 말머리 */
   function ppOn(key) {
-    if (key === 'all') return state.view === 'dashboard' || (state.view === 'list' && state.category === ALL);
+    /* 탭 바는 `전체`(ALL), 그리드는 `all` 을 쓴다 — 둘 다 같은 자리 */
+    if (key === 'all' || key === ALL) return state.view === 'dashboard' || (state.view === 'list' && state.category === ALL);
     if (key === 'archive' || key === 'lines' || key === 'issues' || key === 'monthly') return state.view === key;
     return state.view === 'list' && state.category === key;
   }
