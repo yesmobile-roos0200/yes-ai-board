@@ -2912,7 +2912,8 @@ function renderProfitDashboard(d){
     '</section>' : '';
 
   document.getElementById('content').innerHTML = '<div class="profit-page">' + block1 + '<div class="pf-side">' + block2 + block3 + '</div></div>';
-  try { document.querySelector('.app').scrollIntoView({behavior:'smooth', block:'start'}); } catch(_) {}
+  /* 예전엔 여기서 .app 으로 smooth 스크롤을 걸었다 — 붙은 상단 바 높이만큼 카드 제목이 가려지고
+     탭 이동(맨 위로)도 덮어써서 뺐다(2026-12-06). */
 }
 function insightStatus_(d){
   const status = String((d && d.status) || '');
