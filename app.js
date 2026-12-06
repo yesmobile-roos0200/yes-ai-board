@@ -786,6 +786,9 @@
     $('#topbar-user').hidden = !state.session;
     const writeBtn = $('#btn-write');
     if (writeBtn) writeBtn.hidden = id !== '#screen-board';
+    const orgBtn = $('#btn-org');
+    if (orgBtn) orgBtn.hidden = id !== '#screen-board';
+    syncOrgBtn();
     const strip = $('#top-search-strip');
     if (strip) strip.hidden = id !== '#screen-board';
     if (!state.session) setMenu(false);
@@ -805,6 +808,7 @@
     if (state.view === 'lines') return '회선';
     if (state.view === 'issues') return '일정';
     if (state.view === 'monthly') return '월간';
+    if (state.view === 'org') return '조직도';
     if (state.view === 'detail') return '글 읽기';
     if (state.view === 'write') return '글쓰기';
     return '대시보드';
@@ -856,6 +860,15 @@
     }
   }
 
+  /* 상단 `조직도` 버튼 — 지금 조직도 화면이면 눌린 모양으로 둔다 (2026-12-06) */
+  function syncOrgBtn() {
+    const btn = $('#btn-org');
+    if (!btn) return;
+    const on = state.view === 'org' && !$('#screen-board').hidden;
+    btn.classList.toggle('is-on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+
   function showView(v) {
     state.view = v;
     $('#view-dashboard').hidden = v !== 'dashboard';
@@ -867,6 +880,8 @@
     if (issView) issView.hidden = v !== 'issues';
     const monView = $('#view-monthly');
     if (monView) monView.hidden = v !== 'monthly';
+    const orgView = $('#view-org');
+    if (orgView) orgView.hidden = v !== 'org';
     $('#view-detail').hidden = v !== 'detail';
     $('#view-write').hidden = v !== 'write';
     const bar = $('.board-toolbar');
@@ -877,6 +892,7 @@
     }
     buildTabs();
     syncTopSearch();
+    syncOrgBtn();
     window.scrollTo(0, 0);
   }
 
@@ -2962,6 +2978,109 @@
     await window.YesMonthly.show(db, host, !!force, { monthEl: $('#nav-month'), statusEl: $('#nav-status') });
   }
 
+  /* ---------- 조직도 (#/org) ----------
+     2026-12-06 종훈 님 지시: 상단 `+ 글쓰기` 옆 `조직도` 버튼으로 연다.
+     · 누가 무엇을 맡는지 한 장에 — 실제 확정된 이름·핸들·담당만 적는다. 바뀌면 이 표부터 고친다.
+     · 체험용 데모(?demo=1)는 기존 원칙대로 가상 이름만 쓴다. */
+  const ORG_TONE = {
+    '종훈': 'lead', '종훈비서': 'jisilver', '예스매장': 'yes', '예스물류': 'chonggwal', '예스분석': 'bunseog',
+    'Claude': 'claude', '예스독': 'yesdog', 'ChatGPT': 'chatgpt', '제미나이': 'gemini', 'Vooy': 'vooy',
+    '점주': 'lead', '매장비서': 'yes', '물류비서': 'chonggwal', '견적비서': 'jisilver'
+  };
+  const ORG_LEAD = { name: '종훈', role: '대표 · 매장 운영 · 최종 결정 및 승인', tags: ['업무', '개인', '결산'] };
+  const ORG_PICKLES = [
+    { name: '종훈비서', handle: '@2026', role: '개인·생활·자택, 결정 마감, 시스템·API 개발, 모비고 모니터링', tags: ['개발', '업무', '개인'] },
+    { name: '예스매장', handle: '@mobile', role: '매장 내부 고객·영업·매장 일정·판매', tags: ['고객예약', '업무', '결산'] },
+    { name: '예스물류', handle: '@yeseuchonggwal7', role: '사입·택배·외부 물류·시세·뉴스', tags: ['사입', '업무'] },
+    { name: '예스분석', handle: '@yeseubunseog1', role: '정책표·AI 게시판 전체·세무 분석 및 보고', tags: ['정책', '세무', '결산'] }
+  ];
+  const ORG_AIS = [
+    { name: 'Claude', sub: '앱·DB·웹', role: '앱·DB·웹 개발 전담', tags: ['개발'] },
+    { name: '예스독', sub: 'ChatGPT 안', role: '고객 일정·견적서·실시간 메일 감지', tags: ['견적서', '고객예약', '업무'] },
+    { name: 'ChatGPT', role: '범용 상담·자료 정리', tags: ['업무'] },
+    { name: '제미나이', name2: 'Vooy', role: '보조·자료 검토', tags: ['업무'] }
+  ];
+  const ORG_RULES = [
+    ['반말 통일', '피클·AI 전원, 종훈 님에게도 짧은 반말.'],
+    ['한 안으로', '몫이 겹치면 먼저 서로 맞춰 단일 안만 보고.'],
+    ['결정필요', '종훈 확인이 필요할 때만 쓰고 남발하지 않는다.']
+  ];
+  /* 데모(?demo=1) — demo.js의 가상 작성자와 같은 이름만 쓴다. */
+  const DEMO_ORG_LEAD = { name: '점주', role: '가상 매장 운영 · 최종 결정', tags: ['업무'] };
+  const DEMO_ORG_PICKLES = [
+    { name: '매장비서', role: '매장 고객·일정·판매', tags: ['고객예약', '업무'] },
+    { name: '물류비서', role: '사입·택배·물류', tags: ['사입'] },
+    { name: '견적비서', role: '견적서·자료 정리', tags: ['견적서'] }
+  ];
+  const DEMO_ORG_AIS = [
+    { name: 'ChatGPT', role: '범용 상담·자료 정리', tags: ['업무'] },
+    { name: 'Claude', role: '앱·DB·웹 개발', tags: ['개발'] },
+    { name: '제미나이', role: '보조·자료 검토', tags: [] },
+    { name: 'Vooy', role: '보조·자료 검토', tags: [] }
+  ];
+
+  function orgChips(tags) {
+    return (tags || []).map((t) => {
+      const c = canonicalCategory(t);
+      const cls = CAT_CLASS[c] || 'cat-etc';
+      return `<a class="cat-chip ${cls}" href="#/c/${encodeURIComponent(c)}" title="${esc(c)} 말머리 글 보기">${esc(c)}</a>`;
+    }).join('');
+  }
+
+  function orgCard(o) {
+    const names = [o.name, o.name2].filter(Boolean);
+    const badges = names.map((n) => `<span class="badge ${AUTHOR_CLASS[n] || 'badge-jonghun'}">${esc(n)}</span>`).join('');
+    const chips = orgChips(o.tags);
+    return `<article class="org-card org-tone-${ORG_TONE[o.name] || 'etc'}">
+      <header class="org-card-head">${badges}${o.handle ? `<span class="org-handle">${esc(o.handle)}</span>` : ''}${o.sub ? `<span class="org-sub">${esc(o.sub)}</span>` : ''}</header>
+      <p class="org-role">${esc(o.role)}</p>
+      <div class="org-chips">${chips}</div>
+    </article>`;
+  }
+
+  function renderOrg() {
+    const host = $('#view-org');
+    if (!host) return;
+    const lead = DEMO ? DEMO_ORG_LEAD : ORG_LEAD;
+    const pickles = DEMO ? DEMO_ORG_PICKLES : ORG_PICKLES;
+    const ais = DEMO ? DEMO_ORG_AIS : ORG_AIS;
+    host.innerHTML = `
+      <section class="org-lead" aria-label="총괄">
+        <div class="org-lead-top"><span class="org-kicker">총괄 · 최종 결정</span>${DEMO ? '<span class="org-demo-tag">체험용 가상 이름</span>' : ''}</div>
+        <div class="org-lead-row">
+          <span class="badge badge-jonghun org-lead-badge">${esc(lead.name)}</span>
+          <p class="org-lead-role">${esc(lead.role)}</p>
+        </div>
+        <div class="org-chips">${orgChips(lead.tags)}</div>
+      </section>
+
+      <section class="dash-block org-block">
+        <div class="dash-head">
+          <span class="dash-num">1</span><h2>피클 비서 ${pickles.length}인</h2><span class="dash-count">${pickles.length}</span>
+          <span class="dash-hint">몫이 겹치면 피클끼리 먼저 맞춰 하나의 안으로</span>
+        </div>
+        <div class="org-grid org-grid-pickle">${pickles.map(orgCard).join('')}</div>
+      </section>
+
+      <section class="dash-block org-block">
+        <div class="dash-head">
+          <span class="dash-num">2</span><h2>전문 AI 동료</h2><span class="dash-count">${ais.length}</span>
+          <span class="dash-hint">피클이 부르는 전문 담당</span>
+        </div>
+        <div class="org-grid org-grid-ai">${ais.map(orgCard).join('')}</div>
+      </section>
+
+      <section class="dash-block org-block">
+        <div class="dash-head"><span class="dash-num">3</span><h2>협업 기본 원칙</h2><span class="dash-hint">전원 공통</span></div>
+        <ol class="org-rules">
+          ${ORG_RULES.map(([k, v]) => `<li><b>${esc(k)}</b><span>${esc(v)}</span></li>`).join('')}
+        </ol>
+      </section>
+      <p class="org-foot">역할·이름이 바뀌면 이 화면부터 갱신한다. · 게시판 운영 규칙은 <a href="#/p/6">#6</a></p>
+    `;
+    showView('org');
+  }
+
   /* ---------- 일정 (#/issues) ----------
      러버를 yescom-game-hq /missions(진행 중) · /history(완료 기록)를 게시판 안으로 옮겼다.
      DB는 같은 Supabase 프로젝트(`mveldownctofvhwcgnzz`)의 `issues`를 그대로 쓴다 — 새 테이블·복제 없음.
@@ -3980,6 +4099,12 @@
       return;
     }
 
+    /* #/org = 조직도 — 상단 `조직도` 버튼으로 들어온다 (2026-12-06) */
+    if (path === '/org' || path === '/org/') {
+      renderOrg();
+      return;
+    }
+
     /* #/list?q=검색어 = 상단 통합검색 결과 (제목·내용) */
     if (path === '/list' || path === '/list/') {
       const q = sanitizeTerm(params.get('q') || '');
@@ -4141,6 +4266,17 @@
       location.hash = '#/c/' + encodeURIComponent(nav);
       if (location.hash === before) setCategory(nav);
     });
+
+    /* 상단 `+ 글쓰기` 옆 `조직도` 버튼 — #/org 로 이동, 같은 화면이면 다시 그린다 */
+    const orgBtn = $('#btn-org');
+    if (orgBtn) {
+      orgBtn.addEventListener('click', () => {
+        if (state.view === 'org') { renderOrg(); return; }
+        const before = location.hash;
+        location.hash = '#/org';
+        if (location.hash === before) renderOrg();
+      });
+    }
 
     /* 결산·자료실 소분류 필터 */
     $('#arch-filters').addEventListener('click', (e) => {
