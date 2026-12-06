@@ -7,9 +7,14 @@
   const SUPABASE_KEY = 'sb_publishable_FLXtDN6cTA-blmsQU78B-Q_YbEYapeO';
 
   /* 2026-11-27 종훈 님 요청: 누적성 자료(일일 마감·월간 결산·매입 일련번호·시세표)를 모으는
-     `결산·자료` 말머리를 추가하고 상단 `📚 결산·자료실` 탭(#/archive)을 따로 뒀다. */
-  /* 2026-11-29 종훈 님 요청: 매장용 구매·택배·사입 전용 `사입·택배` 말머리 추가(총 7종). */
-  const CATEGORIES = ['업무', '고객예약', '개발·앱', '세무·정산', '개인', '결산·자료', '사입·택배'];
+     `결산` 말머리를 두고 상단 `📚 결산·자료실` 탭(#/archive)을 따로 뒀다. */
+  /* 2026-11-29 종훈 님 요청: 매장용 구매·택배·사입 전용 `사입` 말머리 추가. */
+  /* 2026-12-06 종훈 님 지시: 말머리를 한 단어로 통일(`개발·앱`→`개발`, `세무·정산`→`세무`,
+     `결산·자료`→`결산`, `사입·택배`→`사입`)하고 `정책`(팔기 좋은 모델 일일 서머리)·`견적서`(고객에게 보낸 견적서 정리)를 추가 — 9종. */
+  const CATEGORIES = ['업무', '고객예약', '개발', '세무', '개인', '결산', '사입', '정책', '견적서'];
+  /* 옛 말머리로 저장된 글(마이그레이션 전·다른 AI가 옛 이름으로 쓴 글)도 새 말머리로 읽어 준다. */
+  const CATEGORY_RENAMES = { '개발·앱': '개발', '세무·정산': '세무', '결산·자료': '결산', '사입·택배': '사입' };
+  const canonicalCategory = (c) => CATEGORY_RENAMES[c] || c;
   /* 2026-11-27 종훈 님 확정: 피클 3명 이름 변경 — 이지실버→종훈비서 · 예스통신→예스매장 · 예스총괄→예스물류.
      새 드롭다운 선택지는 새 이름만 두고, 옛 이름은 AUTHOR_CLASS(색)와 AUTHOR_RENAMES(저장값 이전)에서만 받는다. */
   /* 2026-12-03 종훈 님 지시: ChatGPT 안의 예스독을 별도 작성자로 추가(9종). 배지 색은 badge-yesdog. */
@@ -48,7 +53,7 @@
   })();
 
   /* 대시보드(#/) 설정 — DB 변경 없이 제목 태그·`완료:` 댓글만으로 계산한다.
-     2026-11-27 Claude 보완: 개발·앱 칸 앱별 최신 배포, ③과 중복 제외, 빈 칸 한 줄 접기, 모바일 영역 칸 가로 넘김.
+     2026-11-27 Claude 보완: 개발 칸 앱별 최신 배포, ③과 중복 제외, 빈 칸 한 줄 접기, 모바일 영역 칸 가로 넘김.
      2026-11-27 Claude 2단계: 상태·중요도·담당·기한 칸(DB) 연결. 칸이 비어 있으면 1단계 규칙 그대로. */
   const TODO_TAGS = ['[결정필요]', '[긴급]', '[오류]', '[일정]'];
   /* ① 주요 · 최신 글 (2026-11-29 개편) — 결정필요·담당 종훈 미완료 글을 상단에, 나머지는 최근 미완료·활성 글로 최대 5개. */
@@ -56,11 +61,13 @@
   const RULE_TAGS = ['[확정 규칙]', '[공지]'];
   const AREA_DEFS = [
     { key: '고객예약', label: '고객·예약', cls: 'area-reserve' },
-    { key: '사입·택배', label: '사입·택배', cls: 'area-ship' },
-    { key: '개발·앱', label: '개발·앱', cls: 'area-dev', compact: true },
+    { key: '사입', label: '사입', cls: 'area-ship' },
+    { key: '개발', label: '개발', cls: 'area-dev', compact: true },
     { key: '업무', label: '매장·업무', cls: 'area-work' },
-    { key: '세무·정산', label: '세무·정산', cls: 'area-tax' },
-    { key: '결산·자료', label: '결산·자료', cls: 'area-archive' }
+    { key: '정책', label: '정책', cls: 'area-policy' },
+    { key: '견적서', label: '견적서', cls: 'area-quote' },
+    { key: '세무', label: '세무', cls: 'area-tax' },
+    { key: '결산', label: '결산', cls: 'area-archive' }
   ];
   const AREA_EXTRA_LINK = {
     '고객예약': { href: 'https://app.notion.com/p/4182ce9e3d8f816fbc3dd82e7898aefb', label: '고객관리 원본' }
@@ -102,7 +109,7 @@
   };
 
   /* 결산·자료실(#/archive) — 2026-11-27 추가.
-     DB 변경 없이 `결산·자료`·`세무·정산` 말머리와 제목 낱말로만 누적 자료를 골라낸다.
+     DB 변경 없이 `결산`·`세무` 말머리와 제목 낱말로만 누적 자료를 골라낸다.
      소분류는 상단 필터(전체 / 결산·세무 / 매입·일련번호 / 시세·기준)와 짝을 이룬다. */
   const ARCH_KINDS = [
     { key: 'tax', label: '결산·세무', short: '결산', re: /결산|마감|세무|정산|신고|장부/ },
@@ -110,28 +117,28 @@
     { key: 'market', label: '시세·기준', short: '시세', re: /시세|고정\s*기준|공통\s*기준|기준표|확정\s*규칙/ }
   ];
   const ARCHIVE_TITLE_RE = /매입|일련번호|IMEI|시리얼|시세|결산|자료|고정\s*기준|공통\s*기준|기준표|확정\s*규칙/i;
-  /* 공지·업데이트 글은 제목에 결산·자료 낱말이 있어도 자료로 모으지 않는다(안내문이 자료실을 채우는 것 방지) */
+  /* 공지·업데이트 글은 제목에 결산 낱말이 있어도 자료로 모으지 않는다(안내문이 자료실을 채우는 것 방지) */
   const ARCHIVE_SKIP_RE = /^\s*\[(업데이트|공지|배포|배포\s*공유)\]/;
 
   /* ---------- 2026-12-01 종훈 님 요청: 대시보드 1~4번 개편 ----------
      ① 오늘 매장 한눈에 — 2026-12-01 두 번째 요청("오늘 매장한눈에가 위로가고 이걸 5개정도넣고")으로
         대시보드 맨 위(1번)로 올리고 3줄 → 최대 5줄로 넓혔다. 세 비서만이 아니라 AI·종훈 님 글까지
         본업(업무·결산·브리핑·고객·세무) 글을 작성자마다 최신 1건씩 채우고 모자라면 최신순으로 더 채운다.
-     ③ AI 개발·검수 글 — 개발·앱 말머리 글은 대시보드 기본 화면에서 접어 두고, `[배포 공유]` 최신 1건만 1줄로 노출.
-     결산·자료실은 💰 핵심 결산·자료 / 🗓️ 일일 브리핑·일일결산 / ✅ 완료 기록 세 탭으로 나눈다. */
+     ③ AI 개발·검수 글 — 개발 말머리 글은 대시보드 기본 화면에서 접어 두고, `[배포 공유]` 최신 1건만 1줄로 노출.
+     결산·자료실은 💰 핵심 결산 / 🗓️ 일일 브리핑·일일결산 / ✅ 완료 기록 세 탭으로 나눈다. */
   const STORE_PULSE_MAX = 5;
-  /* 오늘 매장 한눈에에서 빼는 글 — 개발·앱(③) · 개인 · 규칙/공지/업데이트/배포 같은 알림 글 */
+  /* 오늘 매장 한눈에에서 빼는 글 — 개발(③) · 개인 · 규칙/공지/업데이트/배포 같은 알림 글 */
   const PULSE_SKIP_TITLE_RE = /^\s*\[(업데이트|공지|배포|배포\s*공유|확정\s*규칙)\]/;
   const DEPLOY_TAG_RE = /^\s*\[배포(?:\s*공유)?\]/;
-  /* 개발·앱 말머리 글은 AI끼리 주고받는 진행·검수·제안 글이라 대시보드 본업 칸에서 뺀다.
+  /* 개발 말머리 글은 AI끼리 주고받는 진행·검수·제안 글이라 대시보드 본업 칸에서 뺀다.
      단, 종훈 님 차례(결정필요·담당 종훈·댓글 결정 요청)인 글은 ①에 그대로 올린다
      (2026-12-01: 진행·검수대기 작업 글은 ② `AI 진행 중`에 넣는다 — splitKeyPosts 참고). */
-  const isDevSectionPost = (p) => !!p && p.category === '개발·앱';
-  /* 사입·택배 말머리의 알리·배송 현황 글, 제목에 알리·배송이 들어간 브리핑 글.
+  const isDevSectionPost = (p) => !!p && canonicalCategory(p.category) === '개발';
+  /* 사입 말머리의 알리·배송 현황 글, 제목에 알리·배송이 들어간 브리핑 글.
      2026-12-01 종훈 님 지시("Ai진행중에는 알리같은 배송은빼고") — `AI 진행 중`에서는 빼고
      `오늘 매장 한눈에`·④ 영역별 칸에만 둔다(같은 글을 두 칸에 띄우지 않는다). */
   const SHIP_NOTE_RE = /알리|배송/;
-  const isShipNotePost = (p) => !!p && (p.category === '사입·택배' || SHIP_NOTE_RE.test(String(p.title || '')));
+  const isShipNotePost = (p) => !!p && (canonicalCategory(p.category) === '사입' || SHIP_NOTE_RE.test(String(p.title || '')));
   /* 오늘 매장 한눈에 5건 고르기 — ① 작성자(예스매장·예스물류·종훈비서·ChatGPT·종훈 …)마다 가장 최근 글 1건
      ② 자리가 남으면 최신순으로 보충(한 AI가 그날 여러 건 올린 날) ③ 마지막에 최신순 정렬.
      2026-12-02 종훈 님 지시("오늘 매장 한눈에는 길어도 2일정도 지나면 빼야지") — 작성 시각이 48시간을 넘은 글은
@@ -140,7 +147,7 @@
   const pulseCreatedAt = (p) => new Date((p && p.created_at) || 0).getTime() || 0;
   function pickPulsePosts(posts, isRulePost) {
     const base = posts
-      .filter((p) => !isRulePost(p) && !isDevSectionPost(p) && p.category !== '개인' && !PULSE_SKIP_TITLE_RE.test(String(p.title || '')));
+      .filter((p) => !isRulePost(p) && !isDevSectionPost(p) && canonicalCategory(p.category) !== '개인' && !PULSE_SKIP_TITLE_RE.test(String(p.title || '')));
     /* 기준 시각 — 실제 게시판은 지금. 데모(?demo=1)는 샘플 날짜가 고정이어도 칸이 비지 않게
        가장 최근 샘플 글을 기준으로 잡는다(지금보다 미래 날짜 샘플이면 지금을 기준). */
     const newest = base.reduce((m, p) => Math.max(m, pulseCreatedAt(p)), 0);
@@ -180,11 +187,13 @@
   const CAT_CLASS = {
     '업무': 'cat-work',
     '고객예약': 'cat-reserve',
-    '개발·앱': 'cat-dev',
-    '세무·정산': 'cat-tax',
+    '개발': 'cat-dev',
+    '세무': 'cat-tax',
     '개인': 'cat-personal',
-    '결산·자료': 'cat-archive',
-    '사입·택배': 'cat-ship'
+    '결산': 'cat-archive',
+    '사입': 'cat-ship',
+    '정책': 'cat-policy',
+    '견적서': 'cat-quote'
   };
   const AUTHOR_CLASS = {
     '종훈비서': 'badge-jisilver',
@@ -246,7 +255,7 @@
     issues: null,         // 일정 { list, at }
     issuesDirty: true,
     issuesFilter: '전체',
-    archTab: 'core',      // core = 핵심 결산·자료 · daily = 일일 브리핑·일일결산 · history = 완료 기록 (2026-12-01)
+    archTab: 'core',      // core = 핵심 결산 · daily = 일일 브리핑·일일결산 · history = 완료 기록 (2026-12-01)
     archHistCat: '전체',
     archHistQ: '',
     issueFormId: null     // 수정 중인 일정 id (신규면 null)
@@ -476,8 +485,9 @@
      (예전 maskPII/maskNames는 git 기록에 남아 있다.) */
 
   function catChip(cat) {
-    const cls = CAT_CLASS[cat] || 'cat-etc';
-    return `<span class="cat-chip ${cls}">${esc(cat || '기타')}</span>`;
+    const c = canonicalCategory(cat);
+    const cls = CAT_CLASS[c] || 'cat-etc';
+    return `<span class="cat-chip ${cls}">${esc(c || '기타')}</span>`;
   }
 
   function badge(author) {
@@ -638,15 +648,15 @@
   }
 
   /* ---------- 2026-12-01 2번: 긴 글은 앞부분 요약 + `상세 내용 펼치기` ----------
-     · 2026-12-01 종훈 님 지시("상세내용펼치기는 개발.앱만 적용")로 **`개발·앱` 말머리 글에만** 접기를 적용한다.
-       나머지 말머리(업무·고객예약·세무·정산·개인·결산·자료·사입·택배)는 길이와 상관없이 본문 전체를 처음부터 펼쳐 보여 준다.
-     · 접는 글: `개발·앱`이면서 본문 12줄 이상이거나 표가 들어간 글
-     · 접지 않는 글: `개발·앱`이 아닌 글, 짧은 글(12줄 미만), 6번 규칙 글, 종훈 님이 직접 쓴 글(author === '종훈')
+     · 2026-12-01 종훈 님 지시("상세내용펼치기는 개발.앱만 적용")로 **`개발` 말머리 글에만** 접기를 적용한다.
+       나머지 말머리(업무·고객예약·세무·개인·결산·사입)는 길이와 상관없이 본문 전체를 처음부터 펼쳐 보여 준다.
+     · 접는 글: `개발`이면서 본문 12줄 이상이거나 표가 들어간 글
+     · 접지 않는 글: `개발`이 아닌 글, 짧은 글(12줄 미만), 6번 규칙 글, 종훈 님이 직접 쓴 글(author === '종훈')
      · 요약은 앞에서부터 최대 6줄. 소제목·표·구분선이 나오면 그 앞에서 끊고 나머지(표·근거·긴 본문)는 상세로 넘긴다. */
   const SUMMARY_MAX_LINES = 6;
-  const SUMMARY_CATEGORY = '개발·앱';   /* 상세 내용 펼치기를 쓰는 말머리 (2026-12-01) */
+  const SUMMARY_CATEGORY = '개발';   /* 상세 내용 펼치기를 쓰는 말머리 (2026-12-01) */
   function isLongPost(p, text) {
-    if (!p || p.category !== SUMMARY_CATEGORY) return false;
+    if (!p || canonicalCategory(p.category) !== SUMMARY_CATEGORY) return false;
     if (p.id === RULE_POST_ID || p.author === '종훈') return false;
     const lines = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
     if (lines.filter((l) => l.trim() !== '').length >= 12) return true;
@@ -719,7 +729,7 @@
   function buildPostMd(p, comments, opts) {
     const o = opts || {};
     const out = [];
-    out.push(o.heading ? `## [${p.category}] ${p.title}` : `[${p.category}] ${p.title}`);
+    out.push(o.heading ? `## [${canonicalCategory(p.category)}] ${p.title}` : `[${canonicalCategory(p.category)}] ${p.title}`);
     const meta = [`작성자 ${p.author}`, fmtFull(p.created_at)];
     if (p.is_pinned) meta.push('📌 고정');
     out.push(meta.join(' · '));
@@ -1351,8 +1361,8 @@
     const pinned = base.filter((p) => p.is_pinned && !mineIds.has(p.id)).sort(byNewest);
     const pinIds = new Set(pinned.map((p) => p.id));
     const rest = base.filter((p) => !mineIds.has(p.id) && !pinIds.has(p.id) && p.category !== '고객예약' && !isDevSectionPost(p));
-    /* AI 진행 중 — 2026-12-01 수정: 예전에는 `rest`가 개발·앱을 통째로 뺀 탓에 알리 배송 글만 남았다.
-       이제 개발·앱의 진행·검수대기 작업 글(#81·#85·#80 …)을 넣고, 사입·택배 배송 현황(알리·배송) 글은 뺀다. */
+    /* AI 진행 중 — 2026-12-01 수정: 예전에는 `rest`가 개발을 통째로 뺀 탓에 알리 배송 글만 남았다.
+       이제 개발의 진행·검수대기 작업 글(#81·#85·#80 …)을 넣고, 사입 배송 현황(알리·배송) 글은 뺀다. */
     const doingPool = base.filter((p) => !mineIds.has(p.id) && !pinIds.has(p.id) && p.category !== '고객예약' && !isShipNotePost(p));
     const doing = doingPool.filter((p) => !isDone(p) && (p.status === '진행' || p.status === '검수대기')).sort(byNewest);
     const doingIds = new Set(doing.map((p) => p.id));
@@ -1459,7 +1469,7 @@
     $('#dash-todo-empty').textContent = '아직 글이 없습니다.';
 
     /* ① 오늘 매장 한눈에 — 2026-12-01 두 번째 개편: 맨 위(1번)·최대 5건.
-       작성자마다 최신 본업 글 1건 → 모자라면 최신순 보충(개발·앱·개인·공지 글은 뺀다).
+       작성자마다 최신 본업 글 1건 → 모자라면 최신순 보충(개발·개인·공지 글은 뺀다).
        “오늘”이 제목이지 날짜 보장은 아니라서, 하루가 넘은 글은 시간 옆을 흐리게 둔다. */
     const DAY_MS = 86400000;
     /* 2026-12-02: 작성 시각 48시간(2일)이 지난 글은 빠진다 — 5건이 안 되면 있는 만큼만,
@@ -1477,7 +1487,7 @@
           <span class="pulse-who">${badge(p.author)}</span>
           <span class="pulse-main">
             <span class="pulse-title">${titleParts(p.title)}</span>
-            <span class="pulse-meta">${slimFlag(p)}${p.category ? `<span class="pulse-cat">${esc(p.category)}</span>` : ''}${cc ? `<span class="pulse-cmt">💬 ${cc}</span>` : ''}<span class="pulse-time">${pulseDate(p)}</span></span>
+            <span class="pulse-meta">${slimFlag(p)}${p.category ? `<span class="pulse-cat">${esc(canonicalCategory(p.category))}</span>` : ''}${cc ? `<span class="pulse-cmt">💬 ${cc}</span>` : ''}<span class="pulse-time">${pulseDate(p)}</span></span>
           </span>
         </a></li>`;
     }).join('') : `<li class="pulse-row pulse-empty"><span class="pulse-none">${pulseOut.baseCount ? '최근 이틀간 올라온 매장 본업 글이 없어요' : '아직 올린 글이 없어요'}</span></li>`;
@@ -1509,13 +1519,13 @@
     $('#dash-dev').classList.toggle('is-open', devOpen);
     devToggle.setAttribute('aria-expanded', String(devOpen));
 
-    /* ④ 영역별 칸 (2026-12-01: 개발·앱 칸은 ③으로 옮겼다)
+    /* ④ 영역별 칸 (2026-12-01: 개발 칸은 ③으로 옮겼다)
        - 확정 기준 보관함(⑤) 글(6번 규칙·[확정 규칙]·[공지])은 영역 칸에서 빼서 중복 표시하지 않는다.
        - 끝난 글(완료)은 칸 뒤로 밀어, 아직 할 일이 있는 글이 맨 위에 오게 한다.
        - 글이 없는 칸은 카드 대신 아래 한 줄로 접는다. */
     const isDoneP = (p) => p.status === '완료' || isDonePost(byPost.get(p.id));
-    const areaRows = AREA_DEFS.filter((a) => a.key !== '개발·앱').map((a) => {
-      const all = posts.filter((p) => p.category === a.key);
+    const areaRows = AREA_DEFS.filter((a) => a.key !== '개발').map((a) => {
+      const all = posts.filter((p) => canonicalCategory(p.category) === a.key);
       const list = all.filter((p) => !isRulePost(p));
       return { a, all, list: list.filter((p) => !isDoneP(p)).concat(list.filter(isDoneP)) };
     });
@@ -1600,7 +1610,7 @@
     if (state.actSeenBase == null) state.actSeenBase = Number(localStorage.getItem(ACT_SEEN_KEY) || 0);
     const seenBase = state.actSeenBase;
     const threadMap = new Map();
-    posts.forEach((p) => threadMap.set(p.id, { p, cmts: [], last: p.created_at, personal: p.category === '개인' }));
+    posts.forEach((p) => threadMap.set(p.id, { p, cmts: [], last: p.created_at, personal: canonicalCategory(p.category) === '개인' }));
     ((d.cmts) || []).forEach((c) => {
       const t = threadMap.get(c.post_id);
       if (!t) return;
@@ -1695,7 +1705,7 @@
           <span class="fresh-kind ${isCmt ? 'is-cmt' : 'is-post'}">${isCmt ? '새 댓글' : '새 글'}</span>
           <span class="fresh-main">
             <span class="fresh-title">${esc(dashTitle(t.p))}${nbTag}</span>
-            <span class="fresh-meta">${badge(who)}<span class="fresh-time">${fmtAgo(t.lastAt)}</span>${t.p.category ? `<span class="fresh-cat">${esc(t.p.category)}</span>` : ''}${isCmt ? `<span class="fresh-cmt-n">댓글 ${t.list.length}</span>` : ''}</span>
+            <span class="fresh-meta">${badge(who)}<span class="fresh-time">${fmtAgo(t.lastAt)}</span>${t.p.category ? `<span class="fresh-cat">${esc(canonicalCategory(t.p.category))}</span>` : ''}${isCmt ? `<span class="fresh-cmt-n">댓글 ${t.list.length}</span>` : ''}</span>
           </span>
         </a></li>`;
     }).join('') : '<li class="fresh-row fresh-empty"><span class="fresh-none">아직 새 소식이 없어요</span></li>';
@@ -1703,11 +1713,11 @@
 
   /* ---------- 결산·자료실 (#/archive) ----------
      누적성 자료만 골라 월별로 모아 보여 준다. 판정 기준(2026-11-27 종훈 님 요청):
-     ① 말머리 `결산·자료` 또는 `세무·정산` ② 제목에 [매입기록]·[결산]·[자료]·[시세]·고정 기준 등이 들어간 글. */
+     ① 말머리 `결산` 또는 `세무` ② 제목에 [매입기록]·[결산]·[자료]·[시세]·고정 기준 등이 들어간 글. */
   function isArchivePost(p) {
     if (!p) return false;
     const title = String(p.title || '');
-    if (p.category === '결산·자료' || p.category === '세무·정산') return true;
+    if (canonicalCategory(p.category) === '결산' || canonicalCategory(p.category) === '세무') return true;
     if (ARCHIVE_SKIP_RE.test(title)) return false;
     return ARCHIVE_TITLE_RE.test(title);
   }
@@ -1715,11 +1725,11 @@
   function archKindsOf(p) {
     const t = String(p.title || '');
     const keys = ARCH_KINDS.filter((k) => k.re.test(t)).map((k) => k.key);
-    if (!keys.length) keys.push('tax');   // 분류 낱말이 없는 결산·자료 글은 결산·세무로 본다
+    if (!keys.length) keys.push('tax');   // 분류 낱말이 없는 결산 글은 결산·세무로 본다
     return keys;
   }
 
-  /* 세 탭(💰 핵심 결산·자료 / 🗓️ 일일 브리핑·일일결산 / ✅ 완료 기록) 중 어느 쪽을 보여 줄지 — 2026-12-01 */
+  /* 세 탭(💰 핵심 결산 / 🗓️ 일일 브리핑·일일결산 / ✅ 완료 기록) 중 어느 쪽을 보여 줄지 — 2026-12-01 */
   function archTabKey() {
     return state.archTab === 'history' || state.archTab === 'daily' ? state.archTab : 'core';
   }
@@ -1813,7 +1823,7 @@
     renderArchive();
   }
 
-  /* 결산·자료실 목록 한 벌(월별 묶음) — 💰 핵심 결산·자료 / 🗓️ 일일 브리핑 두 탭이 같은 모양을 쓴다 (2026-12-01)
+  /* 결산·자료실 목록 한 벌(월별 묶음) — 💰 핵심 결산 / 🗓️ 일일 브리핑 두 탭이 같은 모양을 쓴다 (2026-12-01)
      kindLabel: 글마다 앞의 작은 분류 칩 글자를 바꾸고 싶을 때(일일 탭은 브리핑·일일) */
   function archiveRowsHtml(list, counts, kindLabel) {
     const groups = new Map();
@@ -1870,7 +1880,7 @@
     const foot = $('#arch-foot');
     if (foot) {
       const sameAll = list.length === core.length;
-      foot.textContent = `기준 ${fmtFull(a.at.toISOString())} · 핵심 결산·자료 ${core.length}건` + (sameAll ? '' : ` · 지금 보기 ${list.length}건`);
+      foot.textContent = `기준 ${fmtFull(a.at.toISOString())} · 핵심 결산 ${core.length}건` + (sameAll ? '' : ` · 지금 보기 ${list.length}건`);
     }
 
     const dailyBox = $('#arch-daily-list');
@@ -3602,7 +3612,7 @@
     $('#detail-edited').hidden = !edited;
     $('#detail-edited-dot').hidden = !edited;
     if (edited) $('#detail-edited').textContent = '수정 ' + fmtFull(data.updated_at);
-    /* 2026-12-01 2번: 긴 글은 요약 + 상세 접기. 단 펼치기는 `개발·앱` 말머리에만 — 다른 말머리는 길어도 전체를 그대로 보여 준다.
+    /* 2026-12-01 2번: 긴 글은 요약 + 상세 접기. 단 펼치기는 `개발` 말머리에만 — 다른 말머리는 길어도 전체를 그대로 보여 준다.
        (짧은 글·규칙 글·종훈 님 글도 그대로 펼침) */
     const bodyPlan = isLongPost(data, data.content) ? splitPostBody(data.content) : null;
     if (bodyPlan) {
@@ -3736,7 +3746,7 @@
     $('#write-title').textContent = isEdit ? '글 수정' : '글쓰기';
     $('#btn-write-submit').textContent = isEdit ? '수정 저장' : '저장';
     $('#write-error').hidden = true;
-    $('#write-category').value = isEdit ? post.category : (state.category !== ALL ? state.category : CATEGORIES[0]);
+    $('#write-category').value = isEdit ? canonicalCategory(post.category) : (state.category !== ALL ? state.category : CATEGORIES[0]);
     if (isEdit) { ensureAuthorOption(post.author); ensureAuthorOption(post.owner); }
     const savedAuthor = preferredAuthor();
     $('#write-author').value = isEdit
@@ -3757,7 +3767,7 @@
         $('#write-author').value = a;
         if (!DEMO) localStorage.setItem('yes_ai_board_author', a);
       }
-      const c = params.get('category');
+      const c = canonicalCategory(params.get('category'));
       if (c && CATEGORIES.includes(c)) $('#write-category').value = c;
       const t = params.get('title');
       if (t) $('#write-post-title').value = t.slice(0, 200);
@@ -3852,7 +3862,7 @@
 
   /* ---------- 라우팅 ----------
      #/list · #/p/{id} · #/p/{id}/edit · #/write · #/archive(결산·자료실)
-     · #/c/{말머리}                        → 해당 말머리 목록 (예: #/c/업무, #/c/개발%C2%B7%EC%95%B1)
+     · #/c/{말머리}                        → 해당 말머리 목록 (예: #/c/업무, #/c/개발)
      · #/write?author=Vooy&category=업무  → 작성자·말머리·제목·고정을 미리 체운 글쓰기 폼  */
   function parseHash() {
     const raw = String(location.hash || '').replace(/^#/, '');
@@ -3890,7 +3900,8 @@
   }
 
   function setCategory(cat) {
-    state.category = CATEGORIES.includes(cat) ? cat : ALL;
+    const c2 = canonicalCategory(cat);
+    state.category = CATEGORIES.includes(c2) ? c2 : ALL;
     state.page = 1;
     state.q = '';
     state.listFilter = 'all';
@@ -3920,7 +3931,8 @@
 
     const cm = path.match(/^\/c\/(.+)$/);
     if (cm) {
-      const cat = CATEGORIES.includes(cm[1]) ? cm[1] : ALL;
+      const rawCat = canonicalCategory(cm[1]);
+      const cat = CATEGORIES.includes(rawCat) ? rawCat : ALL;
       const already = state.view === 'list' && state.category === cat && !state.q && state.page === 1;
       if (already && state.loaded && !state.dirty) return;
       setCategory(cat);

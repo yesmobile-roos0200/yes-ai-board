@@ -308,6 +308,9 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 .cat-personal{background:#edf0f7;color:#5f667a}
 .cat-archive{background:#eef0f6;color:#655d35}
 .cat-ship{background:#e8eff4;color:#2c5b78}
+/* 2026-12-06 말머리 통일·추가: 정책(팔기 좋은 모델 일일 서머리) · 견적서(고객에게 보낸 견적서) */
+.cat-policy{background:#eaf1f8;color:#2b5a86}
+.cat-quote{background:#faefe6;color:#8f5a2a}
 .cat-etc{background:#eef1f8;color:#5f667a}
 
 /* 작성자 배지 */
@@ -514,6 +517,8 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 .area-work{border-top-color:#8fa2d2}
 .area-tax{border-top-color:#a0d1bb}
 .area-archive{border-top-color:#c2bb9a}
+.area-policy{border-top-color:#8fb0cf}
+.area-quote{border-top-color:#d8ab84}
 .area-head{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line-soft);background:#f3f6fb}
 .area-head h3{font-size:12.8px;margin:0;letter-spacing:-.2px;white-space:nowrap;font-weight:700}
 .area-count{font-size:10.8px;font-weight:700;color:#5f667a;background:#eef1f8;border-radius:999px;padding:0 6px;line-height:1.7}

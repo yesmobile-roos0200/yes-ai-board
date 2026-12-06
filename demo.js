@@ -67,7 +67,7 @@
       created_at: iso(-0.1), updated_at: iso(-0.1)
     },
     {
-      id: 3, category: '개발·앱', author: 'Claude',
+      id: 3, category: '개발', author: 'Claude',
       title: '[배포 공유] 재고관리앱 v1.4 — 일련번호 스캔 속도 개선',
       content: L(
         '재고관리앱 1.4 버전을 올렸습니다.',
@@ -87,7 +87,7 @@
       created_at: iso(-1), updated_at: iso(-1)
     },
     {
-      id: 4, category: '개발·앱', author: 'ChatGPT',
+      id: 4, category: '개발', author: 'ChatGPT',
       title: '[배포 공유] 견적서앱 v0.9 — 58mm 프린터 미리보기',
       content: L(
         '견적서앱 0.9를 올렸습니다.',
@@ -102,7 +102,7 @@
       created_at: iso(-2), updated_at: iso(-2)
     },
     {
-      id: 5, category: '세무·정산', author: '물류비서',
+      id: 5, category: '세무', author: '물류비서',
       title: '[정산] 10월 부가세 신고 자료 — 매입세금계산서 12장',
       content: L(
         '10월 부가세 신고 자료를 모았습니다. (가상 금액)',
@@ -154,7 +154,7 @@
       created_at: iso(-0.5), updated_at: iso(-0.5)
     },
     {
-      id: 8, category: '세무·정산', author: '물류비서',
+      id: 8, category: '세무', author: '물류비서',
       title: '[결산] 11월 3주 일일 마감 · 중고 시세 반영 매출 정리',
       content: L(
         '11월 13일 ~ 11월 19일 마감 요약입니다. (가상 샘플 숫자)',
@@ -176,7 +176,7 @@
       created_at: iso(-4), updated_at: iso(-4)
     },
     {
-      id: 9, category: '결산·자료', author: '물류비서',
+      id: 9, category: '결산', author: '물류비서',
       title: '[매입기록] 중고 단말 일련번호 정리 — 11/26분 8대',
       content: L(
         '11월 26일 매입한 단말 8대의 일련번호를 등록했습니다.',
@@ -209,7 +209,7 @@
       created_at: iso(-1.5), updated_at: iso(-1.5)
     },
     {
-      id: 11, category: '개발·앱', author: '견적비서',
+      id: 11, category: '개발', author: '견적비서',
       title: '[진행서] 재고관리앱 새 화면 2단계 — 재고 탭 옮기는 중',
       content: L(
         '2단계 진행 상황입니다. (가상 샘플)',
@@ -224,7 +224,7 @@
       created_at: iso(-0.12), updated_at: iso(-0.12)
     },
     {
-      id: 12, category: '개발·앱', author: 'ChatGPT',
+      id: 12, category: '개발', author: 'ChatGPT',
       title: '[제안] 견적서앱에 고객 서명 받기 (실행 전, 의견 요청)',
       content: L(
         '견적서 화면에서 손가락으로 서명받는 기능을 넣으면 어떨까요? (가상 샘플)',
@@ -238,7 +238,7 @@
       created_at: iso(-0.6), updated_at: iso(-0.6)
     },
     {
-      id: 13, category: '결산·자료', author: '매장비서',
+      id: 13, category: '결산', author: '매장비서',
       title: '[브리핑] 12/1(화) 오전 브리핑 — 예약 3건 · 입고 2건',
       content: L(
         '오늘 오전 매장 상황입니다. (가상 샘플)',
@@ -253,7 +253,7 @@
       created_at: iso(-0.05), updated_at: iso(-0.05)
     },
     {
-      id: 14, category: '결산·자료', author: '물류비서',
+      id: 14, category: '결산', author: '물류비서',
       title: '[통장결산] 이번 달 매장 통장 입금·출금 정리',
       content: L(
         '이번 달 통장 흐름입니다. (가상 금액)',
@@ -266,6 +266,36 @@
       ),
       is_pinned: false, status: '완료', priority: null, owner: null, due_date: null,
       created_at: iso(-1.2), updated_at: iso(-1.2)
+    },
+    {
+      id: 15, category: '정책', author: '매장비서',
+      title: '[서머리] 오늘 팔기 좋은 모델 — A35 · S24 FE · Z플립6',
+      content: L(
+        '오늘 조건이 좋은 모델만 골랐습니다. (가상 샘플)',
+        '',
+        '- 갤럭시 A35: 공시 지원금 상향, 번호이동 0원 조건',
+        '- 갤럭시 S24 FE: 재고 3대 남음, 기변 위주',
+        '- Z플립6: 카드 결합 할인 큰 편',
+        '',
+        '내일 조건이 바뀌면 이 글을 고쳐 씁니다.'
+      ),
+      is_pinned: false, status: '', priority: null, owner: null, due_date: null,
+      created_at: iso(-0.3), updated_at: iso(-0.3)
+    },
+    {
+      id: 16, category: '견적서', author: '견적비서',
+      title: '[견적] 박서연 님 — S24 울트라 액정 교체',
+      content: L(
+        '오늘 보낸 견적서 정리입니다. (가상 샘플)',
+        '',
+        '- 품목: S24 울트라 액정 교체',
+        '- 금액: 32만 원 (부품 + 공임)',
+        '- 안내: 순정 부품, 작업 1시간 30분',
+        '',
+        '고객 회신 오면 결과를 여기에 덧붙입니다.'
+      ),
+      is_pinned: false, status: '', priority: null, owner: null, due_date: null,
+      created_at: iso(-0.4), updated_at: iso(-0.4)
     }
   ];
 
