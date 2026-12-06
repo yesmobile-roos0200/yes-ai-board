@@ -2079,3 +2079,8 @@ body{background:#fff}
   .dash-areas .area-card{padding:0 14px;border-top:1px solid #eceef2}
   .dash-areas .area-card:first-child{padding-left:14px;border-top:0}
 }
+
+/* 390: 영역별 칸은 이미 풀블리드인 섹션 안이라 한 번만 -12 (2026-12-06 수정) */
+@media (max-width:720px){
+  .dash-areas{margin:0;padding:8px 0 6px}
+}
