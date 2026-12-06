@@ -2037,14 +2037,14 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
   .fixed-actions .in-go{flex:0 0 240px}
   .safe > .in-mirror.page{grid-column:1 / -1;margin:0}
 }
-/* 넓은 화면: 중고·손익의 오른쪽 카드들을 한 덩어리(used-side·pf-side)로 묶어
+/* 넓은 화면 손익: 짧은 흐름 카드와 변동비 카드를 한 덩어리(pf-side)로 묶어
    위에서부터 쌓는다 — 짧은 카드 하나가 홀로 줄을 차지해 가운데가 비던 자리를 없앤다.
    폰에서는 display:contents 라 예전처럼 한 줄씩 이어서 내려간다. */
-.used-side,.pf-side{display:contents}
+.pf-side{display:contents}
 @media (min-width:760px){
-  .used-side,.pf-side{display:grid;gap:12px;align-content:start;min-width:0}
-  .used-side > section,.pf-side > section{margin:0!important}
-  .safe > .used-page,.safe > .profit-page{align-items:start}
+  .pf-side{display:grid;gap:12px;align-content:start;min-width:0}
+  .pf-side > section{margin:0!important}
+  .safe > .profit-page{align-items:start}
 }
 /* 중고·손익 카드도 같은 카드 토큰(웜 보더·22px·19px 제목)으로 */
 .used-flow-card,.used-high-stock,.used-past-card{border:1px solid var(--line)!important;border-radius:22px!important}
