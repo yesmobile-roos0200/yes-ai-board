@@ -272,7 +272,7 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 .board-table col.c-no{width:66px}
 .board-table col.c-cat{width:96px}
 .board-table col.c-author{width:104px}
-.board-table col.c-date{width:88px}
+.board-table col.c-date{width:116px}
 .board-table thead th{
   background:#f3f6fb;color:#5f667a;font-size:12.3px;font-weight:600;text-align:left;
   padding:9px 10px;border-bottom:1px solid var(--line);
@@ -281,6 +281,9 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 .board-table tbody tr:last-child td{border-bottom:0}
 .board-table tbody tr:hover{background:#f3f6fb}
 .board-table .col-no,.board-table .col-date{color:var(--muted);font-size:12.8px;white-space:nowrap}
+/* 작성일은 늘 날짜+시각(`12.06 13:07`), 댓글이 더 최근이면 둘째 줄에 💬 활동 시각 (2026-12-06) */
+.board-table .col-date .cd-post,.board-table .col-date .cd-act{display:block;line-height:1.35}
+.board-table .col-date .cd-act{font-size:11.4px;color:#98a0b0}
 .board-table .col-author{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cell-no{color:#828a9c;font-size:12.5px;font-variant-numeric:tabular-nums}
 .cell-title{display:block;color:var(--ink);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -485,7 +488,7 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
   color:var(--ink);letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .key-link:hover .key-title{color:var(--accent)}
-.key-date{flex:none;font-size:11.8px;color:#7c8496;font-variant-numeric:tabular-nums}
+.key-date{flex:none;font-size:11.8px;color:#7c8496;font-variant-numeric:tabular-nums;white-space:nowrap}
 .key-meta{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;font-size:11.5px;color:var(--muted);flex-wrap:wrap}
 .key-meta .badge{font-size:11.2px;padding:1px 7px}
 .key-meta .flag{margin-left:0}
@@ -776,7 +779,7 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
   .row-sub{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:#828a9c}
   .row-sub .badge{font-size:11.2px;padding:1px 7px}
   .row-sub .badge::before{width:5px;height:5px}
-  .rs-time{color:#828a9c;font-size:11.8px;font-variant-numeric:tabular-nums}
+  .rs-time{color:#828a9c;font-size:11.8px;font-variant-numeric:tabular-nums;white-space:nowrap}
   .rs-cmt{color:#828a9c;font-size:11.8px;font-weight:600;font-variant-numeric:tabular-nums}
   /* 본문·댓글 가독성 (2026-11-28) */
   .post{padding:18px 16px 14px;border-radius:10px}

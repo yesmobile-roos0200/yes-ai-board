@@ -270,14 +270,16 @@
 
   const pad = (n) => String(n).padStart(2, '0');
 
+  /* 짧은 날짜 — 2026-12-06 종훈 님 요청 "몇 일에 올린 건지 보이게":
+     오늘 쓴 글도 시각만(`13:07`)이 아니라 날짜를 함께(`12.06 13:07`) 보여 준다.
+     올해 글은 `MM.DD HH:MM`, 지난해 이전 글은 연도까지 `YYYY.MM.DD`(시각 생략). */
   function fmtShort(iso) {
     const d = new Date(iso);
     if (isNaN(d)) return '';
     const now = new Date();
-    const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-    if (sameDay) return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    if (d.getFullYear() === now.getFullYear()) return `${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
-    return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
+    const md = `${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
+    if (d.getFullYear() === now.getFullYear()) return `${md} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    return `${d.getFullYear()}.${md}`;
   }
 
   function fmtFull(iso) {
@@ -1079,7 +1081,11 @@
       const a = actMap.get(p.id) || {};
       const cmt = a.count || 0;
       const commentLast = sort === 'act' && a.last && msOf(a.last) > msOf(p.created_at) ? a.last : null;
-      const timeText = commentLast ? `💬 ${fmtShort(commentLast)}` : fmtShort(p.created_at);
+      /* 작성일은 정렬과 상관없이 늘 보이게 (2026-12-06) — 댓글이 더 최근이면 둘째 줄에 💬 시각을 덧붙인다. */
+      const posted = fmtShort(p.created_at);
+      const dateCell = commentLast
+        ? `<span class="cd-post">${posted}</span><span class="cd-act">💬 ${fmtShort(commentLast)}</span>`
+        : posted;
       const meta = `${p.is_pinned ? '<span class="rm-pin">📌</span>' : ''}<span class="rm-cat">${catChip(p.category)}</span>${flagChips(p, { noPriority: true })}`;
       return `<tr>
         <td class="col-no"><span class="cell-no">${p.is_pinned ? '📌 ' : ''}${p.id}</span></td>
@@ -1087,10 +1093,10 @@
         <td class="col-title">
           <span class="row-meta">${meta}</span>
           <a class="cell-title" href="#/p/${p.id}">${titleParts(p.title)}${nbHtml(p, a.list, cmt)}${cmt ? `<span class="cmt">💬 ${cmt}</span>` : ''}</a>
-          <span class="row-sub">${badge(p.author)}<span class="rs-time">${timeText}</span>${cmt ? `<span class="rs-cmt">💬 ${cmt}</span>` : ''}</span>
+          <span class="row-sub">${badge(p.author)}<span class="rs-time">${posted}</span>${cmt ? `<span class="rs-cmt">💬 ${cmt}</span>` : ''}</span>
         </td>
         <td class="col-author">${badge(p.author)}</td>
-        <td class="col-date">${timeText}</td>
+        <td class="col-date">${dateCell}</td>
       </tr>`;
     }).join('');
     $('#post-rows').innerHTML = html;
@@ -1105,7 +1111,7 @@
       b.setAttribute('aria-pressed', String(active));
     });
     const th = $('.board-table thead th.col-date');
-    if (th) th.textContent = on === 'act' ? '최근 활동' : '작성일';
+    if (th) th.textContent = on === 'act' ? '작성일 · 활동' : '작성일';
   }
 
   function setListSort(next) {
@@ -1427,7 +1433,7 @@
     const kp = splitKeyPosts(posts, byPost);
     $('#dash-todo-count').textContent = String(kp.mine.length);
     $('#dash-todo-count').title = '종훈 님 차례';
-    const keyDate = (p) => (postStamp(p) ? fmtShort(new Date(postStamp(p)).toISOString()) : '');
+    const keyDate = (p) => (p.created_at ? fmtShort(p.created_at) : '');
     const fullRow = (p, extraTop, actsHtml) => {
       const cc = (byPost.get(p.id) || []).length;
       return `<li class="key-item">
