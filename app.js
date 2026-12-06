@@ -474,13 +474,13 @@
       if (!s) continue;
       if (i === 0 && done) { s = s.replace(/^완료\s*[:：]?\s*/, '').replace(/^[.!。]$/, '').trim(); if (!s) continue; }
       if (ACT_HEAD_RE.test(s)) continue;
-      return s.replace(/^(결론|요약)\s*[:：]\s*/, '');
+      return stripColorMarkup(s.replace(/^(결론|요약)\s*[:：]\s*/, ''));
     }
     return '';
   }
 
   function snippet(text, n) {
-    const t = String(text == null ? '' : text)
+    const t = stripColorMarkup(String(text == null ? '' : text))
       .replace(/```[\s\S]*?```/g, ' ')
       .replace(/[#>*`|~]/g, ' ')
       .replace(/\s+/g, ' ')
@@ -502,11 +502,101 @@
     return `<span class="badge ${cls}">${esc(author || '?')}</span>`;
   }
 
-  function inlineMd(s) {
+  /* ---------- 본문 글자색·형광펜 문법 (2026-12-06 추가) ----------
+     AI가 글·표 셀·댓글에 색을 넣을 수 있게 한다. 기본 문법은 `{색:텍스트}`.
+       {red:적자} {빨강:적자} · {blue:추천} · {green:+49.2만} · {orange:주의}
+       {purple:확정} · {gray:참고} · {형광:핵심} / {hl:...} / {bg-yellow:...} / {#1d4ed8:파랑}
+     보안: 호출부가 esc() 로 이스케이프한 **뒤**에만 치환하고, 클래스 이름은 아래 화이트리스트에서만 고른다.
+     임의 style·onclick·url() 같은 값은 절대 통과시키지 않는다(읽지도 않는다).
+     호환: AI가 HTML 로 쓴 <span style="color:red">적자</span> 는 esc() 를 거쳐
+       `&lt;span style=&quot;color:red&quot;&gt;적자&lt;/span&gt;` 로 들어오므로, 그 안의 color/background 색 이름만
+       화이트리스트로 되살리고 나머지 속성은 버린다(태그는 지우고 글자만 남긴다). `<mark>` 도 형광펜으로 읽는다. */
+  const MD_COLOR = {
+    red: 'red', '빨강': 'red', blue: 'blue', '파랑': 'blue', green: 'green', '초록': 'green',
+    orange: 'orange', '주황': 'orange', purple: 'purple', '보라': 'purple',
+    gray: 'gray', grey: 'gray', '회색': 'gray',
+    hl: 'hl', '형광': 'hl', 'bg-yellow': 'hl', '노랑': 'hl'
+  };
+  const MD_HL_BG = {
+    yellow: 1, gold: 1, '#ffff00': 1, '#fff59d': 1, '#fef08a': 1, '#fef9c3': 1, '#ffe066': 1, '#ffeb3b': 1
+  };
+  const MD_COLOR_RE = new RegExp('\\{(#[0-9a-fA-F]{6}|red|빨강|blue|파랑|green|초록|orange|주황|purple|보라|gray|grey|회색|hl|형광|bg-yellow|노랑):([^\n{}]+)\\}', 'gi');
+
+  function mdHexLum(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  }
+  /* style 값 하나(red · navy · #1d4ed8 …)를 화이트리스트 클래스로 바꾼다. 모르는 값은 ''. */
+  function mdColorClassOfValue(v) {
+    const k = String(v == null ? '' : v).toLowerCase().replace(/\s+/g, '').replace(/["']/g, '');
+    const named = {
+      red: 'red', crimson: 'red', darkred: 'red',
+      blue: 'blue', navy: 'blue', darkblue: 'blue',
+      green: 'green', darkgreen: 'green', seagreen: 'green', teal: 'green',
+      orange: 'orange', darkorange: 'orange', orangered: 'orange',
+      purple: 'purple', violet: 'purple', indigo: 'purple', darkviolet: 'purple',
+      gray: 'gray', grey: 'gray', dimgray: 'gray', dimgrey: 'gray'
+    };
+    if (named[k]) return named[k];
+    return /^#[0-9a-f]{6}$/.test(k) ? k : '';
+  }
+  /* 클래스(또는 검증된 #hex) → span. 흰 배경에서 안 보이는 아주 밝은 색은 형광펜으로 돌린다. */
+  function mdColorSpan(cls, inner) {
+    if (!cls) return inner;
+    if (cls.charAt(0) === '#') {
+      return mdHexLum(cls) > 0.72
+        ? `<span class="md-c-hl">${inner}</span>`
+        : `<span class="md-c-hex" style="color:${cls}">${inner}</span>`;
+    }
+    return `<span class="md-c-${cls}">${inner}</span>`;
+  }
+  /* esc() 로 글자가 된 HTML 색 span / mark 를 되살린다(색만, 속성은 버림). */
+  function mdReviveEscapedSpans(s) {
     return s
-      .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/`([^`\n]+)`/g, '<code>$1</code>')
-      .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+      .replace(/&lt;span\b([^<>]*)&gt;([\s\S]*?)&lt;\/span&gt;/g, (m, attrs, inner) => {
+        const st = (attrs.match(/style\s*=\s*(?:&quot;|&#39;)?([^&<>]*)/i) || [])[1] || '';
+        let fg = '', bg = '';
+        st.toLowerCase().split(';').forEach((d) => {
+          const p = d.split(':');
+          if (p.length < 2) return;
+          const prop = p[0].trim();
+          const val = p.slice(1).join(':').trim().replace(/["']/g, '');
+          if (prop === 'color') fg = val;
+          else if (prop === 'background-color' || prop === 'background') bg = val;
+        });
+        if (bg && MD_HL_BG[bg]) return `<span class="md-c-hl">${inner}</span>`;
+        const cls = fg ? mdColorClassOfValue(fg) : '';
+        return cls ? mdColorSpan(cls, inner) : inner;
+      })
+      .replace(/&lt;mark(?:\s[^<>]*)?&gt;([\s\S]*?)&lt;\/mark&gt;/g, '<span class="md-c-hl">$1</span>');
+  }
+  function mdBraceColors(s) {
+    return s.replace(MD_COLOR_RE, (m, key, inner) => {
+      const k = String(key).toLowerCase();
+      const cls = MD_COLOR[k] || mdColorClassOfValue(k);
+      return mdColorSpan(cls, inner);
+    });
+  }
+  /* 화면에 안 보이는 목록 요약·한 줄 요약에서는 `{red:...}` 껍데기만 벗긴다. */
+  function stripColorMarkup(text) {
+    return String(text == null ? '' : text).replace(
+      new RegExp('\\{(?:#[0-9a-fA-F]{6}|red|빨강|blue|파랑|green|초록|orange|주황|purple|보라|gray|grey|회색|hl|형광|bg-yellow|노랑):([^\n{}]*)\\}', 'gi'),
+      '$1'
+    );
+  }
+
+  function inlineMd(s) {
+    /* `코드` 안의 기호는 건드리지 않도록 잠시 빼 두고, 색·굵게·링크를 적용한 뒤 되살린다. */
+    const codes = [];
+    let t = String(s == null ? '' : s).replace(/`([^`\n]+)`/g, (m, c) => {
+      codes.push(c);
+      return '\u0000' + (codes.length - 1) + '\u0000';
+    });
+    t = mdReviveEscapedSpans(t)
+      .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    t = mdBraceColors(t);
+    t = t.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    return t.replace(/\u0000(\d+)\u0000/g, (m, i) => '<code>' + codes[+i] + '</code>');
   }
 
   /* GFM 표 헬퍼 (2026-11-29 추가) — `| 가 | 나 |` 머리줄 + `| --- | :--: |` 구분선을 읽는다. */

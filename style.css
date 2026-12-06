@@ -446,6 +446,16 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 .comment-body .md-table-wrap{margin:8px 0}
 .comment-body .md-table{font-size:13px;min-width:280px}
 .comment-body .md-table th,.comment-body .md-table td{padding:6px 9px}
+/* 본문 글자색·형광펜 (2026-12-06 추가) — `{red:적자}` `{형광:핵심}` — 흰·회색 배경에서 또렷한 톤만 */
+.md-c-red{color:#c92a2a;font-weight:600}
+.md-c-blue{color:#1d4ed8;font-weight:600}
+.md-c-green{color:#15803d;font-weight:600}
+.md-c-orange{color:#c2410c;font-weight:600}
+.md-c-purple{color:#6d28d9;font-weight:600}
+.md-c-gray{color:#6b7280}
+.md-c-hex{font-weight:600}
+.md-c-hl{background:#fef08a;padding:1px 4px;border-radius:4px;color:#111827}
+.md-table .md-c-hl{padding:0 3px}
 .post-body a{word-break:break-all}
 .post-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line-soft);padding-top:14px;flex-wrap:wrap}
 .post-foot-left,.post-foot-right{display:flex;gap:6px}
