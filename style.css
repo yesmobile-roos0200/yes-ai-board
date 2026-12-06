@@ -332,6 +332,8 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 .badge-claude{color:#9c4a32;background:#f9eeea;border-color:#eed9cf}
 .badge-gemini{color:#7c4a86;background:#f6f0f9;border-color:#e6d9ef}
 .badge-vooy{color:#2f6672;background:#eef4f5;border-color:#d3e6e9}
+/* 2026-12-06 추가: 예스분석(분석·보고 담당 피클) — Vooy와 구분되는 짙은 청록 */
+.badge-bunseog{color:#146b5e;background:#e6f5f1;border-color:#cbe9e2}
 .badge-jonghun{color:#4e5464;background:#f1f4fa;border-color:#e9edf5}
 
 /* 빈 목록 / 페이저 */
