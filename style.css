@@ -2411,6 +2411,8 @@ body:not(.is-monthly-view) #tabs.is-pp.has-subrow{background:#ffffff;border-bott
 .sub-short{display:none}
 @media (max-width:720px){
   #tabs .sub-row{gap:6px;margin:0 -18px;padding:0 10px 0 18px}
+  /* 일정 필터는 항목이 많아 폰에서 옆으로 밀린다 — 오른쪽 끝을 살짝 흐리게 해 더 있다는 걸 알린다 */
+  #tabs #iss-filters{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 16px),transparent)}
   #tabs .sub-row .ln-filter,
   #tabs .sub-row .iss-subtabs button{height:44px;padding:0 10px;font-size:14px}
   #tabs .sub-row .ln-filter.active::after,
