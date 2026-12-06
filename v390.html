@@ -12,17 +12,26 @@
 <iframe id="f" title="390 확인"></iframe>
 <script>
   /* 임시 확인용 — 390×844 뷰포트 안에서 게시판을 연다. 확인 끝나면 이 파일은 지운다.
-     ?to=dash|list|monthly 로 첫 화면을 고른다. ?cb= 로 index.html 캐시를 피하고,
-     안쪽 문서의 스크롤바를 숨겨 실제 폭을 390px로 만든다. */
+     ?to=dash|list|monthly|detail  ?y=세로 스크롤 위치  ?cb= 로 index.html 캐시를 피한다.
+     안쪽 문서의 스크롤바를 숨겨 실제 폭을 390px로 만든다. 콘솔 error/warn 도 모아 둔다. */
   var q = new URLSearchParams(location.search);
   var to = q.get('to') || 'dash';
-  var hash = to === 'list' ? '#/list' : (to === 'monthly' ? '#/monthly' : '#/');
+  var y = Number(q.get('y') || 0);
+  var hash = to === 'list' ? '#/list' : (to === 'monthly' ? '#/monthly' : (to === 'detail' ? '#/p/154' : '#/'));
   var f = document.getElementById('f');
+  window.__logs = [];
   f.addEventListener('load', function(){
     try {
-      var d = f.contentDocument, s = d.createElement('style');
+      var w = f.contentWindow, d = f.contentDocument;
+      w.addEventListener('error', function(e){ window.__logs.push('error: ' + (e.message || e.type)); });
+      w.addEventListener('unhandledrejection', function(e){ window.__logs.push('reject: ' + e.reason); });
+      var oe = w.console.error, ow = w.console.warn;
+      w.console.error = function(){ window.__logs.push('console.error: ' + Array.prototype.join.call(arguments, ' ')); oe.apply(w.console, arguments); };
+      w.console.warn = function(){ window.__logs.push('console.warn: ' + Array.prototype.join.call(arguments, ' ')); ow.apply(w.console, arguments); };
+      var s = d.createElement('style');
       s.textContent = 'html::-webkit-scrollbar{width:0;height:0}html{scrollbar-width:none}';
       d.head.appendChild(s);
+      if (y) setTimeout(function(){ w.scrollTo(0, y); }, 1200);
     } catch (e) {}
   });
   f.src = 'index.html?cb=' + Date.now() + hash;
