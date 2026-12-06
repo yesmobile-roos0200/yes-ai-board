@@ -2099,3 +2099,8 @@ body{background:#fff}
 
 /* 월간 화면 바탕은 개편 전과 같게 (2026-12-06) — 게시판만 흰 바탕 */
 body.is-monthly-view{background:#f4f6fa}
+
+/* 한글 낱말이 중간에서 끊기지 않게 (네이버 뉴스·기사 목록과 같은 줄바꿈) — 2026-12-06 */
+.feed-title,.fresh-title,.pulse-title,.key-title,.rule-title,.act-title,.area-title,.area-summary-text,.kg-slim-title{
+  word-break:keep-all;overflow-wrap:anywhere;
+}
