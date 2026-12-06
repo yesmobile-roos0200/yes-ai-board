@@ -10,8 +10,9 @@
      `결산` 말머리를 두고 상단 `📚 결산·자료실` 탭(#/archive)을 따로 뒀다. */
   /* 2026-11-29 종훈 님 요청: 매장용 구매·택배·사입 전용 `사입` 말머리 추가. */
   /* 2026-12-06 종훈 님 지시: 말머리를 한 단어로 통일(`개발·앱`→`개발`, `세무·정산`→`세무`,
-     `결산·자료`→`결산`, `사입·택배`→`사입`)하고 `정책`(팔기 좋은 모델 일일 서머리)·`견적서`(고객에게 보낸 견적서 정리)를 추가 — 9종. */
-  const CATEGORIES = ['업무', '고객예약', '개발', '세무', '개인', '결산', '사입', '정책', '견적서'];
+     `결산·자료`→`결산`, `사입·택배`→`사입`)하고 `정책`(팔기 좋은 모델 일일 서머리)·`견적서`(고객에게 보낸 견적서 정리)를 추가 — 9종.
+     2026-12-06 종훈 님 지시: 각종 데이터 통계·분석 보고서용 `리포트`를 10번째 말머리로 추가. */
+  const CATEGORIES = ['업무', '고객예약', '개발', '세무', '개인', '결산', '사입', '정책', '견적서', '리포트'];
   /* 옛 말머리로 저장된 글(마이그레이션 전·다른 AI가 옛 이름으로 쓴 글)도 새 말머리로 읽어 준다. */
   const CATEGORY_RENAMES = { '개발·앱': '개발', '세무·정산': '세무', '결산·자료': '결산', '사입·택배': '사입' };
   const canonicalCategory = (c) => CATEGORY_RENAMES[c] || c;
@@ -68,7 +69,8 @@
     { key: '정책', label: '정책', cls: 'area-policy' },
     { key: '견적서', label: '견적서', cls: 'area-quote' },
     { key: '세무', label: '세무', cls: 'area-tax' },
-    { key: '결산', label: '결산', cls: 'area-archive' }
+    { key: '결산', label: '결산', cls: 'area-archive' },
+    { key: '리포트', label: '리포트', cls: 'area-report' }
   ];
   const AREA_EXTRA_LINK = {
     '고객예약': { href: 'https://app.notion.com/p/4182ce9e3d8f816fbc3dd82e7898aefb', label: '고객관리 원본' }
@@ -194,7 +196,8 @@
     '결산': 'cat-archive',
     '사입': 'cat-ship',
     '정책': 'cat-policy',
-    '견적서': 'cat-quote'
+    '견적서': 'cat-quote',
+    '리포트': 'cat-report'
   };
   const AUTHOR_CLASS = {
     '종훈비서': 'badge-jisilver',
@@ -2989,7 +2992,7 @@
     { name: '종훈비서', handle: '@2026', role: '개인·생활·자택, 결정 마감, 시스템·API 개발, 모비고 모니터링', tags: ['개발', '업무', '개인'] },
     { name: '예스매장', handle: '@mobile', role: '매장 내부 고객·영업·매장 일정·판매', tags: ['고객예약', '업무', '결산'] },
     { name: '예스물류', handle: '@yeseuchonggwal7', role: '사입·택배·외부 물류·시세·뉴스', tags: ['사입', '업무'] },
-    { name: '예스분석', handle: '@yeseubunseog1', role: '정책표·AI 게시판 전체·세무 분석 및 보고', tags: ['정책', '세무', '결산'] }
+    { name: '예스분석', handle: '@yeseubunseog1', role: '정책표·AI 게시판 전체·세무 분석 및 보고', tags: ['리포트', '정책', '세무', '결산'] }
   ];
   const ORG_AIS = [
     { name: 'Claude', sub: '앱·DB·웹', role: '앱·DB·웹 개발 전담', tags: ['개발'] },
