@@ -9,7 +9,7 @@
      월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav). */
 (() => {
   'use strict';
-  const VER = '20261206-10';
+  const VER = '20261206-11';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null };
 
@@ -423,6 +423,59 @@
     }
     return d;
   }
+  /* ---------- 오늘(KST) 판매·매입 (2026-12-06 종훈 님 요청 · 예스매장 전달) ----------
+     중고 탭 맨 위에서 오늘 숫자만 바로 보이게 한다. 이번 달 화면에서만 그린다.
+     기준은 원장 정본(used_live_month_summary)과 같다:
+       · 오늘 판매 = status '판매완료' & sold_date=오늘 + 반품 기록 중 orig_sold_date=오늘(원판매)
+         마진 = margin_sheet(시트 '마진' 칸) 있으면 그 값, 없으면 sold_price − buy_price
+       · 오늘 매입 = in_date=오늘 & status가 매입취소·반품·숨김·폐기가 아닌 것, buy_price 합계
+       · 오늘 반품 환수 = used_t2_returns return_date=오늘 recovered */
+  const TODAY_BUY_SKIP = ['매입취소', '반품', '숨김', '폐기'];
+  function usedTodayStats_(){
+    const today = kstYmd(new Date());
+    const t = { today, soldCount: 0, soldAmount: 0, margin: 0, buyCount: 0, buyAmount: 0, recovered: 0 };
+    (S.usedItems || []).forEach(r => {
+      const st = String(r.status || '').trim();
+      if (st === '판매완료' && String(r.sold_date || '').slice(0, 10) === today) {
+        t.soldCount++;
+        t.soldAmount += n_(r.sold_price);
+        t.margin += (r.margin_sheet !== null && r.margin_sheet !== undefined && r.margin_sheet !== '')
+          ? n_(r.margin_sheet) : (n_(r.sold_price) - n_(r.buy_price));
+      }
+      if (String(r.in_date || '').slice(0, 10) === today && TODAY_BUY_SKIP.indexOf(st) < 0) {
+        t.buyCount++; t.buyAmount += n_(r.buy_price);
+      }
+    });
+    (S.usedReturns || []).forEach(x => {
+      if (!x) return;
+      if (String(x.orig_sold_date || '').slice(0, 10) === today) {
+        t.soldCount++; t.soldAmount += n_(x.sold_price); t.margin += n_(x.sold_price) - n_(x.buy_price);
+      }
+      if (String(x.return_date || '').slice(0, 10) === today) t.recovered += n_(x.recovered);
+    });
+    return t;
+  }
+  function usedTodayHtml_(){
+    if (!S.usedItems || !S.usedItems.length) return '';   /* 원장 자료가 없으면 숫자를 만들지 않는다 */
+    const t = usedTodayStats_();
+    const dayLab = Number(t.today.slice(5, 7)) + '/' + Number(t.today.slice(8, 10));
+    const mCls = t.margin > 0 ? ' pos' : (t.margin < 0 ? ' neg' : '');
+    const mTxt = (t.margin > 0 ? '+' : '') + formatWonClient_(t.margin);
+    return '<section class="used-section used-today">' +
+      '<div class="used-section-head"><div><div class="used-section-title">오늘</div>' +
+      '<div class="used-section-sub">' + dayLab + ' · 한국시간 · 원장 실시간</div></div></div>' +
+      '<div class="used-today-grid">' +
+        '<div class="used-today-item"><div class="used-today-label">오늘 판매</div>' +
+          '<div class="used-today-value">' + t.soldCount + '대</div>' +
+          '<div class="used-today-note">판매 ' + formatWonClient_(t.soldAmount) + '</div>' +
+          '<div class="used-today-note">마진 <b class="used-today-margin' + mCls + '">' + mTxt + '</b></div></div>' +
+        '<div class="used-today-item"><div class="used-today-label">오늘 매입</div>' +
+          '<div class="used-today-value">' + t.buyCount + '대</div>' +
+          '<div class="used-today-note">매입 ' + formatWonClient_(t.buyAmount) + '</div></div>' +
+      '</div>' +
+      (t.recovered ? '<div class="used-today-foot">오늘 반품 환수 -' + formatWonClient_(t.recovered) + '</div>' : '') +
+      '</section>';
+  }
   function afterUsedRender(d, core){
     /* 이번 달 반품·교환 환수가 있으면 요약 줄에 한 칸 더(중고폰 + 현금 − 환수 = 합계가 맞게) */
     if (S.liveApplied && S.live && n_(S.live.return_recovered) && d.month === curMonth()) { const sb = S.root.querySelector('.used-profit-sub'); if (sb) sb.innerHTML = sb.innerHTML.replace(/(현금 [^·<]+)/, '$1 · 반품 환수 -' + formatWonClient_(n_(S.live.return_recovered)) + ' '); }
@@ -432,6 +485,12 @@
     const tg = S.root.querySelector('[data-hs-toggle]');
     if (tg) { const total = S.root.querySelectorAll('.used-hs-item').length; tg.addEventListener('click', () => { const open = tg.dataset.open === '1'; S.root.querySelectorAll('.used-hs-item.more').forEach(el => { el.hidden = open; }); tg.dataset.open = open ? '' : '1'; tg.textContent = open ? '전체 ' + total + '대 보기' : '접기'; }); }
     try { const hs = core.client.highStock(); if (hs && hs.all && hs.all.length) markHsSeen(hs.all); } catch (_) {}
+    /* 오늘 판매·매입 — 이번 달 화면에서만, 히어로 바로 아래(2026-12-06) */
+    if (d && d.month === curMonth() && !S.root.querySelector('.used-today')) {
+      const hero = S.root.querySelector('.used-page .used-hero');
+      const h = usedTodayHtml_();
+      if (hero && h) hero.insertAdjacentHTML('afterend', h);
+    }
   }
 
   /* 손익 탭: 이달 고정비 입력 전이면 '예정(지난달 기준)'으로 따로 표시하고 회수율은 숨긴다 + 하루치 목표 */

@@ -1940,3 +1940,21 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
   .cmp-val{font-size:18px}
   .cmp-foot .cmp-val{font-size:17px}
 }
+
+/* ===== 2026-12-06: 중고 탭 오늘(KST) 판매·매입 =====
+   히어로 바로 아래 2칸. 이번 달 화면에서만 그린다(monthly-view.js afterUsedRender).
+   390px 폰에서 두 칸이 넘치지 않게 최소 폭을 0으로 두고 금액 줄은 한 줄 말줄임. */
+.used-today{padding:13px 13px 12px}
+.used-today .used-section-head{margin-bottom:9px}
+.used-today .used-section-title{font-size:18px}
+.used-today-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.used-today-item{min-width:0;background:#FBFBFA;border:1px solid var(--line2);border-radius:16px;padding:10px 11px 11px}
+.used-today-label{font-size:12px;font-weight:760;color:var(--muted);letter-spacing:-.1px;line-height:1.25}
+.used-today-value{margin-top:4px;font-size:clamp(19px,4.9vw,22px);font-weight:920;letter-spacing:-.6px;color:var(--text);line-height:1.15}
+.used-today-note{margin-top:3px;font-size:11.4px;font-weight:650;color:#7B8491;line-height:1.38;letter-spacing:-.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.used-today-note b{font-weight:860}
+.used-today-margin.pos{color:var(--green)}
+.used-today-margin.neg{color:var(--red)}
+.used-today-foot{margin-top:8px;font-size:11.4px;font-weight:660;color:#A35B3C}
+@media (max-width:360px){.used-today-item{padding:9px 9px 10px}.used-today-note{font-size:10.9px}}
+@media (min-width:760px){.used-page > .used-today{grid-column:1 / -1}.used-today{padding:15px 16px}.used-today-label{font-size:12.6px}.used-today-value{font-size:24px}.used-today-note{font-size:12.2px}}
