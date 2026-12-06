@@ -6,7 +6,9 @@
    쓰기 없음. 게시판 app.js 와는 window.YesMonthly.show(db, host, force, nav) 하나로만 연결한다.
    스타일은 그림자 DOM 안에서만 적용되 게시판 화면에 영향이 없다.
    v5(2026-12-04): 상단 두 줄(`월간`/`메뉴` + `최신 확인`/`< 2026-12 >`)을 게시판 상단 바 한 줄로 통합 —
-     월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav).
+     월 선택은 app.js 가 넘긴 #nav-month 에 그린다(paintNav).
+   v7(2026-12-07): 게시판 상단 기본틀(5×2 그리드)을 그대로 두고, 그 아래 소제목 탭(종합·중고·손익·+ 입력·관리)을
+     app.js 가 넘긴 #nav-month-tabs 에 그린다(paintTabs) — 그림자 안 `.mv-menu` 는 그리지 않고, `● 실시간` 배지는 없앴다.
    v6(2026-12-06 3단계): 종합·손익을 시트 10분 복사본이 아니라 Supabase monthly_view_calc(DB 계산기)로 읽는다 —
      [+ 입력] 저장 후 1~2초 안에 반영. 과거월·시트 마감월은 frozen_row 값 그대로, DB 마감월은 마감 스냅샷.
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
@@ -738,7 +740,7 @@
 
   function paintNav(d){
     paintTabs();
-    const el = S.navEl, st = S.statusEl;
+    const el = S.navEl;
     const months = S.months || [];
     const i = months.indexOf(S.month);
     const cur = curMonth();
@@ -758,24 +760,15 @@
       const td = el.querySelector('.navm-today');
       if (td) td.addEventListener('click', () => go(cur));
     }
-    if (st) {
-      const tl = d ? topLine(d) : null;
-      const time = !!(tl && /^\d{2}:\d{2}$/.test(tl.short || ''));
-      st.className = 'nav-status' + (tl && tl.tone ? ' ' + tl.tone : '');
-      /* 폰은 꾹은 `• 13:05`, 넓은 화면은 `최신 확인 13:05` — 같은 줄에 정보를 다 넣는다 */
-      st.innerHTML = tl && tl.short
-        ? '<i></i>' + (time ? '<span class="nav-status-k">최신 확인 </span>' : '') + '<span>' + escapeHtml(tl.short) + '</span>'
-        : '';
-      st.hidden = !(tl && tl.short);
-      if (tl && tl.text) st.title = tl.text; else st.removeAttribute('title');
-    }
+    /* 2026-12-07 종훈 님 지시: 상단 `● 실시간` 배지는 없앴다 — 연월 선택기만 남긴다.
+       바깥 줄 상태글은 관리 탭·종합 히어로의 마감 표시에 그대로 남아 있다. */
     /* monthly-core.js 가 `monthSelect` 값을 읽는다 — 화면에 안 보이게 두고 값만 맞춘다 */
     const hs = S.root && S.root.getElementById('monthSelect');
     if (hs && S.month) hs.value = S.month;
   }
 
   /* 2026-12-04: 상단 두 줄(`월간/메뉴` + `최신 확인/월 선택`)을 게시판 상단 바 한 줄로 합쳤다.
-     그림자 DOM 안의 상단 바는 없어졌고, 월 선택·상태는 S.navEl·S.statusEl 에 그린다(paintNav). */
+     그림자 DOM 안의 상단 바는 없어졌고, 월 선택은 S.navEl(paintNav)·소제목 탭은 S.tabsEl(paintTabs) 에 그린다. */
   function shell(inner){
     const months = S.data ? S.months : [];
     const opts = months.map(m => '<option value="' + escapeAttr(m) + '"' + (m === S.month ? ' selected' : '') + '>' + escapeHtml(m) + '</option>').join('');
