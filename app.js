@@ -954,6 +954,8 @@
   function syncMonthlyNav(on) {
     const nav = $('#tabs');
     if (nav) nav.classList.toggle('is-monthly', !!on);
+    /* 2026-12-06: 월간 화면은 예전 바탕색(#f4f6fa)을 그대로 쓴다 — 게시판만 흰 바탕으로 바뀌었다 */
+    document.body.classList.toggle('is-monthly-view', !!on);
     const st = $('#nav-status');
     const mo = $('#nav-month');
     if (mo) {

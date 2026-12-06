@@ -2096,3 +2096,6 @@ body{background:#fff}
   .kg-slim-title{font-size:16.5px;line-height:1.4}
   .area-title{font-size:15.2px}
 }
+
+/* 월간 화면 바탕은 개편 전과 같게 (2026-12-06) — 게시판만 흰 바탕 */
+body.is-monthly-view{background:#f4f6fa}
