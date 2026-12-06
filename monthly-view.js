@@ -9,7 +9,7 @@
      월 선택·상태 배지는 app.js 가 넘긴 #nav-month·#nav-status 에 그린다(paintNav). */
 (() => {
   'use strict';
-  const VER = '20261206-7';
+  const VER = '20261206-8';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null };
 
@@ -282,12 +282,12 @@
       at: Date.now()
     };
   }
-  /* 같은 화면을 다시 그릴 때 DB를 또 읽지 않게 60초만 기억한다 */
+  /* 같은 화면을 다시 그릴 때 DB를 또 읽지 않게 60초만 기억한다(값이 없을 때는 기억하지 않고 다음에 다시 읽는다) */
   let cmpCache = null, cmpLoading = null;
   function loadCompare(month){
     if (cmpCache && cmpCache.month === month && Date.now() - cmpCache.at < 60 * 1000) return Promise.resolve(cmpCache.data);
     if (cmpLoading && cmpLoading.month === month) return cmpLoading.p;
-    const p = fetchCompare(month).then(d => { cmpCache = { month, at: Date.now(), data: d }; cmpLoading = null; return d; },
+    const p = fetchCompare(month).then(d => { if (d) cmpCache = { month, at: Date.now(), data: d }; cmpLoading = null; return d; },
       e => { cmpLoading = null; throw e; });
     cmpLoading = { month, p };
     return p;
@@ -323,9 +323,16 @@
     if (!S.root) return;
     const host = S.root.getElementById('content');
     if (!host) return;
-    let c = null, err = '';
-    try { c = await loadCompare(month); } catch (e) { err = (e && e.message) || String(e); console.warn('월간 비교', e); }
-    try { S.root.host.setAttribute('data-cmp', JSON.stringify({ month, cur: S.month, tab: S.tab, c: !!c, err })); } catch (_) {}
+    let c = null;
+    try { c = await loadCompare(month); } catch (e) { console.warn('월간 비교', e); }
+    /* 첫 화면을 그릴 때 한 번 실패하면(네트워크·로그인 복구 중) 1.2초 뒤 한 번만 더 읽는다 */
+    if (!c) {
+      try {
+        await new Promise(r => setTimeout(r, 1200));
+        if (!S.root || S.month !== month || S.tab !== 'home') return;
+        c = await loadCompare(month);
+      } catch (e) { console.warn('월간 비교 재시도', e); }
+    }
     if (!S.root || S.month !== month || S.tab !== 'home') return;
     const old = host.querySelector('#cmp-card'); if (old) old.remove();
     if (!c) return;
