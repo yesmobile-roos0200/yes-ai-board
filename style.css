@@ -370,6 +370,8 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 .cat-quote{background:#faefe6;color:#8f5a2a}
 /* 2026-12-06 말머리 추가: 리포트(각종 데이터 통계·분석 보고서) — 다른 말머리와 겹치지 않는 차분한 자두빛 */
 .cat-report{background:#f7eef2;color:#7c4560}
+/* 2026-12-07 말머리 추가: 뉴스(통신뉴스·시세·모비고) — 신문지 느낌의 옅은 남색 */
+.cat-news{background:#eaf1fb;color:#1f4e8c}
 .cat-etc{background:#eef1f8;color:#5f667a}
 
 /* 작성자 배지 */

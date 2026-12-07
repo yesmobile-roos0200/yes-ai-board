@@ -16,7 +16,9 @@
      이 말머리에 아침 브리핑·저녁 마감·시세·뉴스까지 하루치 보고가 다 들어가서 `일일보고`가 맞다.
      옛 이름(`결산`·`결산·자료`)으로 저장된 글과 `#/c/결산`·`#/write?category=결산` 링크도 그대로 읽히게
      CATEGORY_RENAMES에 남겨 두고, 목록 조회도 옛 이름 글을 함께 찾는다(CATEGORY_ALIASES). */
-  const CATEGORIES = ['업무', '고객예약', '개발', '세무', '개인', '일일보고', '사입', '정책', '견적서', '리포트'];
+  /* 2026-12-07 종훈 님 확정: 그리드 `사입` 칸 → `뉴스`. `사입` 말머리는 기존 글·스크립트·다른 AI 호출 호환을 위해
+     목록에 그대로 두고(옛 글 수정·`#/c/사입`도 그대로 동작), 사입 글은 `일일보고` 화면에도 함께 모아 보여 준다. */
+  const CATEGORIES = ['업무', '고객예약', '개발', '세무', '개인', '일일보고', '뉴스', '사입', '정책', '견적서', '리포트'];
   /* 옛 말머리로 저장된 글(마이그레이션 전·다른 AI가 옛 이름으로 쓴 글)도 새 말머리로 읽어 준다. */
   const CATEGORY_RENAMES = { '개발·앱': '개발', '세무·정산': '세무', '결산·자료': '일일보고', '결산': '일일보고', '사입·택배': '사입' };
   const canonicalCategory = (c) => CATEGORY_RENAMES[c] || c;
@@ -149,6 +151,13 @@
       { label: '중고', re: /중고|시세|검수|모델|재고|회전|판매/ },
       { label: '통신', re: /통신|뉴스|지원금|정책|공시|요금제|개통/ }
     ],
+    /* 2026-12-07 종훈 님 확정: 그리드에서 `사입` 자리를 `뉴스`로 바꿨다. 뉴스 화면은 새 말머리 `뉴스` 글과
+       기존 `뉴스·시세` 글(지금은 `일일보고` 말머리로 올라와 있다 — #130·#129 등)을 함께 모은다. */
+    '뉴스': [
+      { label: '통신뉴스', re: /뉴스|통신|SKT|KT|LGU|요금제|공시|지원금|정책|출시|신제품|단말/i },
+      { label: '시세', re: /시세|시세표|자급제|중고|매입가|가격/i },
+      { label: '모비고', re: /모비고|종사자/ }
+    ],
     '사입': [
       { label: '알리', re: /알리|AliExpress/i },
       { label: '쿠팡', re: /쿠팡|로켓/ },
@@ -164,11 +173,13 @@
       { label: '매장운영', re: /매장|진열|재고|판매|가격|마진|행사|프로모션/ }
     ],
     /* 일일보고 29건 중 27건이 매장 브리핑·결산이라 `매장 | 물류` 둘로는 한 칸에 몰린다.
-       실제로 쌓이는 모양(결산·브리핑·시세/뉴스)으로 나눴다. */
+       실제로 쌓이는 모양(결산·브리핑·사입)으로 나눴다.
+       2026-12-07 종훈 님 확정: 그리드의 `사입` 칸을 `뉴스`로 바꾸면서 사입 글은 이 화면으로 합쳤다.
+       `cat: '사입'` — 말머리 자체가 사입인 글은 제목과 상관없이 `사입` 탭으로 확정한다. */
     '일일보고': [
       { label: '결산', re: /결산|마감|판매|매출|마진|재고/ },
       { label: '브리핑', re: /브리핑/ },
-      { label: '시세·뉴스', re: /시세|뉴스|공시|지원금|정책/ }
+      { label: '사입', cat: '사입', re: /사입|알리|쿠팡|물류|택배|송장|배송|도착|공구|묶음|쿠폰/ }
     ],
     '고객예약': [
       { label: '개통·상담', re: /개통|상담|견적|가입|번호이동|MNP|신규|해지|자급제|예약|내방|방문/i },
@@ -177,6 +188,19 @@
   };
   const SUB_ETC = '기타';
   function subTabDefs(cat) { return SUB_TABS[canonicalCategory(cat)] || null; }
+  /* 화면 하나에 두 말머리를 합쳐 보여 주는 자리 (2026-12-07 종훈 님 확정).
+     · `뉴스` — 새 말머리 뉴스 글 + 옛 뉴스·시세 글(제목에 뉴스·시세·모비고·큐레이션). 지금 뉴스·시세 글은
+       `일일보고` 말머리로 올라와 있어(#130 · #129 등) 새 말머리만 보면 화면이 비어 버린다.
+     · `일일보고` — 일일보고 글 + `사입` 말머리 글 전부. 그리드에서 사입 칸이 빠져도 사입 글은 여기서 본다. */
+  const CATEGORY_VIEW_MERGE = {
+    '뉴스': { cats: ['뉴스'], titleRe: /뉴스|시세|모비고|큐레이션/ },
+    '일일보고': { cats: ['일일보고', '사입'], titleRe: null }
+  };
+  function inMergedView(p, merge) {
+    if (!p || !merge) return true;
+    if (merge.cats.includes(canonicalCategory(p.category))) return true;
+    return merge.titleRe ? merge.titleRe.test(String(p.title || '')) : false;
+  }
   /* 탭 줄에 놓을 이름들 — 전체 · 설정된 소제목 · 기타 */
   function subTabLabels(cat) {
     const d = subTabDefs(cat);
@@ -197,16 +221,22 @@
   /* 이 글의 소제목 — 배열(제목 낱말이 여러 탭에 걸리면 여러 개). 설정이 없는 말머리는 null
      제목의 `[소제목]`표가 있으면 그것으로 확정하고, 없으면 제목 낱말로만 정한다.
      (본문까지 보면 긴 리포트마다 거의 모든 낱말이 걸려 `기타`가 비고 탭이 흐려진다 — 제목 우선.) */
-  function postSubLabels(p) {
-    const defs = subTabDefs(p && p.category);
+  function postSubLabels(p, viewCat) {
+    /* viewCat — 보고 있는 화면의 말머리. `일일보고` 화면에 합쳐 보이는 `사입` 글처럼
+       글의 말머리와 화면 말머리가 다를 때 화면 기준 소제목으로 분류한다. */
+    const defs = subTabDefs(viewCat || (p && p.category));
     if (!defs) return null;
     if (p._subs) return p._subs;
     const tags = splitLeadTags(p.title).tags;
     if (tags.includes(SUB_ETC)) return [SUB_ETC];
     const ex = defs.find((d) => tags.includes(d.label));
     if (ex) return [ex.label];
+    /* 말머리로 바로 정해지는 소제목 — 예: `일일보고` 화면의 `사입` 말머리 글 → `사입` 탭 */
+    const cat = canonicalCategory(p && p.category);
+    const byCat = defs.find((d) => d.cat && d.cat === cat);
+    if (byCat) return [byCat.label];
     const title = String(p.title || '');
-    const hits = defs.filter((d) => d.re.test(title)).map((d) => d.label);
+    const hits = defs.filter((d) => d.re && d.re.test(title)).map((d) => d.label);
     if (hits.length) return hits;
     return [SUB_ETC];
   }
@@ -320,7 +350,8 @@
     '사입': 'cat-ship',
     '정책': 'cat-policy',
     '견적서': 'cat-quote',
-    '리포트': 'cat-report'
+    '리포트': 'cat-report',
+    '뉴스': 'cat-news'
   };
   const AUTHOR_CLASS = {
     '종훈비서': 'badge-jisilver',
@@ -1277,16 +1308,18 @@
     receipt: '<path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6M9 12h6"/>',
     doc: '<path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4M9.5 12h5M9.5 15.5h5"/>',
     report: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 15.5v-3.5M12 15.5V9M16 15.5v-5"/>',
-    box: '<path d="M12 3.2 3.8 7.4v9.2L12 20.8l8.2-4.2V7.4z"/><path d="M3.8 7.4 12 11.7l8.2-4.3M12 11.7v9.1"/>'
+    box: '<path d="M12 3.2 3.8 7.4v9.2L12 20.8l8.2-4.2V7.4z"/><path d="M3.8 7.4 12 11.7l8.2-4.3M12 11.7v9.1"/>',
+    news: '<path d="M3.5 5.5h12.5v13H4.8a1.3 1.3 0 0 1-1.3-1.3z"/><path d="M16 8.5h3.2a1.3 1.3 0 0 1 1.3 1.3v7.4a1.3 1.3 0 0 1-1.3 1.3H3.5"/><path d="M6.8 8.8h6M6.8 12h6M6.8 15.2h4"/>'
   };
-  /* 2026-12-07 종훈 님 확정: 윗줄 `자료실·회선·일정·월간·사입` / 아랫줄 `업무·고객예약·일일보고·정책·리포트`.
-     그리드의 `전체 글`은 아래 `전체` 탭과 겹쳐서 빼고, 그 자리에 `사입`을 넣었다. */
+  /* 2026-12-07 종훈 님 확정: 윗줄 `자료실·회선·일정·월간·뉴스` / 아랫줄 `업무·고객예약·일일보고·정책·리포트`.
+     그리드의 `전체 글`은 아래 `전체` 탭과 겹쳐서 빼고, 그 자리에 `사입`을 넣었다가
+     2026-12-07 두 번째 확정으로 `사입` → `뉴스` 로 바꿨다(사입 글은 `일일보고` 화면에 합침). */
   const PP_GRID = [
     { key: 'archive', label: '자료실', icon: 'archive' },
     { key: 'lines', label: '회선', icon: 'signal' },
     { key: 'issues', label: '일정', icon: 'calendar' },
     { key: 'monthly', label: '월간', icon: 'chart' },
-    { key: '사입', label: '사입', icon: 'box' },
+    { key: '뉴스', label: '뉴스', icon: 'news' },
     { key: '업무', label: '업무', icon: 'briefcase' },
     { key: '고객예약', label: '고객예약', icon: 'user' },
     { key: '일일보고', label: '일일보고', icon: 'receipt' },
@@ -1490,9 +1523,9 @@
   }
 
   /* 목록 조회 한 벌 — 화면 아래 필터·검색을 그대로 적용한다 */
-  function listFilterQuery(select, opts) {
+  function listFilterQuery(select, opts, skipCategory) {
     let query = db.from('ai_board_posts').select(select, opts || {});
-    if (state.category !== ALL) {
+    if (!skipCategory && state.category !== ALL) {
       /* 옛 말머리로 저장된 글도 지금 말머리 목록에 함께 보인다 — `일일보고`를 고르면 옛 `결산` 글도 */
       const aliases = CATEGORY_ALIASES[state.category];
       query = aliases && aliases.length ? query.in('category', [state.category].concat(aliases)) : query.eq('category', state.category);
@@ -1641,13 +1674,18 @@
     /* 2026-12-07: 소제목 탭이 있는 말머리는 그 말머리 글을 한 번에 받아 브라우저에서 탭별로 가른다.
        (말머리 하나는 수십 건이라 충분하고, 탭 옆 글 수·기타 판정을 서버 조건 없이 정확히 낼 수 있다.) */
     const subDefs = state.category !== ALL ? subTabDefs(state.category) : null;
+    /* `뉴스`·`일일보고`처럼 두 말머리를 합쳐 보는 화면은 말머리 조건 없이 받아 브라우저에서 가른다
+       (말머리 조건을 걸면 합칠 글이 아예 안 내려온다 — 글이 400건 미만이라 한 번에 받아도 된다). */
+    const merge = CATEGORY_VIEW_MERGE[canonicalCategory(state.category)] || null;
     if (subDefs) {
-      const { data, error } = await listFilterQuery(LIST_SELECT)
+      const { data, error } = await listFilterQuery(LIST_SELECT, {}, !!merge)
         .order('created_at', { ascending: false })
         .limit(LIST_ACT_LIMIT);
       if (state.listKey !== key) return;
       if (error) { onError(error); return; }
-      const all = (data || []).map((p) => ({ ...p, _subs: postSubLabels(p) }));
+      const all = (data || [])
+        .filter((p) => inMergedView(p, merge))
+        .map((p) => ({ ...p, _subs: postSubLabels(p, state.category) }));
       state.subcatCounts = subcatCountsOf(all, state.category);
       actMap = await fetchCommentActivity(all.map((p) => p.id));
       if (state.listKey !== key) return;
