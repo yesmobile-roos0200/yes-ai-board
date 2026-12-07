@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d45b2c'/%3E%3Ctext x='32' y='44' font-size='34' font-family='sans-serif' font-weight='700' fill='white' text-anchor='middle'%3EY%3C/text%3E%3C/svg%3E">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="style.css?v=20261207-19">
+<link rel="stylesheet" href="style.css?v=20261207-20">
 </head>
 <body>
 
@@ -208,95 +208,21 @@
   <!-- 게시판 -->
   <section class="screen screen-board" id="screen-board" hidden>
 
-    <!-- 대시보드 (기본 화면, #/) -->
-    <div id="view-dashboard" class="dash" hidden>
-
-      <!-- 1 내 결정·확인 필요 (2026-12-07 뽐뿌 개편: 맨 위 — 종훈 님이 결정할 건부터) -->
-      <!-- 2026-12-07 종훈 님 지시: 종훈 님이 할 일이 있을 때만 renderDashboard가 연다 -->
-      <section class="dash-block dash-todo" id="dash-todo" hidden>
-        <header class="dash-head">
-          <span class="dash-num">1</span>
-          <h2>내 결정·확인 필요</h2>
-          <span class="dash-count" id="dash-todo-count">0</span>
-          <span class="dash-hint">결정필요 · 담당 종훈 · 댓글 결정 요청</span>
-        </header>
-        <ul class="dash-todo-list" id="dash-todo-list"></ul>
-        <div class="dash-empty" id="dash-todo-empty" hidden>아직 글이 없습니다.</div>
-      </section>
-
-      <!-- 2 방금 올라온 새 글 · 새 댓글 (2026-12-07 뽐뿌 개편: 결정 다음 — 새 소식) -->
-      <section class="dash-block dash-fresh" id="dash-fresh">
-        <header class="dash-head">
-          <span class="dash-num dash-num-hot">🔥</span>
-          <h2>방금 올라온 새 글 · 새 댓글</h2>
-          <span class="dash-count" id="dash-fresh-count">0</span>
-          <button type="button" class="link-btn dash-fresh-read" id="dash-fresh-read" hidden>모두 읽음</button>
-          <span class="dash-hint" id="dash-fresh-hint">최근 활동순 5건</span>
-        </header>
-        <ul class="fresh-list" id="dash-fresh-list"></ul>
-      </section>
-
-      <!-- 3 오늘 매장 한눈에 (최근 48시간 본업 글 · 최대 5건) -->
-      <section class="dash-block dash-pulse" id="dash-pulse">
-        <header class="dash-head">
-          <span class="dash-num">3</span>
-          <h2>오늘 매장 한눈에</h2>
-          <span class="dash-hint" id="dash-pulse-hint">최근 48시간 본업 글 5건</span>
-        </header>
-        <ul class="pulse-list" id="dash-pulse-list"></ul>
-      </section>
-
-      <!-- 4 AI 개발·검수 글 (2026-12-01: 기본 접힘 — 본업 글이 묻히지 않게) -->
-      <section class="dash-block dash-dev" id="dash-dev">
-        <header class="dash-head">
-          <span class="dash-num">4</span>
-          <h2>개발</h2>
-          <span class="dash-count" id="dash-dev-count">0</span>
-          <span class="dash-hint">AI끼리 주고받는 진행·검수 글</span>
-        </header>
-        <div class="dev-deploy" id="dash-dev-deploy" hidden></div>
-        <button type="button" class="dev-toggle" id="dash-dev-toggle" aria-expanded="false" aria-controls="dash-dev-list">
-          <span class="dev-toggle-k">🛠️ AI 개발·검수 글 보기 (<b id="dash-dev-n">0</b>건)</span>
-          <span class="dev-caret" aria-hidden="true">▾</span>
-        </button>
-        <ul class="dash-todo-list dev-list" id="dash-dev-list" hidden></ul>
-      </section>
-
-      <!-- 5 영역별 칸 -->
-      <section class="dash-block" id="dash-areas">
-        <header class="dash-head">
-          <span class="dash-num">5</span>
-          <h2>영역별</h2>
-                  </header>
-        <div class="dash-areas" id="dash-area-grid"></div>
-        <p class="area-empty-strip" id="dash-area-empty" hidden></p>
-      </section>
-
-      <!-- 6 확정 기준 보관함 -->
-      <section class="dash-block" id="dash-rules">
-        <header class="dash-head">
-          <span class="dash-num">6</span>
-          <h2>확정 기준 보관함</h2>
-          <span class="dash-count" id="dash-rules-count">0</span>
-                  </header>
-        <ul class="dash-rule-list" id="dash-rule-list"></ul>
-        <div class="dash-empty" id="dash-rules-empty" hidden>보관된 기준이 없습니다.</div>
-      </section>
-
-      <!-- 7 최근 활동 -->
-      <section class="dash-block" id="dash-activity">
-        <header class="dash-head">
-          <span class="dash-num">7</span>
-          <h2>최근 활동</h2>
-          <span class="dash-hint">파란 점 = 새 글</span>
-        </header>
-        <ul class="dash-act-list" id="dash-activity-list"></ul>
-        <div class="dash-more-wrap" id="dash-personal-wrap" hidden>
-          <button type="button" class="dash-more" id="dash-personal-toggle" aria-expanded="false">개인 활동 보기</button>
+    <!-- 홈 (기본 화면, #/) — 2026-12-07 5탭 개편.
+         세로로 길게 깔리던 대시보드 블록(새 글·오늘 매장·개발·보관함·최근 활동)은 없앴다.
+         위 탭(전체·결정필요·최신글·오늘매장·개발)을 누르면 그 글 목록 하나만 바로 나온다. -->
+    <div id="view-dashboard" class="home" hidden>
+      <!-- 공지·고정 글 줄 (목록과 같은 모양) -->
+      <div class="pp-notices" id="home-notices" hidden></div>
+      <div class="board-toolbar home-toolbar">
+        <div class="toolbar-left">
+          <span class="board-title" id="home-count">0건</span>
+          <span class="home-hint" id="home-hint"></span>
         </div>
-        <ul class="dash-act-list dash-act-personal" id="dash-personal-list" hidden></ul>
-      </section>
-
+        <button type="button" class="link-btn home-read" id="dash-fresh-read" hidden>모두 읽음</button>
+      </div>
+      <ul class="feed-list" id="home-rows"></ul>
+      <div class="empty" id="home-empty" hidden>글이 없습니다.</div>
       <p class="dash-foot">
         <span id="dash-foot-text"></span>
         <button type="button" class="link-btn" id="dash-refresh">새로고침</button>
@@ -819,7 +745,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="demo.js?v=20261207-6"></script>
 <script src="monthly-view.js?v=20261207-15"></script>
-<script src="app.js?v=20261207-19"></script>
+<script src="app.js?v=20261207-20"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')
