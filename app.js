@@ -1234,7 +1234,7 @@
     const sel = $('#pp-cat');
     if (sel) {
       const cur = state.view === 'list' && state.category !== ALL ? state.category : '';
-      sel.innerHTML = '<option value="">말머리 전체</option>' +
+      sel.innerHTML = '<option value="">말머리</option>' +
         CATEGORIES.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
       sel.value = cur;
       sel.classList.toggle('on', !!cur);
