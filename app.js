@@ -1335,7 +1335,7 @@
     box.innerHTML = labels.map((l) => {
       const on = state.subcat === l;
       const n = counts && typeof counts[l] === 'number' ? `<span class="ln-n">${counts[l]}</span>` : '';
-      return `<button type="button" class="ln-filter${on ? ' active' : ''}" data-subcat="${esc(l)}" aria-pressed="${on}" role="tab">${esc(l)} ${n}</button>`;
+      return `<button type="button" class="ln-filter${on ? ' active' : ''}" data-subcat="${esc(l)}" aria-pressed="${on}" aria-selected="${on}" role="tab">${esc(l)} ${n}</button>`;
     }).join('');
   }
 
