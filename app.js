@@ -2057,7 +2057,8 @@
 
   /* 목록 한 줄 — 목록 화면(#/list)과 같은 모양. 결정필요 탭은 한 번에 승인·완료·보류 버튼을 붙인다.
      opts.ub — 최신글 탭의 안 읽음 배지 { kind:'new' } · { kind:'cmt', n } → `새 글` / `새 댓글 +N`
-     opts.rel — 24시간 안 글은 `12분 전` 상대 시간을 함께 (2026-12-07) */
+     opts.rel — 24시간 안 글은 `12분 전` 상대 시간을 함께 (2026-12-07)
+     opts.time — 이 줄에 보여 줄 기준 시각(새 댓글 줄은 마지막 댓글 시각), 없으면 작성 시각 */
   function homeRowHtml(p, comments, withDecide, opts) {
     const o = opts || {};
     const cc = (comments || []).length;
@@ -2066,7 +2067,8 @@
         ? '<span class="ub ub-new">새 글</span>'
         : `<span class="ub ub-cmt">새 댓글 +${o.ub.n > 99 ? '99+' : o.ub.n}</span>`)
       : '';
-    const time = o.rel ? relTimeHtml(p.created_at) : esc(fmtShort(p.created_at));
+    const timeIso = o.time || p.created_at;
+    const time = o.rel ? relTimeHtml(timeIso) : esc(fmtShort(timeIso));
     return `<li class="feed-item${p.is_pinned ? ' is-pinned' : ''}${o.ub ? ' is-unread' : ''}">
         <a class="feed-link" href="#/p/${p.id}">
           <span class="feed-title">${ub}${p.is_pinned ? '<span class="feed-pin">고정</span>' : ''}${titleParts(p.title)}${cc ? `<span class="feed-cn">[${cc}]</span>` : ''}${o.ub ? '' : nbHtml(p, comments, cc)}</span>
@@ -2075,7 +2077,7 @@
             ${p.author ? badge(p.author) : ''}
             ${flagChips(p, { noOwner: true, noPriority: true })}
             <span class="feed-no">#${p.id}</span>
-            <span class="feed-time" title="${esc(fmtFull(p.created_at))}">${time}</span>
+            <span class="feed-time" title="${esc(fmtFull(timeIso))}">${time}</span>
           </span>
         </a>${withDecide ? decideBarHtml(p, comments, true) : ''}
       </li>`;
@@ -2121,14 +2123,18 @@
         .sort((a, b) => (msOf(b.p.created_at) - msOf(a.p.created_at)) || (b.p.id - a.p.id));
       unreadN = unreadRows.length;
       if (state.newOnly && !unreadN) state.newOnly = false;   /* 다 읽어 0건이 되면 전체로 되돌린다 */
-      const seq = unreadRows.map((x) => ({ p: x.p, b: x.b }));
+      const seq = unreadRows.map((x) => ({
+        p: x.p, b: x.b,
+        /* 새 댓글 줄은 마지막 댓글이 달린 시각을 보여 준다 — 정렬(최근 활동순)과 시간이 맞게 */
+        time: x.b.kind === 'cmt' ? new Date(act(x.p)).toISOString() : null
+      }));
       const all = state.newOnly ? seq : seq.concat(readRows.map((x) => ({ p: x.p, b: null })));
       const shown = all.slice(0, HOME_ROW_MAX);
       const parts = [];
       let sepDone = state.newOnly || !seq.length;
       shown.forEach((x) => {
         if (!sepDone && !x.b) { parts.push('<li class="feed-sep">이미 읽은 글</li>'); sepDone = true; }
-        parts.push(homeRowHtml(x.p, byPost.get(x.p.id), false, { ub: x.b || null, rel: true }));
+        parts.push(homeRowHtml(x.p, byPost.get(x.p.id), false, { ub: x.b || null, rel: true, time: x.time || null }));
       });
       if (!state.newOnly && !seq.length && all.length) {
         parts.unshift('<li class="feed-allread"><span class="far-tick" aria-hidden="true">✓</span>모두 확인했어요 <span class="far-sub">새 글·새 댓글 없음</span></li>');
