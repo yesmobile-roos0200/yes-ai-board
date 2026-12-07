@@ -407,6 +407,7 @@
     dashDirty: true,
     homeTab: 'all',       // 홈(#/) 5탭 — all · decide · new · today · dev (2026-12-07)
     homeCounts: null,     // 탭 옆 배지 숫자 { decide, unread, today, dev } — renderHome이 채운다
+    newOnly: false,       // 최신글 탭 `안 읽은 글만` 칩 (2026-12-07)
     detailFrom: '#/',     // 글을 열기 전 화면 — 목록 버튼이 그 자리로 돌아간다
     arch: null,          // 결산·자료실 { posts, counts, at }
     archDirty: true,
@@ -553,6 +554,16 @@
     const days = Math.floor(hours / 24);
     if (days < 7) return `${days}일 전`;
     return fmtShort(new Date(ms).toISOString());
+  }
+
+  /* 최신글 탭의 시간 — 24시간 안에 올라온 글은 `12분 전`과 `12.07 15:19`를 함께 보여 준다.
+     그보다 오래된 글은 지금처럼 날짜·시각만 (2026-12-07). */
+  function relTimeHtml(iso) {
+    const t = msOf(iso);
+    if (!t) return '';
+    const diff = Date.now() - t;
+    if (diff < 0 || diff >= NEW_WINDOW_MS) return esc(fmtShort(iso));
+    return `<b class="feed-rel">${esc(fmtAgo(t))}</b>${esc(fmtShort(iso))}`;
   }
 
   const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
@@ -2025,7 +2036,7 @@
   const HOME_TAB_HINT = {
     all: '공지·고정 포함 · 최근 활동순',
     decide: '종훈 님이 정할 글만',
-    new: '최근에 쓴 글부터',
+    new: '안 읽은 글 먼저 · 최근 작성순',
     today: '오늘 올라왔거나 아직 안 끝난 매장 글',
     dev: '개발 말머리 전체'
   };
@@ -2044,18 +2055,27 @@
     dev: { href: '#/c/' + encodeURIComponent('개발'), label: '개발 글 전체 보기' }
   };
 
-  /* 목록 한 줄 — 목록 화면(#/list)과 같은 모양. 결정필요 탭은 한 번에 승인·완료·보류 버튼을 붙인다. */
-  function homeRowHtml(p, comments, withDecide) {
+  /* 목록 한 줄 — 목록 화면(#/list)과 같은 모양. 결정필요 탭은 한 번에 승인·완료·보류 버튼을 붙인다.
+     opts.ub — 최신글 탭의 안 읽음 배지 { kind:'new' } · { kind:'cmt', n } → `새 글` / `새 댓글 +N`
+     opts.rel — 24시간 안 글은 `12분 전` 상대 시간을 함께 (2026-12-07) */
+  function homeRowHtml(p, comments, withDecide, opts) {
+    const o = opts || {};
     const cc = (comments || []).length;
-    return `<li class="feed-item${p.is_pinned ? ' is-pinned' : ''}">
+    const ub = o.ub
+      ? (o.ub.kind === 'new'
+        ? '<span class="ub ub-new">새 글</span>'
+        : `<span class="ub ub-cmt">새 댓글 +${o.ub.n > 99 ? '99+' : o.ub.n}</span>`)
+      : '';
+    const time = o.rel ? relTimeHtml(p.created_at) : esc(fmtShort(p.created_at));
+    return `<li class="feed-item${p.is_pinned ? ' is-pinned' : ''}${o.ub ? ' is-unread' : ''}">
         <a class="feed-link" href="#/p/${p.id}">
-          <span class="feed-title">${p.is_pinned ? '<span class="feed-pin">고정</span>' : ''}${titleParts(p.title)}${cc ? `<span class="feed-cn">[${cc}]</span>` : ''}${nbHtml(p, comments, cc)}</span>
+          <span class="feed-title">${ub}${p.is_pinned ? '<span class="feed-pin">고정</span>' : ''}${titleParts(p.title)}${cc ? `<span class="feed-cn">[${cc}]</span>` : ''}${o.ub ? '' : nbHtml(p, comments, cc)}</span>
           <span class="feed-meta">
             <span class="feed-cat">[${esc(canonicalCategory(p.category))}]</span>
             ${p.author ? badge(p.author) : ''}
             ${flagChips(p, { noOwner: true, noPriority: true })}
             <span class="feed-no">#${p.id}</span>
-            <span class="feed-time">${fmtShort(p.created_at)}</span>
+            <span class="feed-time" title="${esc(fmtFull(p.created_at))}">${time}</span>
           </span>
         </a>${withDecide ? decideBarHtml(p, comments, true) : ''}
       </li>`;
@@ -2084,17 +2104,73 @@
     renderNoticeStrip(notices, '#home-notices');
 
     const rows = list.filter((p) => !noticeIds.has(p.id));
-    const shown = rows.slice(0, HOME_ROW_MAX);
-    $('#home-rows').innerHTML = shown.map((p) => homeRowHtml(p, byPost.get(p.id), tab === 'decide')).join('') +
-      (rows.length > shown.length
-        ? `<li class="home-more"><a href="${HOME_TAB_MORE[tab].href}">${HOME_TAB_MORE[tab].label} (${rows.length - shown.length}건 더)</a></li>`
-        : '');
-    $('#home-empty').hidden = list.length > 0;
-    $('#home-empty').textContent = HOME_TAB_EMPTY[tab] || HOME_TAB_EMPTY.all;
+
+    /* 최신글 탭 — 2026-12-07 (9) 종훈 님 요청:
+       안 읽은 새 글·새 댓글을 위 섹션에 모으고(최근 활동순), 그 아래 `이미 읽은 글` 구분선을 두고
+       최근 작성순으로 잇는다. 안 읽은 글이 0건이면 `모두 확인했어요` 줄 아래에 목록만 둔다.
+       `안 읽은 글만` 칩(state.newOnly)을 켜면 안 읽은 것만 남긴다. */
+    if (tab !== 'new') state.newOnly = false;
+    let body = '';
+    let unreadN = 0;
+    if (tab === 'new') {
+      const act = (p) => lastTouch(p, byPost.get(p.id));
+      const marked = rows.map((p) => ({ p, b: readBadge(p, byPost.get(p.id)) }));
+      const unreadRows = marked.filter((x) => x.b)
+        .sort((a, b) => (act(b.p) - act(a.p)) || (b.p.id - a.p.id));
+      const readRows = marked.filter((x) => !x.b)
+        .sort((a, b) => (msOf(b.p.created_at) - msOf(a.p.created_at)) || (b.p.id - a.p.id));
+      unreadN = unreadRows.length;
+      if (state.newOnly && !unreadN) state.newOnly = false;   /* 다 읽어 0건이 되면 전체로 되돌린다 */
+      const seq = unreadRows.map((x) => ({ p: x.p, b: x.b }));
+      const all = state.newOnly ? seq : seq.concat(readRows.map((x) => ({ p: x.p, b: null })));
+      const shown = all.slice(0, HOME_ROW_MAX);
+      const parts = [];
+      let sepDone = state.newOnly || !seq.length;
+      shown.forEach((x) => {
+        if (!sepDone && !x.b) { parts.push('<li class="feed-sep">이미 읽은 글</li>'); sepDone = true; }
+        parts.push(homeRowHtml(x.p, byPost.get(x.p.id), false, { ub: x.b || null, rel: true }));
+      });
+      if (!state.newOnly && !seq.length && all.length) {
+        parts.unshift('<li class="feed-allread"><span class="far-tick" aria-hidden="true">✓</span>모두 확인했어요 <span class="far-sub">새 글·새 댓글 없음</span></li>');
+      }
+      body = parts.join('');
+      if (all.length > shown.length) {
+        body += `<li class="home-more"><a href="${HOME_TAB_MORE.new.href}">${HOME_TAB_MORE.new.label} (${all.length - shown.length}건 더)</a></li>`;
+      }
+    } else {
+      const shown = rows.slice(0, HOME_ROW_MAX);
+      body = shown.map((p) => homeRowHtml(p, byPost.get(p.id), tab === 'decide')).join('');
+      if (rows.length > shown.length) {
+        body += `<li class="home-more"><a href="${HOME_TAB_MORE[tab].href}">${HOME_TAB_MORE[tab].label} (${rows.length - shown.length}건 더)</a></li>`;
+      }
+    }
+    $('#home-rows').innerHTML = body;
+
+    /* 빈 상태 — 최신글 탭에서 `안 읽은 글만`을 켰는데 0건이면 따로 안내한다 */
+    const onlyEmpty = tab === 'new' && state.newOnly && !unreadN;
+    $('#home-empty').hidden = !onlyEmpty && list.length > 0;
+    $('#home-empty').textContent = onlyEmpty
+      ? '안 읽은 새 글·새 댓글이 없습니다. 모두 확인했어요.'
+      : (HOME_TAB_EMPTY[tab] || HOME_TAB_EMPTY.all);
     const cnt = $('#home-count');
     if (cnt) cnt.innerHTML = `<b>${list.length}</b>건`;
     const hint = $('#home-hint');
-    if (hint) hint.textContent = HOME_TAB_HINT[tab] || '';
+    if (hint) {
+      hint.textContent = tab === 'new'
+        ? (state.newOnly ? `안 읽은 ${unreadN}건만 보는 중` : (unreadN ? `안 읽은 ${unreadN}건 먼저` : '모두 확인했어요'))
+        : (HOME_TAB_HINT[tab] || '');
+    }
+
+    /* 최신글 탭 상단 `안 읽은 글만` / `전체 보기` 칩 */
+    const chip = $('#home-unread-only');
+    if (chip) {
+      const on = tab === 'new' && !!state.newOnly;
+      chip.hidden = !(tab === 'new' && (unreadN > 0 || on));
+      chip.classList.toggle('on', on);
+      chip.setAttribute('aria-pressed', String(on));
+      chip.textContent = on ? '전체 보기' : '안 읽은 글만';
+    }
+
     const readBtn = $('#dash-fresh-read');
     if (readBtn) readBtn.hidden = unread === 0;
 
@@ -4794,6 +4870,15 @@
         renderHome();
         if (state.view === 'list' && state.loaded) loadPosts();
         toast('모두 읽음으로 표시했습니다.');
+      });
+    }
+
+    /* 최신글 탭 `안 읽은 글만` / `전체 보기` 칩 (2026-12-07) */
+    const unreadChip = $('#home-unread-only');
+    if (unreadChip) {
+      unreadChip.addEventListener('click', () => {
+        state.newOnly = !state.newOnly;
+        renderHome();
       });
     }
 

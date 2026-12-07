@@ -2499,3 +2499,53 @@ body:not(.is-monthly-view) #tabs.is-pp.has-subrow{background:#ffffff;border-bott
 @media (max-width:480px){
   .write-sub-input{width:104px;font-size:12px}
 }
+
+/* =====================================================================
+   2026-12-07 (9) 최신글 탭 — 안 읽은 새 글·새 댓글 먼저 + 구분선 + 상대 시간
+   · 위 섹션(안 읽음)은 은은한 파랑 틴트 + 왼쪽 3px 선, 제목 맨 앞 `새 글`·`새 댓글 +N`
+   · 그 아래 `이미 읽은 글` 구분선, 목록은 최근 작성순
+   · 요약 줄의 `안 읽은 글만` / `전체 보기` 작은 칩
+   ===================================================================== */
+.home-toolbar .toolbar-right{display:flex;align-items:center;gap:8px;flex:none;min-width:0}
+.home-chip{
+  flex:none;height:27px;padding:0 11px;border:1px solid #dfe3ea;border-radius:999px;
+  background:#ffffff;color:#5b6270;font-family:inherit;font-size:11.8px;font-weight:700;
+  letter-spacing:-.2px;white-space:nowrap;cursor:pointer;
+}
+.home-chip:hover{background:#f6f7fa;border-color:#cfd5df;color:#2b3141}
+.home-chip.on{background:#2b3a67;border-color:#2b3a67;color:#ffffff}
+.home-chip.on:hover{background:#24325a;border-color:#24325a;color:#ffffff}
+
+.feed-item.is-unread{background:linear-gradient(90deg,#eef4ff 0%,#f7faff 45%,#fcfdff 100%);box-shadow:inset 3px 0 0 #b7c8ef}
+.feed-item.is-unread .feed-link{padding-left:11px}
+.ub{
+  display:inline-flex;align-items:center;height:19px;padding:0 7px;margin-right:6px;
+  border-radius:5px;font-size:11px;font-weight:800;letter-spacing:-.2px;
+  vertical-align:2px;white-space:nowrap;
+}
+.ub-new{background:#d9480f;color:#ffffff}
+.ub-cmt{background:#e3f2ea;color:#17694a}
+.feed-time .feed-rel{color:#334378;font-weight:800;margin-right:5px}
+
+.feed-sep{
+  display:flex;align-items:center;gap:10px;list-style:none;padding:16px 2px 8px;
+  font-size:11.5px;font-weight:800;color:#a7adb8;letter-spacing:-.2px;
+}
+.feed-sep::before,.feed-sep::after{content:"";flex:1 1 auto;height:1px;background:#e6e9ef}
+.feed-allread{
+  display:flex;align-items:center;gap:7px;list-style:none;margin:2px 0 4px;padding:10px 12px;
+  border-radius:8px;background:#f2f7f4;color:#2f6a4e;font-size:12.5px;font-weight:800;letter-spacing:-.2px;
+}
+.feed-allread .far-tick{
+  display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;flex:none;
+  border-radius:999px;background:#2f6a4e;color:#ffffff;font-size:10.5px;font-weight:900;
+}
+.feed-allread .far-sub{font-weight:600;color:#6d8b7c}
+
+@media (max-width:720px){
+  #view-dashboard .feed-item.is-unread .feed-link{padding-left:14px}
+  #view-dashboard .feed-sep{padding:16px 14px 8px}
+  #view-dashboard .feed-allread{margin:2px 12px 4px}
+  .home-toolbar .toolbar-right{gap:6px}
+  .home-chip{height:25px;padding:0 9px;font-size:11.4px}
+}
