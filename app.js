@@ -1391,7 +1391,10 @@
     const gridEl = $('#nav-grid');
     const tabEl = $('#pp-tabs');
     const rowEl = $('#pp-navrow');
-    if (rowEl) rowEl.hidden = !ppList;
+    /* 2026-12-07: 그리드 말머리 화면(#/c/{말머리})은 회선·일정처럼 그 화면의 소제목 줄만 둔다.
+       홈 5탭(전체·결정필요·최신글·오늘매장·개발)은 홈·전체 글에서만 — 말머리 화면에서는 `전체`가 켜져
+       보이는 등 헷갈리고, 소제목 줄과 겹친다. */
+    if (rowEl) rowEl.hidden = !ppList || (state.view === 'list' && state.category !== ALL);
     const mRow = $('#nav-month-row');
     if (mRow) mRow.hidden = !monOn;
     const aRow = $('#nav-arch-row');
@@ -4686,7 +4689,14 @@
         location.hash = target;
         return;
       }
-      if (nav === state.category && state.view === 'list') return;
+      if (nav === state.category && state.view === 'list') {
+        /* 같은 말머리 타일을 다시 누르면 소제목을 `전체`로 돌린다 */
+        if (state.subcat && state.subcat !== '전체') {
+          const t = '#/c/' + encodeURIComponent(nav);
+          if (location.hash === t) setCategory(nav); else location.hash = t;
+        }
+        return;
+      }
       // 말머리도 주소로 남긴다 → #/c/업무 로 바로 열 수 있음
       location.hash = '#/c/' + encodeURIComponent(nav);
       if (location.hash === before) setCategory(nav);
