@@ -1058,8 +1058,10 @@
     if (orgView) orgView.hidden = v !== 'org';
     $('#view-detail').hidden = v !== 'detail';
     $('#view-write').hidden = v !== 'write';
-    const bar = $('.board-toolbar');
-    if (bar) bar.hidden = v !== 'list';   // 2026-11-29: 화면 이름은 상단 메뉴 줄이 이미 보여 준다 — 제목 줄은 개수만
+    /* 2026-12-07: 목록(#/list)의 제목 줄만 숨긴다 — 홈(#/)에도 같은 클래스의 줄이 있어
+       `$('.board-toolbar')`로 잡으면 홈의 글 수·모두 읽음 줄까지 함께 숨는다 */
+    const bar = $('#view-list .board-toolbar');
+    if (bar) bar.hidden = v !== 'list';
     syncNav();
     syncMenuOrg();
     if (v === 'list' && state.loaded) {
@@ -1805,10 +1807,11 @@
       const since = homeTodayStart();
       return noRule.filter((p) => {
         const cat = canonicalCategory(p.category);
-        if (cat === '개인') return false;
+        /* 개발·개인 글은 이 탭에 넣지 않는다 — 개발은 `개발` 탭 몫 (2026-12-07) */
+        if (cat === '개발' || cat === '개인') return false;
         if (act(p) >= since) return true;
-        /* 오늘 움직임이 없어도 아직 안 끝난 매장 일은 남긴다 — 개발 글은 `개발` 탭 몫 */
-        return cat !== '개발' && ['진행', '검수대기', '결정필요'].includes(p.status) && !isDonePost(byPost.get(p.id));
+        /* 오늘 움직임이 없어도 아직 안 끝난 매장 일은 남긴다 */
+        return ['진행', '검수대기', '결정필요'].includes(p.status) && !isDonePost(byPost.get(p.id));
       }).sort(byAct);
     }
     /* 전체 — 고정 글이 먼저, 나머지는 최근 활동순 */
