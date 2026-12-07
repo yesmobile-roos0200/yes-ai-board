@@ -196,10 +196,14 @@
     '뉴스': { cats: ['뉴스'], titleRe: /뉴스|시세|모비고|큐레이션/ },
     '일일보고': { cats: ['일일보고', '사입'], titleRe: null }
   };
+  /* 제목으로 끌어오는 글에서 빼는 알림 글 — `[공지] … 뉴스 개편 안내` 같은 글이 뉴스 목록에 섞이지 않게 */
+  const MERGE_SKIP_TITLE_RE = /^\s*\[(공지|업데이트|배포|배포\s*공유|확정\s*규칙)\]/;
   function inMergedView(p, merge) {
     if (!p || !merge) return true;
     if (merge.cats.includes(canonicalCategory(p.category))) return true;
-    return merge.titleRe ? merge.titleRe.test(String(p.title || '')) : false;
+    if (!merge.titleRe) return false;
+    const title = String(p.title || '');
+    return !MERGE_SKIP_TITLE_RE.test(title) && merge.titleRe.test(title);
   }
   /* 탭 줄에 놓을 이름들 — 전체 · 설정된 소제목 · 기타 */
   function subTabLabels(cat) {
