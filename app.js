@@ -137,7 +137,8 @@
      그리드 5×2 아이콘은 그대로 두고, `#/c/{말머리}` 화면의 아이콘 그리드 바로 아래에
      그 말머리의 소제목 탭 줄을 놓는다. 회선·일정·월간과 같은 상단 기본틀이다.
      새 주제는 아래 목록에 `{ label, re }` 한 줄만 더하면 탭·필터·글쓰기 칩·자동 분류가 한꺼번에 붙는다.
-     · re — 제목에서 먼저 찾고, 제목에서 하나도 안 걸린 글만 본문에서 찾는다(본문 낱말이 탭을 어지럽히지 않게).
+     · re — 제목 낱말로 찾는다. 제목으로 분류가 안 되는 글은 `[소제목]`표로 확정한다.
+       (본문까지 보면 긴 리포트마다 거의 모든 탭에 걸려 `기타`가 비고 탭이 흐려진다.)
      · `기타` — 어느 소제목에도 안 걸린 글. 탭 목록에 자동으로 붙는다.
      · 글 제목에 `[소제목]`을 붙이면 그 소제목으로 확정된다(예: `[리포트] [정산] …`).
        board-api 스키마를 바꾸지 않으므로 다른 AI도 제목만 그렇게 쓰면 바로 분류된다. */
@@ -193,7 +194,9 @@
     }
     return { tags: tags, rest: t };
   }
-  /* 이 글의 소제목 — 배열(제목·본문이 여러 탭에 걸리면 여러 개). 설정이 없는 말머리는 null */
+  /* 이 글의 소제목 — 배열(제목 낱말이 여러 탭에 걸리면 여러 개). 설정이 없는 말머리는 null
+     제목의 `[소제목]`표가 있으면 그것으로 확정하고, 없으면 제목 낱말로만 정한다.
+     (본문까지 보면 긴 리포트마다 거의 모든 낱말이 걸려 `기타`가 비고 탭이 흐려진다 — 제목 우선.) */
   function postSubLabels(p) {
     const defs = subTabDefs(p && p.category);
     if (!defs) return null;
@@ -203,10 +206,7 @@
     const ex = defs.find((d) => tags.includes(d.label));
     if (ex) return [ex.label];
     const title = String(p.title || '');
-    let hits = defs.filter((d) => d.re.test(title)).map((d) => d.label);
-    if (hits.length) return hits;
-    const content = String(p.content || '');
-    hits = defs.filter((d) => d.re.test(content)).map((d) => d.label);
+    const hits = defs.filter((d) => d.re.test(title)).map((d) => d.label);
     if (hits.length) return hits;
     return [SUB_ETC];
   }
@@ -1505,8 +1505,6 @@
   /* 최근 활동순은 댓글 시각으로 정렬해야 해서, 글을 한 번에 받아 브라우저에서 줄을 세운 뒤 잘라 낸다.
      400건까지 한 번에 받고, 그보다 많아지면 뒤쪽은 작성순으로 이어 붙인다(지금 게시판은 100건 안팎). */
   const LIST_SELECT = 'id,category,author,title,is_pinned,created_at,user_id,status,priority,owner,due_date';
-  /* 소제목 판정에는 본문 낱말까지 본다 — 말머리 글을 한 번에 받을 때만 쓴다 */
-  const SUB_LIST_SELECT = LIST_SELECT + ',content';
   const LIST_ACT_LIMIT = 400;
 
   /* 댓글 시각·개수 한 번에 — post_id별 { count, last, list } */
@@ -1641,7 +1639,7 @@
        (말머리 하나는 수십 건이라 충분하고, 탭 옆 글 수·기타 판정을 서버 조건 없이 정확히 낼 수 있다.) */
     const subDefs = state.category !== ALL ? subTabDefs(state.category) : null;
     if (subDefs) {
-      const { data, error } = await listFilterQuery(SUB_LIST_SELECT)
+      const { data, error } = await listFilterQuery(LIST_SELECT)
         .order('created_at', { ascending: false })
         .limit(LIST_ACT_LIMIT);
       if (state.listKey !== key) return;
