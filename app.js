@@ -2125,8 +2125,9 @@
       if (state.newOnly && !unreadN) state.newOnly = false;   /* 다 읽어 0건이 되면 전체로 되돌린다 */
       const seq = unreadRows.map((x) => ({
         p: x.p, b: x.b,
-        /* 새 댓글 줄은 마지막 댓글이 달린 시각을 보여 준다 — 정렬(최근 활동순)과 시간이 맞게 */
-        time: x.b.kind === 'cmt' ? new Date(act(x.p)).toISOString() : null
+        /* 안 읽은 줄의 시각은 `마지막 움직임`(작성·수정·마지막 댓글) — 정렬(최근 활동순)과
+           화면의 시간이 항상 같은 기준이 되게 한다. 댓글이 없는 새 글은 작성 시각 그대로. */
+        time: new Date(act(x.p)).toISOString()
       }));
       const all = state.newOnly ? seq : seq.concat(readRows.map((x) => ({ p: x.p, b: null })));
       const shown = all.slice(0, HOME_ROW_MAX);
