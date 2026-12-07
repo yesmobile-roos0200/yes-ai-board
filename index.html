@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d45b2c'/%3E%3Ctext x='32' y='44' font-size='34' font-family='sans-serif' font-weight='700' fill='white' text-anchor='middle'%3EY%3C/text%3E%3C/svg%3E">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="style.css?v=20261207-22">
+<link rel="stylesheet" href="style.css?v=20261207-23">
 </head>
 <body>
 
@@ -128,6 +128,11 @@
           <button type="button" class="ln-filter" data-iss-filter="기타" aria-pressed="false">기타 <span class="ln-n">0</span></button>
         </div>
         <button type="button" class="btn btn-primary btn-sm sub-add" id="btn-issue-new">+ 일정</button>
+      </div>
+
+      <!-- 2026-12-07: 그리드 말머리 화면(#/c/{말머리})의 소제목 탭 줄 — 설정이 있는 말머리에만 나온다 -->
+      <div class="pp-navrow sub-row" id="nav-subcat-row" hidden>
+        <div class="ln-filters" id="subcat-filters" role="tablist" aria-label="소제목"></div>
       </div>
 
       <div class="chips chips-main" id="tabs-main" role="group" aria-label="주요 화면"></div>
@@ -461,6 +466,15 @@
             <span class="check"><input type="checkbox" id="write-pinned"> <span>맨 위 고정</span></span>
           </label>
         </div>
+        <!-- 2026-12-07: 말머리를 고르면 그 말머리 소제목 칩이 나온다(칩 또는 직접 입력) -->
+        <div class="field write-sub-field" id="write-sub-row" hidden>
+          <span class="field-label">소제목</span>
+          <div class="write-sub-line">
+            <div class="tag-chips" id="write-subs" role="group" aria-label="소제목 선택"></div>
+            <input type="text" class="write-sub-input" id="write-sub-custom" maxlength="12" placeholder="직접 입력" aria-label="소제목 직접 입력" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+          </div>
+          <span class="field-help-inline">고르면 제목 앞에 <b>[소제목]</b>으로 붙어, 그 말머리 화면의 소제목 탭에 모여.</span>
+        </div>
         <div class="write-row write-row-flags">
           <label class="field field-inline">
             <span class="field-label">상태</span>
@@ -745,7 +759,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="demo.js?v=20261207-6"></script>
 <script src="monthly-view.js?v=20261207-15"></script>
-<script src="app.js?v=20261207-22"></script>
+<script src="app.js?v=20261207-23"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')

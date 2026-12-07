@@ -133,6 +133,119 @@
   /* 공지·업데이트 글은 제목에 결산 낱말이 있어도 자료로 모으지 않는다(안내문이 자료실을 채우는 것 방지) */
   const ARCHIVE_SKIP_RE = /^\s*\[(업데이트|공지|배포|배포\s*공유)\]/;
 
+  /* ---------- 2026-12-07 종훈 님 지시: 그리드 메뉴별 소제목(서브카테고리) 탭 ----------
+     그리드 5×2 아이콘은 그대로 두고, `#/c/{말머리}` 화면의 아이콘 그리드 바로 아래에
+     그 말머리의 소제목 탭 줄을 놓는다. 회선·일정·월간과 같은 상단 기본틀이다.
+     새 주제는 아래 목록에 `{ label, re }` 한 줄만 더하면 탭·필터·글쓰기 칩·자동 분류가 한꺼번에 붙는다.
+     · re — 제목에서 먼저 찾고, 제목에서 하나도 안 걸린 글만 본문에서 찾는다(본문 낱말이 탭을 어지럽히지 않게).
+     · `기타` — 어느 소제목에도 안 걸린 글. 탭 목록에 자동으로 붙는다.
+     · 글 제목에 `[소제목]`을 붙이면 그 소제목으로 확정된다(예: `[리포트] [정산] …`).
+       board-api 스키마를 바꾸지 않으므로 다른 AI도 제목만 그렇게 쓰면 바로 분류된다. */
+  const SUB_TABS = {
+    '리포트': [
+      { label: '세금', re: /세금|계산서|부가세|종소세|홈택스|전자세금|VAT/i },
+      { label: '정산', re: /정산|입금|역정산|매입|대리점|상계|기기대|통장|계좌/ },
+      { label: '중고', re: /중고|시세|검수|모델|재고|회전|판매/ },
+      { label: '통신', re: /통신|뉴스|지원금|정책|공시|요금제|개통/ }
+    ],
+    '사입': [
+      { label: '알리', re: /알리|AliExpress/i },
+      { label: '쿠팡', re: /쿠팡|로켓/ },
+      { label: '물류', re: /물류|택배|배송|송장|도착|공구|묶음|쿠폰/ }
+    ],
+    '업무': [
+      { label: '매장', re: /매장|고객|운영|인사|전달|블로그|일정/ },
+      { label: '공지', re: /공지|규칙|확정|운영 기준|양식|전체공지/ },
+      { label: '시스템', re: /게시판|API|시스템|앱|AI|자동|알림|연동|DB|배포|설정/i }
+    ],
+    '정책': [
+      { label: '통신사', re: /통신사|SKT|KT|LGU|요금제|공시|지원금|번호이동|MNP/i },
+      { label: '매장운영', re: /매장|진열|재고|판매|가격|마진|행사|프로모션/ }
+    ],
+    /* 일일보고 29건 중 27건이 매장 브리핑·결산이라 `매장 | 물류` 둘로는 한 칸에 몰린다.
+       실제로 쌓이는 모양(결산·브리핑·시세/뉴스)으로 나눴다. */
+    '일일보고': [
+      { label: '결산', re: /결산|마감|판매|매출|마진|재고/ },
+      { label: '브리핑', re: /브리핑/ },
+      { label: '시세·뉴스', re: /시세|뉴스|공시|지원금|정책/ }
+    ],
+    '고객예약': [
+      { label: '개통·상담', re: /개통|상담|견적|가입|번호이동|MNP|신규|해지|자급제|예약|내방|방문/i },
+      { label: 'A/S·수리', re: /A\/S|수리|교환|반품|입고|액정|배터리|보험|삭제/ }
+    ]
+  };
+  const SUB_ETC = '기타';
+  function subTabDefs(cat) { return SUB_TABS[canonicalCategory(cat)] || null; }
+  /* 탭 줄에 놓을 이름들 — 전체 · 설정된 소제목 · 기타 */
+  function subTabLabels(cat) {
+    const d = subTabDefs(cat);
+    return d ? ['전체'].concat(d.map((x) => x.label), [SUB_ETC]) : null;
+  }
+  /* 제목 앞 꺾쇠표를 최대 3개까지 읽는다 — `[리포트] [정산] 제목` → ['리포트','정산'] */
+  function splitLeadTags(title) {
+    let t = String(title == null ? '' : title).replace(/^\s+/, '');
+    const tags = [];
+    for (let i = 0; i < 3; i++) {
+      const m = t.match(/^\[([^\]\n]{1,12})\]\s*/);
+      if (!m) break;
+      tags.push(m[1].trim());
+      t = t.slice(m[0].length);
+    }
+    return { tags: tags, rest: t };
+  }
+  /* 이 글의 소제목 — 배열(제목·본문이 여러 탭에 걸리면 여러 개). 설정이 없는 말머리는 null */
+  function postSubLabels(p) {
+    const defs = subTabDefs(p && p.category);
+    if (!defs) return null;
+    if (p._subs) return p._subs;
+    const tags = splitLeadTags(p.title).tags;
+    if (tags.includes(SUB_ETC)) return [SUB_ETC];
+    const ex = defs.find((d) => tags.includes(d.label));
+    if (ex) return [ex.label];
+    const title = String(p.title || '');
+    let hits = defs.filter((d) => d.re.test(title)).map((d) => d.label);
+    if (hits.length) return hits;
+    const content = String(p.content || '');
+    hits = defs.filter((d) => d.re.test(content)).map((d) => d.label);
+    if (hits.length) return hits;
+    return [SUB_ETC];
+  }
+  /* 소제목 탭별 글 수 — 전체·기타까지 */
+  function subcatCountsOf(all, cat) {
+    const labels = subTabLabels(cat) || ['전체'];
+    const counts = {};
+    labels.forEach((l) => { counts[l] = 0; });
+    counts['전체'] = all.length;
+    all.forEach((p) => {
+      const subs = p._subs || postSubLabels(p);
+      (subs || []).forEach((l) => { if (l in counts) counts[l] += 1; });
+    });
+    return counts;
+  }
+  /* 글쓰기·수정 — 제목 앞 소제목표만 걷어 낸다(말머리표 `[리포트]`는 그대로) */
+  function stripSubTag(title, cat) {
+    const defs = subTabDefs(cat);
+    const labels = defs ? defs.map((d) => d.label).concat([SUB_ETC]) : [SUB_ETC];
+    const lead = splitLeadTags(title);
+    const kept = lead.tags.filter((t) => !labels.includes(t));
+    const head = kept.map((t) => `[${t}]`).join(' ');
+    return (head ? head + ' ' : '') + lead.rest;
+  }
+  /* 글쓰기·수정 — 고른 소제목을 `[소제목]`으로 제목에 넣는다. 말머리표가 있으면 바로 뒤에 붙인다. */
+  function withSubTag(title, cat, sub) {
+    const s = String(sub == null ? '' : sub).replace(/[\[\]\n\r]/g, '').trim().slice(0, 12);
+    const base = stripSubTag(title, cat);
+    if (!s) return base;
+    const lead = splitLeadTags(base);
+    const restTags = lead.tags.slice(1).map((t) => `[${t}]`).join(' ');
+    const tail = (restTags ? ' ' + restTags : '') + (lead.rest ? ' ' + lead.rest : '');
+    if (lead.tags.length && CATEGORIES.includes(canonicalCategory(lead.tags[0]))) {
+      return `[${lead.tags[0]}] [${s}]${tail}`;
+    }
+    const allTags = lead.tags.map((t) => `[${t}]`).join(' ');
+    return `[${s}]${allTags ? ' ' + allTags : ''}${lead.rest ? ' ' + lead.rest : ''}`;
+  }
+
   /* ---------- 2026-12-01 종훈 님 요청: 대시보드 1~4번 개편 ----------
      ① 오늘 매장 한눈에 — 2026-12-01 두 번째 요청("오늘 매장한눈에가 위로가고 이걸 5개정도넣고")으로
         대시보드 맨 위(1번)로 올리고 3줄 → 최대 5줄로 넓혔다. 세 비서만이 아니라 AI·종훈 님 글까지
@@ -238,6 +351,8 @@
     navOpen: false,       // 칩 메뉴판 펼침 여부 (2026-11-28 펨코 스타일 — 대시보드만 기본 펼침)
     searchOpen: false,    // 상단 검색창 펼침 여부 (2026-12-07 뽐뿌 — 평소엔 돋보기만)
     category: ALL,
+    subcat: '전체',        // 그리드 말머리 화면의 소제목 탭 (2026-12-07)
+    subcatCounts: null,    // 소제목 탭 옆 글 수 — loadPosts가 채운다
     q: '',
     page: 1,
     listFilter: 'all',   // #/list 빠른 상태·담당 필터 (2026-11-29)
@@ -1211,6 +1326,19 @@
     return key === 'all';
   }
 
+  /* 소제목 탭 줄 — 회선·일정 필터와 같은 모양(밑줄 탭 + 글 수) */
+  function renderSubcatRow(defs) {
+    const box = $('#subcat-filters');
+    if (!box) return;
+    const labels = ['전체'].concat(defs.map((d) => d.label), [SUB_ETC]);
+    const counts = state.subcatCounts || null;
+    box.innerHTML = labels.map((l) => {
+      const on = state.subcat === l;
+      const n = counts && typeof counts[l] === 'number' ? `<span class="ln-n">${counts[l]}</span>` : '';
+      return `<button type="button" class="ln-filter${on ? ' active' : ''}" data-subcat="${esc(l)}" aria-pressed="${on}" role="tab">${esc(l)} ${n}</button>`;
+    }).join('');
+  }
+
   function renderPpNav(gridEl, tabEl) {
     gridEl.innerHTML = PP_GRID.map((d) => {
       const on = ppOn(d.key);
@@ -1272,6 +1400,12 @@
     if (lRow) lRow.hidden = !linesOn;
     const iRow = $('#nav-iss-row');
     if (iRow) iRow.hidden = !issOn;
+    /* 2026-12-07: 그리드 말머리 화면(#/c/{말머리})의 소제목 탭 줄 — 설정이 있는 말머리에만 나온다 */
+    const subDefs = (state.view === 'list' && state.category !== ALL) ? subTabDefs(state.category) : null;
+    if (nav) nav.classList.toggle('has-subrow', archOn || linesOn || issOn || !!subDefs);
+    const sRow = $('#nav-subcat-row');
+    if (sRow) sRow.hidden = !subDefs;
+    if (subDefs) renderSubcatRow(subDefs);
     if (gridEl && tabEl) {
       gridEl.hidden = !pp;
       if (pp) renderPpNav(gridEl, tabEl);
@@ -1371,6 +1505,8 @@
   /* 최근 활동순은 댓글 시각으로 정렬해야 해서, 글을 한 번에 받아 브라우저에서 줄을 세운 뒤 잘라 낸다.
      400건까지 한 번에 받고, 그보다 많아지면 뒤쪽은 작성순으로 이어 붙인다(지금 게시판은 100건 안팎). */
   const LIST_SELECT = 'id,category,author,title,is_pinned,created_at,user_id,status,priority,owner,due_date';
+  /* 소제목 판정에는 본문 낱말까지 본다 — 말머리 글을 한 번에 받을 때만 쓴다 */
+  const SUB_LIST_SELECT = LIST_SELECT + ',content';
   const LIST_ACT_LIMIT = 400;
 
   /* 댓글 시각·개수 한 번에 — post_id별 { count, last, list } */
@@ -1477,7 +1613,7 @@
 
   async function loadPosts() {
     const sort = state.listSort === 'new' ? 'new' : 'act';
-    const key = `${state.category}|${state.q}|${state.page}|${state.listFilter}|${sort}`;
+    const key = `${state.category}|${state.subcat}|${state.q}|${state.page}|${state.listFilter}|${sort}`;
     state.listKey = key;
     $('#post-rows').innerHTML = '<li class="feed-loading">불러오는 중…</li>';
     $('#list-empty').hidden = true;
@@ -1501,7 +1637,29 @@
     let total = 0;
     let actMap = new Map();
 
-    if (sort === 'act') {
+    /* 2026-12-07: 소제목 탭이 있는 말머리는 그 말머리 글을 한 번에 받아 브라우저에서 탭별로 가른다.
+       (말머리 하나는 수십 건이라 충분하고, 탭 옆 글 수·기타 판정을 서버 조건 없이 정확히 낼 수 있다.) */
+    const subDefs = state.category !== ALL ? subTabDefs(state.category) : null;
+    if (subDefs) {
+      const { data, error } = await listFilterQuery(SUB_LIST_SELECT)
+        .order('created_at', { ascending: false })
+        .limit(LIST_ACT_LIMIT);
+      if (state.listKey !== key) return;
+      if (error) { onError(error); return; }
+      const all = (data || []).map((p) => ({ ...p, _subs: postSubLabels(p) }));
+      state.subcatCounts = subcatCountsOf(all, state.category);
+      actMap = await fetchCommentActivity(all.map((p) => p.id));
+      if (state.listKey !== key) return;
+      const picked = state.subcat === '전체' ? all : all.filter((p) => (p._subs || []).includes(state.subcat));
+      if (sort === 'act') {
+        const stamp = (p) => Math.max(msOf(p.created_at), msOf((actMap.get(p.id) || {}).last));
+        picked.sort((a, b) => (Number(!!b.is_pinned) - Number(!!a.is_pinned)) || (stamp(b) - stamp(a)) || (b.id - a.id));
+      } else {
+        picked.sort((a, b) => (Number(!!b.is_pinned) - Number(!!a.is_pinned)) || (msOf(b.created_at) - msOf(a.created_at)) || (b.id - a.id));
+      }
+      total = picked.length;
+      rows = picked.slice((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE);
+    } else if (sort === 'act') {
       const { data, error, count } = await listFilterQuery(LIST_SELECT, { count: 'exact' })
         .order('created_at', { ascending: false })
         .limit(LIST_ACT_LIMIT);
@@ -1543,7 +1701,9 @@
     if (!rows.length) {
       $('#list-empty').textContent = term
         ? `'${term}' 검색 결과가 없습니다.`
-        : (state.listFilter !== 'all' ? '골라 둔 상태·담당에 해당하는 글이 없습니다.' : '글이 없습니다. 첫 글을 남겨 보세요.');
+        : (state.subcat !== '전체'
+          ? `'${state.subcat}' 소제목에 해당하는 글이 없습니다.`
+          : (state.listFilter !== 'all' ? '골라 둔 상태·담당에 해당하는 글이 없습니다.' : '글이 없습니다. 첫 글을 남겨 보세요.'));
     }
     renderPager();
     buildTabs();
@@ -1571,7 +1731,8 @@
   function renderBoardTitle(term) {
     if (!term) term = sanitizeTerm(state.q);
     const f = LIST_FILTERS.find((x) => x.key === state.listFilter);
-    const prefix = f && f.key !== 'all' ? `${esc(f.label)} · ` : '';
+    const sub = state.subcat && state.subcat !== '전체' ? `${esc(state.subcat)} · ` : '';
+    const prefix = (f && f.key !== 'all' ? `${esc(f.label)} · ` : '') + sub;
     $('#board-title').innerHTML = term
       ? `‘${esc(term)}’ 검색 <b>${state.total}</b>건`
       : `${prefix}<b>${state.total}</b>건`;
@@ -4030,6 +4191,49 @@
     });
   }
 
+  /* ---------- 2026-12-07 글쓰기·수정 소제목 ----------
+     말머리를 고르면 그 말머리에 설정된 소제목 칩이 나온다. 칩을 누르거나 직접 적을 수 있고,
+     저장하면 제목이 `[말머리] [소제목] 제목` 꼴이 된다 — board-api 스키마는 그대로다. */
+  function writeSubValue() {
+    const el = $('#write-sub-custom');
+    return el ? String(el.value || '').replace(/[\[\]\n\r]/g, '').trim().slice(0, 12) : '';
+  }
+  function refreshWriteSubChips() {
+    const cur = writeSubValue();
+    $$('#write-subs .tag-chip').forEach((b) => {
+      const on = (b.dataset.wsub || '') === cur;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+  }
+  function setWriteSub(v) {
+    const el = $('#write-sub-custom');
+    if (el) el.value = v || '';
+    refreshWriteSubChips();
+  }
+  function renderWriteSubs() {
+    const row = $('#write-sub-row');
+    const box = $('#write-subs');
+    if (!row || !box) return;
+    const defs = subTabDefs($('#write-category').value);
+    row.hidden = !defs;
+    if (!defs) { box.innerHTML = ''; return; }
+    const btns = ['없음'].concat(defs.map((d) => d.label), [SUB_ETC]);
+    box.innerHTML = btns.map((b) => {
+      const v = b === '없음' ? '' : b;
+      return `<button type="button" class="tag-chip" data-wsub="${esc(v)}" aria-pressed="false">${esc(b)}</button>`;
+    }).join('');
+    refreshWriteSubChips();
+  }
+  /* 제목 앞 꺾쇠표 중 이 말머리의 소제목표 — 수정할 때 지금 소제목을 채워 둔다 */
+  function explicitSubTag(title, cat) {
+    const defs = subTabDefs(cat);
+    if (!defs) return '';
+    const labels = defs.map((d) => d.label).concat([SUB_ETC]);
+    const tags = splitLeadTags(title).tags;
+    return tags.find((t) => labels.includes(t)) || '';
+  }
+
   function openWriteForm(post, params) {
     const isEdit = !!post;
     showView('write');
@@ -4075,6 +4279,9 @@
     state.editing = isEdit;
     if (isEdit && post.id) state.postId = post.id;
     refreshTagChips();
+    /* 소제목 칩 — 말머리에 설정이 있으면 보이고, 수정할 때는 제목에 붙어 있던 소제목을 채운다 */
+    setWriteSub(explicitSubTag($('#write-post-title').value, $('#write-category').value));
+    renderWriteSubs();
     /* 2026-11-29: 화면에 들어오자마자 키보드가 올라오지 않게 자동 포커스는 걸지 않는다 */
   }
 
@@ -4083,11 +4290,13 @@
     const btn = $('#btn-write-submit');
     const category = $('#write-category').value;
     const author = $('#write-author').value;
-    const title = $('#write-post-title').value.trim();
+    /* 제목은 앞뒤 공백만 다듬고 그대로 — 소제목표는 아래에서 withSubTag로 정리한다 */
+    const rawTitle = $('#write-post-title').value.trim();
+    const title = withSubTag(rawTitle, category, writeSubValue());
     const content = $('#write-content').value;
     const isPinned = $('#write-pinned').checked;
 
-    if (!title) return showWriteError('제목을 적어 주세요.');
+    if (!rawTitle) return showWriteError('제목을 적어 주세요.');
     if (!category) return showWriteError('말머리를 골라 주세요.');
 
     if (!DEMO) localStorage.setItem('yes_ai_board_author', author);
@@ -4176,6 +4385,8 @@
     const term = sanitizeTerm(raw);
     const target = term ? `#/list?q=${encodeURIComponent(term)}` : '#/list';
     state.category = ALL;
+    state.subcat = '전체';
+    state.subcatCounts = null;
     state.q = term;
     state.page = 1;
     state.listFilter = 'all';
@@ -4189,9 +4400,14 @@
     location.hash = target;
   }
 
-  function setCategory(cat) {
+  function setCategory(cat, sub) {
     const c2 = canonicalCategory(cat);
-    state.category = CATEGORIES.includes(c2) ? c2 : ALL;
+    const nextCat = CATEGORIES.includes(c2) ? c2 : ALL;
+    if (nextCat !== state.category) state.subcatCounts = null;   /* 말머리가 바뀔 때만 탭 글 수를 다시 센다 */
+    state.category = nextCat;
+    /* 말머리를 바꾸면 소제목은 `전체`로 — 주소에 ?sub=가 있으면 그것으로 */
+    const labels = subTabLabels(state.category) || ['전체'];
+    state.subcat = labels.includes(sub) ? sub : '전체';
     state.page = 1;
     state.q = '';
     state.listFilter = 'all';
@@ -4229,9 +4445,12 @@
     if (cm) {
       const rawCat = canonicalCategory(cm[1]);
       const cat = CATEGORIES.includes(rawCat) ? rawCat : ALL;
-      const already = state.view === 'list' && state.category === cat && !state.q && state.page === 1;
+      const subLabels = subTabLabels(cat) || ['전체'];
+      const subRaw = params.get('sub') || '전체';
+      const sub = subLabels.includes(subRaw) ? subRaw : '전체';
+      const already = state.view === 'list' && state.category === cat && state.subcat === sub && !state.q && state.page === 1;
       if (already && state.loaded && !state.dirty) return;
-      setCategory(cat);
+      setCategory(cat, sub);
       return;
     }
 
@@ -4285,6 +4504,8 @@
         state.listFilter === lf && state.listSort === sort;
       if (same && state.loaded && !state.dirty) return;
       state.category = ALL;
+      state.subcat = '전체';
+      state.subcatCounts = null;
       state.q = q;
       state.page = 1;
       state.listFilter = lf;
@@ -4306,6 +4527,8 @@
 
     if (state.category !== ALL || state.q || state.page !== 1) {
       state.category = ALL;
+      state.subcat = '전체';
+      state.subcatCounts = null;
       state.q = '';
       state.page = 1;
     }
@@ -4413,6 +4636,16 @@
       const ifl = e.target.closest('[data-iss-filter]');
       if (ifl) { state.issuesFilter = ifl.dataset.issFilter; renderIssues(); return; }
       if (e.target.closest('#btn-issue-new')) { openIssueForm(null); return; }
+      /* 2026-12-07: 그리드 말머리 화면의 소제목 탭 — 주소에 ?sub=를 남겨 새로고침·공유에도 그대로 */
+      const sc = e.target.closest('[data-subcat]');
+      if (sc) {
+        if (state.view !== 'list' || state.category === ALL) return;
+        const label = sc.dataset.subcat || '전체';
+        const target = '#/c/' + encodeURIComponent(state.category) + (label !== '전체' ? '?sub=' + encodeURIComponent(label) : '');
+        if (location.hash === target) { setCategory(state.category, label); return; }
+        location.hash = target;
+        return;
+      }
       const btn = e.target.closest('[data-nav]');
       if (!btn) return;
       /* 2026-12-07: 모든 화면이 같은 그리드 기본틀을 쓰므로 메뉴판을 접지 않는다. */
@@ -4563,6 +4796,25 @@
       e.preventDefault();
       applyTitleTag(b.dataset.tag);
     });
+    /* 2026-12-07: 글쓰기 소제목 칩·직접 입력·말머리 변경 */
+    const wsubs = $('#write-subs');
+    if (wsubs) {
+      wsubs.addEventListener('click', (e) => {
+        const b = e.target.closest('.tag-chip');
+        if (!b) return;
+        e.preventDefault();
+        setWriteSub(b.dataset.wsub || '');
+      });
+    }
+    const wsubCustom = $('#write-sub-custom');
+    if (wsubCustom) wsubCustom.addEventListener('input', refreshWriteSubChips);
+    const wcat = $('#write-category');
+    if (wcat) {
+      wcat.addEventListener('change', () => {
+        setWriteSub('');
+        renderWriteSubs();
+      });
+    }
     $('#write-post-title').addEventListener('input', refreshTagChips);
     $('#btn-write-cancel').addEventListener('click', () => {
       if (state.editing && state.postId) location.hash = `#/p/${state.postId}`;
