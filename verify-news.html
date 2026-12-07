@@ -3,69 +3,66 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>검증용 390 틀 — 뉴스/일일보고</title>
+<title>검증용 390 / 1920 틀 — 뉴스/일일보고</title>
 <style>
   html,body{margin:0;background:#dfe3e8;font:13px/1.5 -apple-system,sans-serif}
-  #wrap{display:flex;gap:16px;padding:12px;align-items:flex-start}
+  #wrap{display:flex;gap:16px;padding:12px;align-items:flex-start;width:max-content}
   .pane{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.18)}
   h1{font-size:12px;margin:4px 8px;color:#333;font-weight:700}
   iframe{border:0;display:block}
-  #report{position:fixed;right:8px;top:8px;width:360px;max-height:94vh;overflow:auto;background:#fff;
+  #report{position:fixed;right:8px;top:8px;width:330px;max-height:94vh;overflow:auto;background:#fff;
           border:1px solid #c9ced8;padding:8px 10px;font:11px/1.45 ui-monospace,monospace;color:#123;white-space:pre-wrap;z-index:9}
 </style>
 </head>
 <body>
 <div id="wrap">
   <div class="pane"><h1 id="t390">390</h1><iframe id="f390" width="390" height="844"></iframe></div>
+  <div class="pane"><h1 id="t1920">1920</h1><iframe id="f1920" width="1400" height="900"></iframe></div>
 </div>
 <pre id="report">준비…</pre>
 <script>
   const q = new URLSearchParams(location.search);
   const hash = q.get('h') || '#/c/뉴스';
-  const wait = Number(q.get('w') || 6000);
+  const wait = Number(q.get('w') || 7000);
+  const ids = ['f390', 'f1920'];
   const errs = [];
-  const fr = document.getElementById('f390');
-  document.getElementById('t390').textContent = '390 — ' + hash;
-  function hook(w) {
-    if (w.__hooked) return;
-    w.__hooked = true;
-    w.addEventListener('error', (e) => { errs.push('error: ' + (e.message || e.type)); });
-    w.addEventListener('unhandledrejection', (e) => {
-      const r = e.reason; errs.push('reject: ' + ((r && r.message) || String(r)));
+  ids.forEach((id) => {
+    const fr = document.getElementById(id);
+    document.getElementById(id === 'f390' ? 't390' : 't1920').textContent = (id === 'f390' ? '390' : '1920') + ' — ' + hash;
+    fr.addEventListener('load', () => {
+      try {
+        const w = fr.contentWindow;
+        if (!w.__hooked) {
+          w.__hooked = true;
+          w.addEventListener('error', (e) => errs.push(id + ' error: ' + (e.message || e.type)));
+          w.addEventListener('unhandledrejection', (e) => {
+            const r = e.reason; errs.push(id + ' reject: ' + ((r && r.message) || String(r)));
+          });
+        }
+      } catch (e) { errs.push(id + ' hook: ' + e.message); }
     });
-  }
-  fr.addEventListener('load', () => {
-    try { hook(fr.contentWindow); } catch (e) { errs.push('hook: ' + e.message); }
-    document.getElementById('report').textContent = '불러오는 중… (' + hash + ')';
-    setTimeout(measure, wait);
+    fr.src = './?v=20261207-27' + hash;
   });
-  function measure() {
-    const d = fr.contentDocument, w = fr.contentWindow;
-    if (!d) { document.getElementById('report').textContent = '문서 없음'; return; }
+  function one(id) {
+    const fr = document.getElementById(id);
+    let d, w;
+    try { d = fr.contentDocument; w = fr.contentWindow; } catch (e) { return id + ': 접근 불가'; }
+    if (!d || !d.documentElement) return id + ': 문서 없음';
     const de = d.documentElement;
-    const rows = Array.from(d.querySelectorAll('#post-rows .feed-item .feed-title')).slice(0, 8)
-      .map((el) => ' · ' + el.textContent.trim().slice(0, 60));
-    const subs = Array.from(d.querySelectorAll('#nav-subcat-row [data-subcat]'))
-      .map((b) => b.textContent.replace(/\s+/g, ' ').trim());
-    const tiles = Array.from(d.querySelectorAll('#nav-grid .pp-tile')).map((b) => b.textContent.trim());
-    const empty = d.querySelector('#list-empty');
-    const login = d.querySelector('#screen-login');
-    const monthlyHero = d.querySelector('.mv-hero, .mv-total, [data-mv-total]');
-    const lines = [
-      'hash        : ' + hash,
-      'url         : ' + w.location.hash,
-      'doc scrollW : ' + de.scrollWidth + ' / clientW ' + de.clientWidth + '  → 넘침 ' + (de.scrollWidth - de.clientWidth),
-      'body scrollW: ' + d.body.scrollWidth + ' / clientW ' + d.body.clientWidth,
-      'login 화면  : ' + (login ? (login.hidden ? 'hidden' : '보임') : '없음'),
-      'grid tiles  : ' + tiles.join(' | '),
-      'sub tabs    : ' + (subs.length ? subs.join(' | ') : '(없음)'),
-      'rows        : ' + d.querySelectorAll('#post-rows .feed-item').length + (empty && !empty.hidden ? '  / 안내: ' + empty.textContent.trim() : ''),
-      'monthly     : ' + (monthlyHero ? monthlyHero.textContent.replace(/\s+/g, ' ').trim().slice(0, 80) : '(없음)'),
-      'console     : ' + (errs.length ? errs.join(' / ') : '오류 없음')
-    ];
-    document.getElementById('report').textContent = lines.join('\n') + (rows.length ? '\n제목:\n' + rows.join('\n') : '');
+    const tabs = Array.from(d.querySelectorAll('#nav-subcat-row [data-subcat]')).map((b) => b.textContent.replace(/\s+/g, ' ').trim());
+    const wide = Array.from(d.querySelectorAll('body *')).filter((e) => e.getBoundingClientRect().right > de.clientWidth + 0.5)
+      .slice(0, 4).map((e) => e.tagName + '.' + String(e.className).slice(0, 30));
+    return id + ': ' + (w.location.hash || '(hash 없음)') + '\n' +
+      '  넘침 ' + (de.scrollWidth - de.clientWidth) + ' (scrollW ' + de.scrollWidth + ' / clientW ' + de.clientWidth + ')' +
+      (wide.length ? '  넓은 요소: ' + wide.join(', ') : '') + '\n' +
+      '  탭: ' + (tabs.length ? tabs.join(' | ') : '(없음)') + '\n' +
+      '  줄 수: ' + d.querySelectorAll('#post-rows .feed-item').length +
+      '  월간값: ' + ((d.querySelector('.mv-hero, .mv-total, [data-mv-total]') || {}).textContent || '(없음)').replace(/\s+/g, ' ').trim().slice(0, 40);
   }
-  fr.src = './?v=20261207-27' + hash;
+  setInterval(() => {
+    document.getElementById('report').textContent = 'hash: ' + hash + '\n\n' + ids.map(one).join('\n\n') +
+      '\n\nconsole: ' + (errs.length ? errs.join(' / ') : '오류 없음');
+  }, 1500);
 </script>
 </body>
 </html>
