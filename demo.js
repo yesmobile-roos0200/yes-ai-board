@@ -296,6 +296,21 @@
       ),
       is_pinned: false, status: '', priority: null, owner: null, due_date: null,
       created_at: iso(-0.4), updated_at: iso(-0.4)
+    },
+    {
+      id: 17, category: '블로그', author: '매장비서',
+      title: '[블로그] [xnara] 12월 첫째 주 글감 3건 (가상 샘플)',
+      content: L(
+        '블로그 3곳 중 xnara 쪽 글감 정리입니다. (가상 샘플)',
+        '',
+        '- 제목 형식: `핵심｜부제` (전각 ｜)',
+        '- 소제목은 굵게 24pt, 표는 3열 이하',
+        '- 기본은 임시저장까지 — 발행은 점주 확인 뒤에',
+        '',
+        '꽃송이·예스통신 글감은 각 탭에 따로 모읍니다.'
+      ),
+      is_pinned: false, status: '', priority: null, owner: null, due_date: null,
+      created_at: iso(-0.15), updated_at: iso(-0.15)
     }
   ];
 
