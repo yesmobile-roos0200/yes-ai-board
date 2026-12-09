@@ -1283,6 +1283,7 @@
   async function checkMembership() {
     const { data, error } = await db.rpc('ai_board_whoami');
     if (error) {
+      state.member = false;
       $('#setup-error-detail').textContent = errText(error);
       showScreen('#screen-setup');
       return false;
@@ -1319,6 +1320,7 @@
     syncMenu();
     /* 2026-12-09 속도: 멤버 확인(whoami)을 기다리지 않고 화면·자료 읽기를 동시에 시작한다.
        멤버가 아니면 확인이 끝나는 즉시 거부 화면으로 바뀌고, 자료는 DB 권한(RLS)이 막는다. */
+    state.member = true;   /* 임시 통과: 확인이 거부·오류면 checkMembership 이 곧바로 false 로 돌린다 */
     const memberP = checkMembership();
     showScreen('#screen-board');
     syncNav();
