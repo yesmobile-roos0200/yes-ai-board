@@ -15,7 +15,7 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261207-15';
+  const VER = '20261209-1';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, todayEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
@@ -133,21 +133,39 @@
   /* Supabase는 한 번에 1000줄까지라 나눠 읽는다 */
   async function pageAll(make){
     const out = [];
-    for (let from = 0; from < 50000; from += 1000) {
-      const { data, error } = await make().range(from, from + 999);
-      if (error) throw error;
-      out.push.apply(out, data || []);
-      if (!data || data.length < 1000) break;
+    for (let from = 0; from < 50000; from += 4000) {   /* 4쪽씩 동시에 받는다(순서는 그대로) */
+      const res = await Promise.all([0, 1, 2, 3].map(i => make().range(from + i * 1000, from + i * 1000 + 999)));
+      let done = false;
+      for (const r of res) {
+        if (r.error) throw r.error;
+        const d = r.data || [];
+        out.push.apply(out, d);
+        if (d.length < 1000) { done = true; break; }
+      }
+      if (done) break;
     }
     return out;
+  }
+  /* 같은 RPC를 한 번 불러올 때 두 번 부르지 않는다(15초, fetchAll 시작 때 비움) */
+  const rpcMemo_ = {};
+  function rpcOnce_(name, args){
+    const key = name + '|' + JSON.stringify(args), h = rpcMemo_[key];
+    if (h && Date.now() - h.at < 15000) return h.p;
+    const p = Promise.resolve(S.db.rpc(name, args));
+    rpcMemo_[key] = { at: Date.now(), p };
+    p.then(r => { if (r && r.error) delete rpcMemo_[key]; }, () => { delete rpcMemo_[key]; });
+    return p;
   }
   async function fetchAll(){
     const db = S.db;
     const curM = curMonth();
     S.calc = null; S.calcSig = '';
+    Object.keys(rpcMemo_).forEach(k => { delete rpcMemo_[k]; });
+    fetchViewCalc(curM).catch(() => {});   /* 계산기 호출을 원장 조회와 동시에 시작 */
+    loadCompare(curM).catch(() => {});   /* 이번 달 비교 조회도 동시에 시작(같은 RPC는 한 번만) */
     /* 중고 담당 래퍼(2026-12-05): used_t2_month_live = 이번 달 요약(jsonb), used_t2_returns_month = 그 달 반품·교환. 기준값은 used_t2_settings 'highage' */
-    const liveP = db.rpc('used_t2_month_live', { p_month: curM }).then(r => r, e => ({ error: e }));
-    const retOne = (m) => db.rpc('used_t2_returns_month', { p_month: m }).then(r => { if (r.error) throw r.error; return r.data || []; });
+    const liveP = rpcOnce_('used_t2_month_live', { p_month: curM }).then(r => r, e => ({ error: e }));
+    const retOne = (m) => rpcOnce_('used_t2_returns_month', { p_month: m }).then(r => { if (r.error) throw r.error; return r.data || []; });
     const retP = Promise.all([retOne(prevMonthOf(curM)), retOne(curM)]).then(([a, b]) => { const seen = {}; return a.concat(b).filter(x => x && !seen[x.id] && (seen[x.id] = 1)); }).catch(e => { console.warn('월간 반품 기록', e); return null; });
     const hsP = db.from('used_t2_settings').select('value').eq('key', 'highage').limit(1).then(r => { try { const v = r.data && r.data[0] && r.data[0].value; const o = typeof v === 'string' ? JSON.parse(v) : v; return (o && o.price && o.days) ? { price: Number(o.price), days: Number(o.days) } : null; } catch (_) { return null; } }, () => null);
     const [hd, rows, rn, items, cash] = await Promise.all([
@@ -200,7 +218,7 @@
   }
   function mdLabel_(ymd){ return Number(ymd.slice(5, 7)) + '/' + Number(ymd.slice(8, 10)); }
   function liveMonth_(m){
-    return S.db.rpc('used_t2_month_live', { p_month: m }).then(r => {
+    return rpcOnce_('used_t2_month_live', { p_month: m }).then(r => {
       if (r.error) throw r.error;
       const d = r.data; return (Array.isArray(d) ? d[0] : d) || null;
     });
@@ -220,8 +238,8 @@
     const [it, ca, rCur, rPrev, liveCur, liveRef] = await Promise.all([
       S.db.from('used_t2_items').select('sold_date,sold_price,buy_price,status').eq('status', '판매완료').gte('sold_date', from).lt('sold_date', todayStr).range(0, 9999),
       S.db.from('used_t2_cash').select('cash_date,amount,status,month').gte('cash_date', from).lt('cash_date', todayStr).range(0, 9999),
-      S.db.rpc('used_t2_returns_month', { p_month: month }),
-      S.db.rpc('used_t2_returns_month', { p_month: prevMonth }),
+      rpcOnce_('used_t2_returns_month', { p_month: month }),
+      rpcOnce_('used_t2_returns_month', { p_month: prevMonth }),
       liveMonth_(month),
       liveMonth_(yearMonth)
     ]);
@@ -399,11 +417,18 @@
   async function fetchViewCalc(month){
     if (!month) return null;
     if (S.calc && S.calc.month === month && Date.now() - S.calc.at < 30 * 1000) return S.calc.data;
-    const r = await S.db.rpc('monthly_view_calc', { p_month: month });
-    if (r && r.error) throw r.error;
-    const d = r ? (r.data || null) : null;
-    S.calc = { month, at: Date.now(), data: d };
-    return d;
+    if (S.calcFly && S.calcFly.month === month) return S.calcFly.p;
+    const p = (async () => {
+      const r = await S.db.rpc('monthly_view_calc', { p_month: month });
+      if (r && r.error) throw r.error;
+      const d = r ? (r.data || null) : null;
+      S.calc = { month, at: Date.now(), data: d };
+      return d;
+    })();
+    S.calcFly = { month, p };
+    const done = () => { if (S.calcFly && S.calcFly.p === p) S.calcFly = null; };
+    p.then(done, done);
+    return p;
   }
   /* 이번 달 DB 입력값(고정비·지출·후불)을 원본 시트 행에 그대로 앉힌다 — 비용 목록·손익 카드까지 같은 숫자 */
   function applyCalcInputs_(inputs, month){
