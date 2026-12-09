@@ -1317,13 +1317,16 @@
     state.email = session.user && session.user.email ? session.user.email : '';
     $('#who-email').textContent = state.email;
     syncMenu();
-    const ok = await checkMembership();
-    if (!ok) return;
+    /* 2026-12-09 속도: 멤버 확인(whoami)을 기다리지 않고 화면·자료 읽기를 동시에 시작한다.
+       멤버가 아니면 확인이 끝나는 즉시 거부 화면으로 바뀌고, 자료는 DB 권한(RLS)이 막는다. */
+    const memberP = checkMembership();
     showScreen('#screen-board');
     syncNav();
     buildTabs();
     fillSelects();
     route();
+    const ok = await memberP;
+    if (!ok) return;
   }
 
   /* ---------- 목록 ---------- */
