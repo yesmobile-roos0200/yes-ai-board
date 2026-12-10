@@ -115,6 +115,22 @@
   const ISSUE_STATUSES = ['대기', '진행중', '확인필요', '완료'];
   const ISSUE_PRIORITIES = ['높음', '보통', '낮음'];
   const ISSUE_DONE = '완료';
+  /* 2026-12-10 종훈 님 승인(#214 통합안): 고객예약 중요도는 두 단계 — 필수(누락 금지)/참고 */
+  const ISSUE_IMPORTANCES = ['필수', '참고'];
+  /* 할 일 종류 — 빠른 입력·노션 이관이 같은 낱말을 쓰게 한 곳에서 정한다. */
+  const ISSUE_TASK_TYPES = ['요금제 변경', '부가서비스 삭제', '정지', '선약 종료', '할인 등록', '기기', '개통', '수리', '기타'];
+  const ISSUE_TASK_RULES = [
+    { type: '요금제 변경', re: /요금제|플랜|mno|요금\s*변경/ },
+    { type: '부가서비스 삭제', re: /스마트콜픽|부가|보험|필수팩|부가서비스|콜픽|링투유|벨소리|컬러링/ },
+    { type: '선약 종료', re: /선약|약정|선택약정/ },
+    { type: '할인 등록', re: /할인|복지|노령|청년|장배|국가유공|기초/ },
+    { type: '정지', re: /정지|일시정지|해지\s*보류/ },
+    { type: '기기', re: /기기|단말|교체|수령|보상|중고/ },
+    { type: '개통', re: /개통|신규가입|번호이동|mnp/ },
+    { type: '수리', re: /수리|셋팅|설정|데이터\s*이전/ }
+  ];
+  /* 통신사 이름은 고객이 아니라 할 일 쪽에 붙는다 — "임두현 LGU+ 요금제" → 고객 임두현 */
+  const ISSUE_CARRIER_RE = /^(skt?\.?|kt\.?|lgu\+?|lg|u\+|유플러스|알뜰|엠모바일|ktm|sk\s*텔레콤)$/i;
   const ISSUE_CAT_CLASS = {
     '고객예약': 'ic-reserve',
     '금전': 'ic-money',
@@ -444,6 +460,10 @@
     issues: null,         // 일정 { list, at }
     issuesDirty: true,
     issuesFilter: '전체',
+    issuesMonth: '전체',   // 2026-12-10 #214 월별 필터 — 전체 · 이번 달 · 다음 달 · YYYY-MM
+    issuesQ: '',          // 2026-12-10 #214 키워드 검색(고객·할 일·메모)
+    issueQuick: null,     // 2026-12-10 빠른 한 줄 입력 미리보기 { due, customer, taskType, title, importance, dup }
+    issueQuickDup: false, // 중복 후보 확인 대기
     archTab: 'core',      // core = 핵심 결산 · daily = 일일 브리핑·일일결산 · history = 완료 기록 (2026-12-01)
     archHistCat: '전체',
     archHistQ: '',
@@ -3637,13 +3657,37 @@
     return { total: all.length, active: active.length, done: all.length - active.length, soon: soon.length, over: over.length };
   }
 
+  /* ---------- 2026-12-10 #214 월별 필터·검색 ----------
+     모든 날짜·지연 계산은 KST 기준(todayKstYmd) — 밤 9시 이후 UTC 날짜가 넘어가도 하루 밀리지 않는다. */
+  function issueMonthOf(i) { const w = issueWhen(i); return w ? w.slice(0, 7) : ''; }
+  function monthShift(ym, n) {
+    const m = String(ym || '').match(/^(\d{4})-(\d{2})$/);
+    if (!m) return '';
+    const d = new Date(Number(m[1]), Number(m[2]) - 1 + n, 1);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+  }
+  function issuesMonthMatch(i) {
+    const f = state.issuesMonth || '전체';
+    if (f === '전체') return true;
+    const thisM = (todayKstYmd() || '').slice(0, 7);
+    if (f === '이번 달') return issueMonthOf(i) === thisM;
+    if (f === '다음 달') return issueMonthOf(i) === monthShift(thisM, 1);
+    return issueMonthOf(i) === f;
+  }
+  function issuesQMatch(i) {
+    const q = (state.issuesQ || '').trim().toLowerCase();
+    if (!q) return true;
+    return [i.title, i.customer, i.task_type, i.next_action, i.result_note]
+      .filter(Boolean).join(' ').toLowerCase().includes(q);
+  }
+
   function issuesForFilter() {
     const active = issueStore().list.filter((i) => !issueIsDone(i));
     const f = state.issuesFilter || '전체';
-    let list = active;
-    if (f === '오늘') list = active.filter((i) => issueDaysLeft(i) === 0);
-    else if (f === '7일 이내') list = active.filter((i) => { const n = issueDaysLeft(i); return n != null && n >= 0 && n <= 7; });
-    else if (f !== '전체') list = active.filter((i) => i.category === f);
+    let list = active.filter((i) => issuesMonthMatch(i) && issuesQMatch(i));
+    if (f === '오늘') list = list.filter((i) => issueDaysLeft(i) === 0);
+    else if (f === '7일 이내') list = list.filter((i) => { const n = issueDaysLeft(i); return n != null && n >= 0 && n <= 7; });
+    else if (f !== '전체') list = list.filter((i) => i.category === f);
     const rank = (n) => (n == null ? 3 : n < 0 ? 0 : 1);
     const pr = (i) => { const k = ISSUE_PRIORITIES.indexOf(i.priority || '보통'); return k < 0 ? 1 : k; };
     return [...list].sort((a, b) => {
@@ -3664,18 +3708,27 @@
     const catCls = ISSUE_CAT_CLASS[i.category] || 'ic-etc';
     const stCls = i.status === '진행중' ? 'is-doing' : i.status === '확인필요' ? 'is-check' : i.status === ISSUE_DONE ? 'is-done' : '';
     const prCls = i.priority === '높음' ? 'is-high' : i.priority === '낮음' ? 'is-low' : '';
+    /* 2026-12-10 #214: 지연은 저장하지 않고 화면에서 그때그때 계산 — 기한 지난 미완료 건 */
+    const late = !issueIsDone(i) && n != null && n < 0;
+    const imp = ISSUE_IMPORTANCES.includes(i.importance) ? i.importance : '참고';
+    const cust = String(i.customer || '').trim();
+    const task = String(i.task_type || '').trim();
     const when = i.scheduled_at
       ? `예약 ${fmtKstDateTime(i.scheduled_at)}`
       : issueDueYmd(i) ? `목표 ${fmtMd(issueDueYmd(i))}` : '일정 없음';
-    const badge = n == null ? '' : `<span class="ln-dday ${ddayClass(n)}">${esc(ddayText(n))}</span>`;
-    return `<li class="ln-item ${cls}">
+    const badge = (late ? '<span class="iss-late">지연</span>' : '') +
+      (n == null ? '' : `<span class="ln-dday ${ddayClass(n)}">${esc(ddayText(n))}</span>`);
+    return `<li class="ln-item ${cls}${late ? ' is-late' : ''}">
       <div class="ln-item-head">
         <h3 class="iss-title">${esc(i.title || '(제목 없음)')}</h3>
         ${badge}
       </div>
       <div class="ln-item-meta">
         <span class="iss-chips">
+          ${cust ? `<span class="iss-cust">${esc(cust)}</span>` : ''}
+          ${task ? `<span class="iss-task">${esc(task)}</span>` : ''}
           <span class="ic-chip ${catCls}">${esc(i.category || '기타')}</span>
+          <span class="iss-imp ${imp === '필수' ? 'is-must' : 'is-ref'}">${esc(imp)}</span>
           <span class="iss-st ${stCls}">${esc(i.status || '대기')}</span>
           <span class="iss-pr ${prCls}">${esc(i.priority || '보통')}</span>
         </span>
@@ -3768,6 +3821,29 @@
       '7일 이내': active.filter((i) => { const n = issueDaysLeft(i); return n != null && n >= 0 && n <= 7; }).length
     };
     ISSUE_CATEGORIES.forEach((c) => { counts[c] = active.filter((i) => i.category === c).length; });
+
+    /* 2026-12-10 #214: 월별 필터 칩 — 전체 / 이번 달 / 다음 달 + 고른 달(YYYY-MM) */
+    const monBox = $('#iss-months');
+    if (monBox) {
+      const thisM = (todayKstYmd() || '').slice(0, 7);
+      const nextM = monthShift(thisM, 1);
+      const cur = state.issuesMonth || '전체';
+      const keys = ['전체', '이번 달', '다음 달'];
+      if (cur !== '전체' && !keys.includes(cur)) keys.push(cur);
+      const nOf = (key) => active.filter((i) => {
+        if (key === '전체') return true;
+        if (key === '이번 달') return issueMonthOf(i) === thisM;
+        if (key === '다음 달') return issueMonthOf(i) === nextM;
+        return issueMonthOf(i) === key;
+      }).length;
+      monBox.innerHTML = keys.map((k) => {
+        const label = /^\d{4}-\d{2}$/.test(k) ? `${Number(k.slice(5, 7))}월` : k;
+        const on = k === cur;
+        return `<button type="button" class="ln-filter${on ? ' active' : ''}" data-iss-month="${esc(k)}" aria-pressed="${on}">${esc(label)} <span class="ln-n">${nOf(k)}</span></button>`;
+      }).join('');
+      const pick = $('#iss-month-pick');
+      if (pick && /^\d{4}-\d{2}$/.test(cur) && pick.value !== cur) pick.value = cur;
+    }
     $$('#iss-filters .ln-filter').forEach((b) => {
       const key = b.dataset.issFilter;
       const on = key === (state.issuesFilter || '전체');
@@ -3787,10 +3863,14 @@
     ul.innerHTML = list.map(issueItemHtml).join('');
     ul.hidden = list.length === 0;
     $('#iss-empty').hidden = list.length > 0;
+    const q = (state.issuesQ || '').trim();
+    const monKey = state.issuesMonth || '전체';
+    const monLabel = monKey === '전체' ? '' : (/^\d{4}-\d{2}$/.test(monKey) ? `${monKey.slice(0, 4)}-${monKey.slice(5, 7)}` : monKey);
+    const mon = monLabel ? ` · ${monLabel}` : '';
     const foot = $('#iss-foot');
     if (foot) {
       foot.textContent = state.issues && state.issues.at
-        ? `기준 ${fmtFull(state.issues.at.toISOString())} · 진행 ${s.active}건 · 완료 ${s.done}건`
+        ? `기준 ${fmtFull(state.issues.at.toISOString())} · 보임 ${list.length}건${mon}${q ? ` · ‘${q}’ 검색` : ''} · 진행 ${s.active}건 · 완료 ${s.done}건`
         : '';
     }
     renderIssueHistory();
@@ -3831,7 +3911,8 @@
     return {
       cat: (f && f.dataset.cat) || '기타',
       status: (f && f.dataset.status) || '대기',
-      priority: (f && f.dataset.priority) || '보통'
+      priority: (f && f.dataset.priority) || '보통',
+      importance: (f && f.dataset.importance) || '참고'
     };
   }
   function syncIssueFormUi() {
@@ -3853,14 +3934,19 @@
     const cat = i ? i.category : (ISSUE_CATEGORIES.includes(presetCat) ? presetCat : '기타');
     const status = i ? (i.status || '대기') : '대기';
     const priority = i ? (i.priority || '보통') : '보통';
+    const importance = i && ISSUE_IMPORTANCES.includes(i.importance) ? i.importance : (cat === '고객예약' ? '필수' : '참고');
     const f = $('#issue-form');
     f.dataset.cat = cat;
     f.dataset.status = status;
     f.dataset.priority = priority;
+    f.dataset.importance = importance;
     issueSegSet('#iss-f-cats', cat, 'issCat');
     issueSegSet('#iss-f-status', status, 'issStatus');
     issueSegSet('#iss-f-priority', priority, 'issPriority');
+    issueSegSet('#iss-f-imp', importance, 'issImp');
     $('#iss-f-title').value = (i && i.title) || '';
+    if ($('#iss-f-customer')) $('#iss-f-customer').value = (i && i.customer) || '';
+    if ($('#iss-f-task')) $('#iss-f-task').value = (i && i.task_type) || '';
     $('#iss-f-due').value = issueDueYmd(i) || '';
     $('#iss-f-sched').value = i && i.scheduled_at ? kstInputValue(i.scheduled_at) : '';
     $('#iss-f-next').value = (i && i.next_action) || '';
@@ -3881,11 +3967,16 @@
     if (!ISSUE_CATEGORIES.includes(v.cat)) return showIssueFormError('분류를 골라 주세요.');
     if (!ISSUE_STATUSES.includes(v.status)) return showIssueFormError('상태를 골라 주세요.');
     const amountRaw = digitsOnly($('#iss-f-amount').value);
+    const customerVal = ($('#iss-f-customer') || {}).value || '';
+    const taskVal = ($('#iss-f-task') || {}).value || '';
     const payload = {
       title,
       category: v.cat,
       status: v.status,
       priority: v.priority,
+      importance: v.importance,
+      customer: customerVal.trim() || null,
+      task_type: taskVal.trim() || null,
       due_date: $('#iss-f-due').value || null,
       scheduled_at: kstInputToIso($('#iss-f-sched').value),
       next_action: $('#iss-f-next').value.trim() || null,
@@ -3968,11 +4059,211 @@
     }
   }
 
+  /* ---------- 2026-12-10 #214 빠른 한 줄 입력 ----------
+     "12/15 김OO 요금제 변경" 한 줄을 날짜·고객 구분값·할 일 종류로 나눠 **저장 전에 미리보기**로 보여 준다.
+     같은 고객·할 일 종류·기한이 이미 있으면 "이미 있어, 그래도 넣을까?"만 묻는다(DB에서 막지 않는다). */
+  function inferIssueTaskType(text) {
+    const t = String(text || '');
+    const hit = ISSUE_TASK_RULES.find((r) => r.re.test(t));
+    return hit ? hit.type : '기타';
+  }
+
+  /* 날짜 — 2027-03-04 · 3월 4일 · 3/4 · 오늘·내일·모레. 연도 없는 날짜는 오늘 이후 가장 가까운 날로 본다. */
+  function parseIssueQuickDate(text) {
+    const today = todayKstYmd();
+    const todayD = ymdDate(today);
+    if (!todayD) return null;
+    const mk = (y, m, d) => {
+      if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31)) return null;
+      const ymd = `${y}-${pad(m)}-${pad(d)}`;
+      const dt = ymdDate(ymd);
+      return dt && dt.getMonth() === m - 1 ? ymd : null;
+    };
+    const near = (m, d) => {
+      let y = todayD.getFullYear();
+      let v = mk(y, m, d);
+      if (!v) return null;
+      if (ymdDate(v) < todayD) { const v2 = mk(y + 1, m, d); if (v2) v = v2; }
+      return v;
+    };
+    let m;
+    if ((m = text.match(/(20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})/))) {
+      const v = mk(+m[1], +m[2], +m[3]); if (v) return { due: v, matched: m[0] };
+    }
+    if ((m = text.match(/(\d{2})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일?/))) {
+      const v = mk(2000 + +m[1], +m[2], +m[3]); if (v) return { due: v, matched: m[0] };
+    }
+    if ((m = text.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일?/))) {
+      const v = near(+m[1], +m[2]); if (v) return { due: v, matched: m[0] };
+    }
+    if ((m = text.match(/(?:^|\s)(\d{1,2})\s*[\/.]\s*(\d{1,2})(?![\d])/))) {
+      const v = near(+m[1], +m[2]); if (v) return { due: v, matched: m[0] };
+    }
+    if (/오늘|금일/.test(text)) return { due: today, matched: (text.match(/오늘|금일/) || [''])[0] };
+    if (/내일/.test(text)) return { due: addDaysYmd(today, 1), matched: '내일' };
+    if (/모레/.test(text)) return { due: addDaysYmd(today, 2), matched: '모레' };
+    return null;
+  }
+
+  function parseIssueQuick(raw) {
+    const text = String(raw || '').replace(/\s+/g, ' ').trim();
+    if (!text) return null;
+    const dateHit = parseIssueQuickDate(text);
+    const due = dateHit ? dateHit.due : null;
+    let rest = dateHit ? text.replace(dateHit.matched, ' ') : text;
+    rest = rest.replace(/\s+/g, ' ').replace(/^[-–:·,()\s]+/, '').trim();
+    if (!rest) return null;
+    const tokens = rest.split(' ').filter(Boolean);
+    const isTaskStart = (t) => inferIssueTaskType(t) !== '기타' || ISSUE_CARRIER_RE.test(t);
+    const taskAt = tokens.findIndex(isTaskStart);
+    let customer = '';
+    let taskText = rest;
+    if (taskAt > 0) {
+      customer = tokens.slice(0, taskAt).join(' ');
+      taskText = tokens.slice(taskAt).join(' ');
+    } else if (taskAt < 0 && tokens.length > 1) {
+      customer = tokens[0];
+      taskText = tokens.slice(1).join(' ');
+    }
+    customer = customer.replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+    const taskType = inferIssueTaskType(taskText || rest);
+    const title = [customer, taskText].filter(Boolean).join(' ').trim().slice(0, 200);
+    return { raw: text, due, customer, taskType, title, taskText };
+  }
+
+  /* 중복 후보 — 고객 구분값 · 할 일 종류 · 기한 3개가 모두 같을 때만(진짜 2건일 수도 있어 막지는 않는다) */
+  function issueDupCandidates(draft) {
+    if (!draft || !draft.due) return [];
+    const key = (s) => String(s || '').replace(/\s+/g, '').toLowerCase();
+    return issueStore().list.filter((i) => !issueIsDone(i)
+      && issueWhen(i) === draft.due
+      && key(i.customer) === key(draft.customer)
+      && (i.task_type || inferIssueTaskType(i.title)) === draft.taskType);
+  }
+
+  function renderIssueQuick() {
+    const box = $('#iss-qi-preview');
+    if (!box) return;
+    const input = $('#iss-qi');
+    const raw = input ? input.value : '';
+    const d = parseIssueQuick(raw);
+    state.issueQuick = d;
+    if (!String(raw || '').trim()) {
+      box.hidden = true; box.innerHTML = ''; state.issueQuickDup = false; return;
+    }
+    if (!d) {
+      box.hidden = false;
+      box.innerHTML = '<span class="iss-qi-err">못 읽었어. 예: <b>12/15 김OO 요금제 변경</b></span>';
+      return;
+    }
+    const imp = ($('#iss-qi-imp') || {}).value || '필수';
+    const dayInfo = d.due
+      ? `${fmtDot(d.due)} <span class="iss-qi-dday">${esc(ddayText(daysUntil(d.due)))}</span>`
+      : '<b class="iss-qi-err">날짜 없음 — 12/15 처럼 넣어 줘</b>';
+    if (!d.due) state.issueQuickDup = false;
+    box.hidden = false;
+    box.innerHTML = `<div class="iss-qi-line">
+        <span class="iss-qi-k">날짜</span><span class="iss-qi-v">${dayInfo}</span>
+        <span class="iss-qi-k">고객</span><span class="iss-qi-v">${esc(d.customer || '—')}</span>
+        <span class="iss-qi-k">종류</span><span class="iss-qi-v">${esc(d.taskType)}</span>
+        <span class="iss-qi-k">분류</span><span class="iss-qi-v">고객예약 · ${esc(imp)}</span>
+      </div>
+      <div class="iss-qi-title">${esc(d.title)}</div>
+      ${state.issueQuickDup ? `<div class="iss-qi-dup">
+        <b>이미 있어, 그래도 넣을까?</b>
+        <span>${issueDupCandidates(d).map((i) => esc(i.title)).join(' / ')}</span>
+        <button type="button" class="ln-btn ln-btn-xs ok" data-iss-qi-force="1">그래도 넣기</button>
+        <button type="button" class="ln-btn ln-btn-xs" data-iss-qi-cancel="1">취소</button>
+      </div>` : ''}`;
+  }
+
+  async function submitIssueQuick(force) {
+    const input = $('#iss-qi');
+    if (!input) return;
+    const d = parseIssueQuick(input.value);
+    if (!d) { renderIssueQuick(); return; }
+    if (!d.due) {
+      const box = $('#iss-qi-preview');
+      if (box) { box.hidden = false; box.innerHTML = '<span class="iss-qi-err">날짜가 없어서 못 넣어. 예: <b>12/15 김OO 요금제 변경</b></span>'; }
+      return;
+    }
+    const dups = issueDupCandidates(d);
+    if (dups.length && !force) {
+      state.issueQuickDup = true;
+      renderIssueQuick();
+      return;
+    }
+    const imp = ISSUE_IMPORTANCES.includes(($('#iss-qi-imp') || {}).value) ? $('#iss-qi-imp').value : '필수';
+    const btn = $('#iss-qi-go');
+    if (btn) { btn.disabled = true; btn.textContent = '넣는 중…'; }
+    try {
+      const payload = {
+        title: d.title,
+        category: '고객예약',
+        status: '대기',
+        priority: imp === '필수' ? '높음' : '보통',
+        due_date: d.due,
+        scheduled_at: null,
+        customer: d.customer || null,
+        task_type: d.taskType,
+        importance: imp,
+        source: 'quick'
+      };
+      const { error } = await db.from('issues').insert(payload);
+      if (error) throw error;
+      toast(`넣었어: ${d.title} (${fmtMd(d.due)})`);
+      input.value = '';
+      state.issueQuickDup = false;
+      state.issueQuick = null;
+      renderIssueQuick();
+      state.issuesDirty = true;
+      await loadIssues(true, true);
+      input.focus();
+    } catch (err) {
+      const box = $('#iss-qi-preview');
+      if (box) { box.hidden = false; box.innerHTML = `<span class="iss-qi-err">등록 실패: ${esc(lineDbError(err))}</span>`; }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '넣기'; }
+    }
+  }
+
+  /* 원클릭 완료 — 기한 지난 필수 건을 목록에서 바로 끝낸다(메모는 수정에서). */
+  async function fastCompleteIssue(id) {
+    const i = issueById(id);
+    if (!i) return;
+    try {
+      const { error } = await db.from('issues').update({
+        status: ISSUE_DONE,
+        is_active: false,
+        completed_at: new Date().toISOString()
+      }).eq('id', id);
+      if (error) throw error;
+      toast(`완료: ${String(i.title || '').slice(0, 30)}`);
+      state.issuesDirty = true;
+      await loadIssues(true, true);
+    } catch (err) {
+      toast('완료 처리 실패: ' + lineDbError(err));
+    }
+  }
+
   function bindIssues() {
     const view = $('#view-issues');
     if (view) {
       view.addEventListener('click', (e) => {
         if (e.target.closest('#btn-issue-new')) { openIssueForm(null); return; }
+        const force = e.target.closest('[data-iss-qi-force]');
+        if (force) { submitIssueQuick(true); return; }
+        const cancelQ = e.target.closest('[data-iss-qi-cancel]');
+        if (cancelQ) { state.issueQuickDup = false; renderIssueQuick(); return; }
+        if (e.target.closest('#iss-qi-go')) { submitIssueQuick(false); return; }
+        const mon = e.target.closest('[data-iss-month]');
+        if (mon) {
+          state.issuesMonth = mon.dataset.issMonth;
+          const pick = $('#iss-month-pick');
+          if (pick) pick.value = /^\d{4}-\d{2}$/.test(state.issuesMonth) ? state.issuesMonth : '';
+          renderIssues();
+          return;
+        }
         const quick = e.target.closest('[data-iss-quick]');
         if (quick) { openIssueForm(null, quick.dataset.issQuick); return; }
         const f = e.target.closest('[data-iss-filter]');
@@ -3980,8 +4271,22 @@
         const ed = e.target.closest('[data-iss-edit]');
         if (ed) { openIssueForm(ed.dataset.issEdit); return; }
         const done = e.target.closest('[data-iss-done]');
-        if (done) { openIssueComplete(done.dataset.issDone); }
+        if (done) { fastCompleteIssue(done.dataset.issDone); }
       });
+      const qi = $('#iss-qi');
+      if (qi) qi.addEventListener('input', () => { state.issueQuickDup = false; renderIssueQuick(); });
+      if (qi) qi.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); submitIssueQuick(false); }
+        if (e.key === 'Escape') { qi.value = ''; state.issueQuickDup = false; renderIssueQuick(); }
+      });
+      const qiImp = $('#iss-qi-imp');
+      if (qiImp) qiImp.addEventListener('change', renderIssueQuick);
+      const pick = $('#iss-month-pick');
+      if (pick) pick.addEventListener('change', () => {
+        if (pick.value) { state.issuesMonth = pick.value; renderIssues(); }
+      });
+      const q = $('#iss-q');
+      if (q) q.addEventListener('input', () => { state.issuesQ = q.value; renderIssues(); });
     }
 
     /* 결산·자료실 — 서브 탭 · 완료 기록 필터/검색/수정 (2026-11-28) */
@@ -4028,6 +4333,12 @@
         if (priority) {
           $('#issue-form').dataset.priority = priority.dataset.issPriority;
           issueSegSet('#iss-f-priority', priority.dataset.issPriority, 'issPriority');
+          return;
+        }
+        const imp = e.target.closest('[data-iss-imp]');
+        if (imp) {
+          $('#issue-form').dataset.importance = imp.dataset.issImp;
+          issueSegSet('#iss-f-imp', imp.dataset.issImp, 'issImp');
         }
       });
       const form = $('#issue-form');

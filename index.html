@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d45b2c'/%3E%3Ctext x='32' y='44' font-size='34' font-family='sans-serif' font-weight='700' fill='white' text-anchor='middle'%3EY%3C/text%3E%3C/svg%3E">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="style.css?v=20261208-1">
+<link rel="stylesheet" href="style.css?v=20261210-1">
 </head>
 <body>
 
@@ -353,6 +353,27 @@
         </div>
       </section>
 
+      <!-- 2026-12-10 #214 종훈 님 승인: 빠른 한 줄 입력 — "12/15 김OO 요금제 변경" → 날짜·고객·종류로 나눠 미리보기 후 저장 -->
+      <div class="iss-quickbar">
+        <div class="iss-qi-row">
+          <input type="text" id="iss-qi" class="iss-qi-input" maxlength="120" autocomplete="off"
+                 placeholder="빠른 입력 — 12/15 김OO 요금제 변경" aria-label="빠른 일정 입력">
+          <select id="iss-qi-imp" class="iss-qi-imp" aria-label="중요도">
+            <option value="필수" selected>필수</option>
+            <option value="참고">참고</option>
+          </select>
+          <button type="button" class="ln-btn blue" id="iss-qi-go">넣기</button>
+        </div>
+        <div class="iss-qi-preview" id="iss-qi-preview" hidden></div>
+      </div>
+
+      <!-- 2026-12-10 #214: 월별 필터 · 검색 (날짜·지연 계산은 모두 KST 기준) -->
+      <div class="iss-monthbar">
+        <div class="ln-filters" id="iss-months" role="group" aria-label="월별 필터"></div>
+        <input type="month" id="iss-month-pick" class="iss-month-pick" aria-label="달 고르기">
+        <input type="search" id="iss-q" class="iss-q" autocomplete="off" placeholder="고객·할 일 검색" aria-label="일정 검색">
+      </div>
+
       <div class="iss-quick">
         <span class="iss-quick-k">빠른 등록</span>
         <button type="button" class="ln-btn" data-iss-quick="고객예약">+ 고객예약</button>
@@ -686,6 +707,16 @@
     </div>
     <form class="ln-form" id="issue-form" data-cat="기타" data-status="대기" data-priority="보통">
       <label class="ln-fld"><span>제목 *</span><input id="iss-f-title" maxlength="200" placeholder="예: 12월까지 PS구두정책" autocomplete="off"></label>
+      <!-- 2026-12-10 #214: 고객예약 칸 — 중복 후보는 고객 구분값·할 일 종류·기한 세 개가 모두 같을 때만 본다 -->
+      <div class="ln-two">
+        <label class="ln-fld"><span>고객 구분값</span><input id="iss-f-customer" maxlength="60" placeholder="예: 김OO · 010-1234-5678" autocomplete="off"></label>
+        <label class="ln-fld"><span>할 일 종류</span><input id="iss-f-task" maxlength="60" list="iss-task-types" placeholder="예: 요금제 변경" autocomplete="off"></label>
+      </div>
+      <datalist id="iss-task-types">
+        <option value="요금제 변경"></option><option value="부가서비스 삭제"></option><option value="정지"></option>
+        <option value="선약 종료"></option><option value="할인 등록"></option><option value="기기"></option>
+        <option value="개통"></option><option value="수리"></option><option value="기타"></option>
+      </datalist>
       <div class="ln-fld">
         <span>분류 *</span>
         <div class="ln-seg" id="iss-f-cats">
@@ -713,7 +744,14 @@
         </div>
       </div>
       <div class="ln-fld">
-        <span>중요도</span>
+        <span>중요도 (고객예약)</span>
+        <div class="ln-seg" id="iss-f-imp">
+          <button type="button" data-iss-imp="필수" aria-pressed="false">필수 · 누락 금지</button>
+          <button type="button" data-iss-imp="참고" aria-pressed="false">참고</button>
+        </div>
+      </div>
+      <div class="ln-fld">
+        <span>우선순위</span>
         <div class="ln-seg" id="iss-f-priority">
           <button type="button" data-iss-priority="높음" aria-pressed="false">높음</button>
           <button type="button" data-iss-priority="보통" aria-pressed="false">보통</button>
@@ -763,7 +801,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="demo.js?v=20261208-1"></script>
 <script src="monthly-view.js?v=20261209-1"></script>
-<script src="app.js?v=20261209-2"></script>
+<script src="app.js?v=20261210-1"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')
