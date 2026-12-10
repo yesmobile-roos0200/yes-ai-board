@@ -4134,6 +4134,8 @@
   /* 중복 후보 — 고객 구분값 · 할 일 종류 · 기한 3개가 모두 같을 때만(진짜 2건일 수도 있어 막지는 않는다) */
   function issueDupCandidates(draft) {
     if (!draft || !draft.due) return [];
+    // 고객 칸이 비어 있으면 중복 후보로 보지 않는다(빈 고객끼리 같은 날짜·종류로 잡히는 것 방지)
+    if (!String(draft.customer || '').trim()) return [];
     const key = (s) => String(s || '').replace(/\s+/g, '').toLowerCase();
     return issueStore().list.filter((i) => !issueIsDone(i)
       && issueWhen(i) === draft.due
