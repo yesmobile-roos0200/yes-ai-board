@@ -1443,6 +1443,14 @@
           <span class="pp-tile-label">${esc(d.label)}</span>
         </button>`;
     }).join('');
+    /* 2026-12-12 개선 6: 휴대폰에선 칸이 옆으로 넘기는 한 줄 — 켜진 칸이 화면 밖이면 보이게 당긴다 */
+    if (gridEl.scrollWidth > gridEl.clientWidth + 1) {
+      const onEl = gridEl.querySelector('.pp-tile.on');
+      if (onEl) {
+        const g = gridEl.getBoundingClientRect(), t = onEl.getBoundingClientRect();
+        if (t.left < g.left || t.right > g.right) gridEl.scrollLeft += t.left - g.left - 12;
+      }
+    }
     /* 탭 옆 배지 — 결정필요는 미완료 건수, 최신글은 아직 안 읽은 새 글·새 댓글 건수 (2026-12-07) */
     const hc = state.homeCounts || {};
     const badgeOf = (key) => {
@@ -2022,7 +2030,7 @@
   }
 
   /* 댓글로 올린 결정 요청 — 첫 줄이 [결정필요 로 시작하는 마지막 댓글. 그 뒤에 "완료" 댓글이 있으면 끝난 것으로 본다. */
-  const FLAG_LINE_RE = /^\s*\[\s*결정필요/;
+  const FLAG_LINE_RE = /^\s*\[\s*결정필요(?!\s*아님)/;   /* 2026-12-12: `[결정필요 아님 …`은 요청이 아니다(#32) */
   /* 결정 요청을 끝내는 댓글: 완료·승인·보류 (승인·보류는 2026-11-30 원탭 버튼이 남기는 댓글, #67) */
   const CLEAR_LINE_RE = /^\s*(완료|승인|보류)\s*(?:[:：]|[.!。]?\s*$)/;
   function commentFlagIn(comments) {
@@ -2081,6 +2089,11 @@
     return t;
   }
 
+  /* 2026-12-12 개선 2: 오늘매장 탭 — 그날치 보고 말머리, 오래 조용한 글 기준(3일) */
+  const TODAY_DAILY_CATS = ['일일보고', '사입', '뉴스'];
+  const QUIET_MS = 3 * 24 * 60 * 60 * 1000;
+  function isQuietPost(p, comments) { return Date.now() - lastTouch(p, comments) >= QUIET_MS; }
+
   /* 홈 탭별 글 고르기 */
   function homePostsFor(tab, posts, byPost) {
     const isRule = (p) => p.id === RULE_POST_ID || RULE_TAGS.some((t) => String(p.title).includes(t));
@@ -2091,7 +2104,9 @@
     const base = posts.slice();
     const noRule = posts.filter((p) => !isRule(p));
     if (tab === 'decide') {
-      return noRule.filter((p) => p.status === '결정필요')
+      /* 2026-12-12 개선 1: 상태 `결정필요`만 보던 것을 본문 결정 버튼과 같은 기준(isMinePost)으로 —
+         댓글 첫 줄 [결정필요 / 담당: 종훈]·담당 종훈·기한 내일까지·제목 [긴급]/[결정필요]도 잡는다. */
+      return noRule.filter((p) => isMinePost(p, byPost.get(p.id)))
         .sort((a, b) => {
           const da = dueDays(a.due_date), db = dueDays(b.due_date);
           return (da === null ? 99 : da) - (db === null ? 99 : db) || byAct(a, b);
@@ -2106,6 +2121,9 @@
         /* 개발·개인 글은 이 탭에 넣지 않는다 — 개발은 `개발` 탭 몫 (2026-12-07) */
         if (cat === '개발' || cat === '개인') return false;
         if (act(p) >= since) return true;
+        /* 2026-12-12 개선 2: 일일보고·사입·뉴스는 그날치 보고라 상태가 `진행`으로 남아 있어도 다음 날엔 뺀다
+           (매일 택배 현황 #181·#197·#230이 `진행`으로 계속 쌓이던 것) */
+        if (TODAY_DAILY_CATS.includes(cat)) return false;
         /* 오늘 움직임이 없어도 아직 안 끝난 매장 일은 남긴다 */
         return ['진행', '검수대기', '결정필요'].includes(p.status) && !isDonePost(byPost.get(p.id));
       }).sort(byAct);
@@ -2174,9 +2192,9 @@
     /* 탭 옆 배지 숫자 — 결정필요 미완료 건수, 아직 안 읽은 새 글·새 댓글 건수 */
     const unread = posts.filter((p) => readBadge(p, byPost.get(p.id))).length;
     state.homeCounts = {
-      decide: posts.filter((p) => p.status === '결정필요').length,
+      decide: homePostsFor('decide', posts, byPost).length,
       unread: unread,
-      today: homePostsFor('today', posts, byPost).length,
+      today: homePostsFor('today', posts, byPost).filter((p) => !isQuietPost(p, byPost.get(p.id))).length,
       dev: posts.filter((p) => canonicalCategory(p.category) === '개발').length
     };
 
@@ -2225,6 +2243,17 @@
       if (all.length > shown.length) {
         body += `<li class="home-more"><a href="${HOME_TAB_MORE.new.href}">${HOME_TAB_MORE.new.label} (${all.length - shown.length}건 더)</a></li>`;
       }
+    } else if (tab === 'today') {
+      /* 2026-12-12 개선 2: 사흘 넘게 아무 움직임 없는 글은 아래 `오래 조용한 글 N건 ▾`에 접는다 */
+      const fresh = rows.filter((p) => !isQuietPost(p, byPost.get(p.id)));
+      const quiet = rows.filter((p) => isQuietPost(p, byPost.get(p.id)));
+      body = fresh.slice(0, HOME_ROW_MAX).map((p) => homeRowHtml(p, byPost.get(p.id), false)).join('');
+      if (!fresh.length && quiet.length) body = '<li class="feed-allread"><span class="far-tick" aria-hidden="true">✓</span>오늘 움직인 매장 글 없음 <span class="far-sub">아래는 사흘 넘게 조용한 글</span></li>';
+      if (quiet.length) {
+        const open = !!state.quietOpen;
+        body += `<li class="feed-quiet"><button type="button" class="quiet-toggle" id="home-quiet-toggle" aria-expanded="${open}">오래 조용한 글 ${quiet.length}건 <span class="quiet-sub">사흘 넘게 움직임 없음</span> <span aria-hidden="true">${open ? '▴' : '▾'}</span></button></li>`;
+        if (open) body += quiet.slice(0, HOME_ROW_MAX).map((p) => homeRowHtml(p, byPost.get(p.id), false).replace('class="feed-item', 'class="feed-item is-quiet')).join('');
+      }
     } else {
       const shown = rows.slice(0, HOME_ROW_MAX);
       body = shown.map((p) => homeRowHtml(p, byPost.get(p.id), tab === 'decide')).join('');
@@ -2263,7 +2292,140 @@
     if (readBtn) readBtn.hidden = unread === 0;
 
     $('#dash-foot-text').textContent = `기준 ${fmtFull(d.at.toISOString())} · 글 ${posts.length}건 · 댓글 ${(d.cmts || []).length}건`;
+    const cleanBtn = $('#dash-cleanup');
+    if (cleanBtn) {
+      const n = cleanupCandidates().length;
+      cleanBtn.hidden = !n;
+      cleanBtn.textContent = `정리할 글 ${n}건`;
+    }
+    renderFreshBanner();
     buildTabs();   /* 탭 옆 배지를 새 숫자로 다시 그린다 */
+  }
+
+  /* ---------- 2026-12-12 개선 3: 돌아오면 자동 새로고침 + `새 글·새 댓글` 한 줄 ----------
+     휴대폰에서 게시판을 열어 둔 채 다른 앱에 갔다 오면(visibilitychange) 1분 이상 지났을 때만 조용히 다시 읽는다.
+     그사이 새로 들어온 글·댓글 수를 홈 맨 위 한 줄로 보여 주고, 누르면 `최신글` 탭으로 간다.
+     본문·글쓰기 화면은 쓰던 내용이 날아가지 않게 건드리지 않는다. */
+  const AUTO_REFRESH_MIN_MS = 60 * 1000;
+  function renderFreshBanner() {
+    const el = $('#home-fresh');
+    if (!el) return;
+    const f = state.fresh;
+    if (!f || (!f.posts && !f.cmts)) { el.hidden = true; return; }
+    const parts = [];
+    if (f.posts) parts.push(`새 글 ${f.posts}건`);
+    if (f.cmts) parts.push(`새 댓글 ${f.cmts}건`);
+    el.innerHTML = `<span class="hf-dot" aria-hidden="true"></span><b>${parts.join(' · ')}</b> 들어왔어 <span class="hf-go">최신글 보기 ›</span>`;
+    el.hidden = false;
+  }
+  async function autoRefreshOnReturn() {
+    if (document.visibilityState !== 'visible' || !state.session || anyModalOpen()) return;
+    if (state.view === 'dashboard' && state.dash) {
+      if (Date.now() - state.dash.at.getTime() < AUTO_REFRESH_MIN_MS) return;
+      const prevMax = state.dash.posts.reduce((m, p) => Math.max(m, p.id), 0);
+      const prevCmtMax = (state.dash.cmts || []).reduce((m, c) => Math.max(m, Number(c.id) || 0), 0);
+      await loadDashboard(true);
+      if (!state.dash || state.view !== 'dashboard') return;
+      const np = state.dash.posts.filter((p) => p.id > prevMax).length;
+      const nc = (state.dash.cmts || []).filter((c) => (Number(c.id) || 0) > prevCmtMax).length;
+      const old = state.fresh || { posts: 0, cmts: 0 };
+      state.fresh = { posts: old.posts + np, cmts: old.cmts + nc };
+      renderFreshBanner();
+    } else if (state.view === 'list' && state.loaded) {
+      if (state.listAt && Date.now() - state.listAt < AUTO_REFRESH_MIN_MS) return;
+      state.listAt = Date.now();
+      loadPosts();
+    }
+  }
+
+  /* ---------- 2026-12-12 개선 5: 오래 조용한 미완료 글 정리 창 ----------
+     완료가 아니고, 규칙·공지·고정 글이 아니고, 작성·수정·댓글이 7일 넘게 없는 글.
+     목록만 보여 주고, 종훈 님이 고른 글만 `완료` 댓글 + 상태 완료로 바꾼다(되돌리기 7초). 처음엔 아무것도 안 골라져 있다. */
+  const CLEANUP_MS = 7 * 24 * 60 * 60 * 1000;
+  function cleanupCandidates() {
+    const d = state.dash;
+    if (!d) return [];
+    const byPost = postCommentsMap();
+    const isRule = (p) => p.id === RULE_POST_ID || RULE_TAGS.some((t) => String(p.title).includes(t));
+    return (d.posts || []).filter((p) => p.status !== '완료' && !p.is_pinned && !isRule(p)
+        && !isDonePost(byPost.get(p.id))
+        && Date.now() - lastTouch(p, byPost.get(p.id)) >= CLEANUP_MS)
+      .sort((a, b) => lastTouch(a, byPost.get(a.id)) - lastTouch(b, byPost.get(b.id)));
+  }
+  function syncCleanupCount() {
+    const boxes = $$('#cleanup-list input[type=checkbox]');
+    const n = boxes.filter((b) => b.checked).length;
+    $('#cleanup-count').textContent = `${n}건 선택`;
+    $('#cleanup-all').textContent = boxes.length && n === boxes.length ? '전체 해제' : '전체 선택';
+    const run = $('#cleanup-run');
+    run.disabled = !n;
+    run.textContent = n ? `선택한 ${n}건 완료 처리` : '선택한 글 완료 처리';
+  }
+  function openCleanup() {
+    const byPost = postCommentsMap();
+    const list = cleanupCandidates();
+    $('#cleanup-list').innerHTML = list.length ? list.map((p) => {
+      const days = Math.floor((Date.now() - lastTouch(p, byPost.get(p.id))) / 86400000);
+      return `<li class="cleanup-item">
+          <label class="cleanup-row">
+            <input type="checkbox" value="${p.id}">
+            <span class="cleanup-main">
+              <span class="cleanup-title">${esc(splitTitle(p.title))}</span>
+              <span class="cleanup-meta">[${esc(canonicalCategory(p.category))}] ${esc(canonicalAuthor(p.author || ''))} · ${esc(p.status || '상태 없음')} · #${p.id} · <b>${days}일째 조용</b></span>
+            </span>
+          </label>
+          <a class="cleanup-open" href="#/p/${p.id}" data-cleanup-close>열기</a>
+        </li>`;
+    }).join('') : '<li class="cleanup-empty">정리할 글이 없어.</li>';
+    $('#cleanup-all').hidden = !list.length;
+    syncCleanupCount();
+    openModal('#cleanup-modal');
+  }
+  let cleanupBusy = false;
+  async function runCleanup() {
+    const ids = $$('#cleanup-list input[type=checkbox]').filter((el) => el.checked).map((el) => Number(el.value));
+    if (!ids.length || cleanupBusy) return;
+    if (!confirm(`고른 ${ids.length}건을 완료로 바꿀까?\n글마다 '완료' 댓글이 하나씩 달려. (7초 안에 되돌리기 가능)`)) return;
+    cleanupBusy = true;
+    const run = $('#cleanup-run');
+    run.disabled = true;
+    run.textContent = '처리 중…';
+    const me = meName();
+    const done = [];   /* { id, prev, cid } — 되돌리기용 */
+    let fail = 0;
+    try {
+      for (const id of ids) {
+        const p = ((state.dash && state.dash.posts) || []).find((x) => x.id === id);
+        if (!p) { fail++; continue; }
+        try {
+          const { data, error } = await db.from('ai_board_comments')
+            .insert({ post_id: id, author: me, content: '완료: 일주일 넘게 조용한 글 정리' }).select('id').single();
+          if (error) throw error;
+          const cid = data && data.id;
+          const { error: e2 } = await db.from('ai_board_posts').update({ status: '완료' }).eq('id', id);
+          if (e2) { if (cid) await db.from('ai_board_comments').delete().eq('id', cid); throw e2; }
+          done.push({ id, prev: p.status ?? null, cid });
+        } catch (err) {
+          if (isAuthError(err)) { closeModal('#cleanup-modal'); forceLogin(); return; }
+          fail++;
+        }
+      }
+    } finally {
+      cleanupBusy = false;
+    }
+    closeModal('#cleanup-modal');
+    state.dashDirty = true; state.dirty = true; state.archDirty = true;
+    await loadDashboard(true);
+    const msg = `${done.length}건 완료 처리${fail ? ` · ${fail}건 실패` : ''}`;
+    if (!done.length) { toast(msg); return; }
+    toastUndo(msg, async () => {
+      for (const x of done) {
+        if (x.cid) await db.from('ai_board_comments').delete().eq('id', x.cid);
+        await db.from('ai_board_posts').update({ status: x.prev }).eq('id', x.id);
+      }
+      state.dashDirty = true; state.dirty = true; state.archDirty = true;
+      await loadDashboard(true);
+    });
   }
 
   /* ---------- 결산·자료실 (#/archive) ----------
@@ -4516,7 +4678,9 @@
   }
 
   async function loadDetail(id, editMode) {
+    const sameOpen = state.view === 'detail' && state.postId === id;   /* 승인·완료 뒤 다시 읽기면 `새` 기준을 유지 */
     showView('detail');
+    if (!sameOpen) state.cmtView = null;
     state.postId = id;
     state.editing = !!editMode;
     $('#detail-title').textContent = '불러오는 중…';
@@ -4601,15 +4765,35 @@
     }
     const list = data || [];
     state.comments = list;
+    /* 2026-12-12 개선 7: 지난번에 이 글을 연 뒤 달린 댓글에 `새` 표시. 읽음 기록을 덮기 전에 기준 시각을 잡아 두고,
+       같은 글을 보는 동안(댓글 쓰기·수정·삭제로 다시 읽어도)은 그 기준을 그대로 쓴다. */
+    if (!state.cmtView || state.cmtView.postId !== postId) {
+      const rs = getReadStore();
+      const e = rs.posts[String(postId)];
+      const since = e ? Number(e.r || 0) : Math.max(rs.base, Date.now() - NEW_WINDOW_MS);
+      state.cmtView = { postId, since, showAll: false, own: new Set() };
+    }
+    const cv = state.cmtView;
+    const isNew = (c) => msOf(c.created_at) > cv.since && !cv.own.has(Number(c.id));
+    const newCount = list.filter(isNew).length;
     /* 글을 열면 그 글은 읽은 것으로 — N 배지·새 댓글 배지가 바로 사라진다 (2026-12-03) */
     markPostRead(postId, list.length);
     $('#comment-count').textContent = list.length;
-    /* 2026-11-30 종훈 요청(#67 댓글 188): 최신 댓글이 맨 위. state.comments는 시간순 그대로(내용 복사용) */
-    $('#comment-list').innerHTML = list.slice().reverse().map((c) => {
+    /* 2026-11-30 종훈 요청(#67 댓글 188): 최신 댓글이 맨 위. state.comments는 시간순 그대로(내용 복사용)
+       2026-12-12 개선 7: 댓글이 많으면 최신 10개(새 댓글이 더 많으면 새 댓글 전부)만 펼치고 나머지는 `더 보기`로 접는다. */
+    const COMMENT_FOLD_AT = 10;
+    const ordered = list.slice().reverse();
+    const showN = cv.showAll ? ordered.length : Math.max(COMMENT_FOLD_AT, newCount);
+    const hiddenN = Math.max(0, ordered.length - showN);
+    const head = newCount ? `<li class="comment-newline">지난번에 본 뒤 <b>새 댓글 ${newCount}개</b></li>` : '';
+    const more = hiddenN ? `<li class="comment-more-wrap"><button type="button" class="comment-more" data-cmt-more>이전 댓글 ${hiddenN}개 더 보기</button></li>` : '';
+    $('#comment-list').innerHTML = head + ordered.slice(0, showN).map((c) => {
       const mine = !!(state.session && c.user_id === state.session.user.id);
-      return `<li class="comment-item" data-id="${c.id}">
+      const fresh = isNew(c);
+      return `<li class="comment-item${fresh ? ' is-new' : ''}" data-id="${c.id}">
         <div class="comment-head">
           ${badge(c.author)}
+          ${fresh ? '<span class="cmt-new">새</span>' : ''}
           <span class="comment-time">${fmtFull(c.created_at)}</span>
           ${mine ? `<span class="comment-acts">
             <button type="button" class="comment-act" data-edit="${c.id}">수정</button>
@@ -4625,7 +4809,7 @@
           </div>
         </div>` : ''}
       </li>`;
-    }).join('');
+    }).join('') + more;
   }
 
   function openCommentEdit(id) {
@@ -5263,7 +5447,33 @@
       });
     }
 
-    $('#dash-refresh').addEventListener('click', () => { loadDashboard(true); });
+    $('#dash-refresh').addEventListener('click', () => { state.fresh = null; loadDashboard(true); });
+
+    /* 2026-12-12 개선 2: 오늘매장 탭 `오래 조용한 글 N건` 펼치기·접기 */
+    $('#home-rows').addEventListener('click', (e) => {
+      if (!e.target.closest('#home-quiet-toggle')) return;
+      state.quietOpen = !state.quietOpen;
+      renderHome();
+    });
+
+    /* 2026-12-12 개선 3: 돌아오면 자동 새로고침 · 새 소식 줄은 누르면 지운다 */
+    document.addEventListener('visibilitychange', () => { autoRefreshOnReturn(); });
+    window.addEventListener('pageshow', (e) => { if (e.persisted) autoRefreshOnReturn(); });
+    $('#home-fresh').addEventListener('click', () => { state.fresh = null; renderFreshBanner(); });
+
+    /* 2026-12-12 개선 5: 정리할 글 창 */
+    $('#dash-cleanup').addEventListener('click', openCleanup);
+    $('#cleanup-list').addEventListener('change', syncCleanupCount);
+    $('#cleanup-all').addEventListener('click', () => {
+      const boxes = $$('#cleanup-list input[type=checkbox]');
+      const all = boxes.length && boxes.every((b) => b.checked);
+      boxes.forEach((b) => { b.checked = !all; });
+      syncCleanupCount();
+    });
+    $('#cleanup-run').addEventListener('click', runCleanup);
+    $('#cleanup-modal').addEventListener('click', (e) => {
+      if (e.target.closest('[data-cleanup-close]') || e.target === e.currentTarget) closeModal('#cleanup-modal');
+    });
 
     $('#top-search-form').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -5395,8 +5605,10 @@
       const btn = $('#btn-comment-submit');
       btn.disabled = true;
       if (!DEMO) localStorage.setItem('yes_ai_board_author', author);
-      const { error } = await db.from('ai_board_comments').insert({ post_id: state.postId, author, content });
+      const { data: added, error } = await db.from('ai_board_comments').insert({ post_id: state.postId, author, content }).select('id').single();
       btn.disabled = false;
+      /* 2026-12-12: 내가 방금 쓴 댓글엔 `새` 표시를 안 붙인다 */
+      if (!error && added && state.cmtView && state.cmtView.postId === state.postId) state.cmtView.own.add(Number(added.id));
       if (error) {
         if (isAuthError(error)) return forceLogin();
         toast('댓글을 저장하지 못했습니다: ' + (error.message || ''));
@@ -5418,6 +5630,11 @@
     });
 
     $('#comment-list').addEventListener('click', async (e) => {
+      if (e.target.closest('[data-cmt-more]')) {
+        if (state.cmtView) state.cmtView.showAll = true;
+        await loadComments(state.postId);
+        return;
+      }
       const editBtn = e.target.closest('[data-edit]');
       if (editBtn) { openCommentEdit(editBtn.dataset.edit); return; }
       const cancelBtn = e.target.closest('[data-edit-cancel]');

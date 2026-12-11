@@ -2595,3 +2595,75 @@ body:not(.is-monthly-view) #tabs.is-pp.has-subrow{background:#ffffff;border-bott
   .home-toolbar .toolbar-right{gap:6px}
   .home-chip{height:25px;padding:0 9px;font-size:11.4px}
 }
+
+/* ===== 2026-12-12 사용성 개선 (Claude) ===== */
+/* 개선 3: 돌아왔을 때 새 글·새 댓글 한 줄 */
+.home-fresh{
+  display:flex;align-items:center;gap:7px;margin:4px 0 8px;padding:10px 12px;border-radius:9px;
+  background:#eef2fb;border:1px solid #d9e1f3;color:#26345f;font-size:13px;font-weight:600;letter-spacing:-.2px;
+}
+.home-fresh:hover{text-decoration:none;background:#e5ebf8}
+.home-fresh b{font-weight:800}
+.home-fresh .hf-dot{width:7px;height:7px;flex:none;border-radius:999px;background:#d9480f}
+.home-fresh .hf-go{margin-left:auto;font-size:12px;font-weight:800;color:#334378;white-space:nowrap}
+
+/* 개선 2: 오늘매장 탭 — 사흘 넘게 조용한 글 접기 */
+.feed-quiet{list-style:none;padding:8px 2px}
+.quiet-toggle{
+  display:flex;align-items:center;gap:6px;width:100%;padding:9px 12px;border:1px dashed #d6dbe5;border-radius:8px;
+  background:#fafbfd;color:#5b6274;font-family:inherit;font-size:12.6px;font-weight:700;cursor:pointer;text-align:left;
+}
+.quiet-toggle:hover{background:#f3f6fb;border-color:#c9d2e5;color:#334378}
+.quiet-toggle .quiet-sub{font-weight:600;color:#9aa0ad;font-size:11.8px}
+.quiet-toggle span[aria-hidden]{margin-left:auto}
+.feed-item.is-quiet{opacity:.72}
+
+/* 개선 5: 정리할 글 창 */
+#cleanup-modal .cleanup-tools{
+  flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:9px 16px;border-bottom:1px solid var(--line-soft);
+}
+#cleanup-modal .cleanup-count{font-size:12.4px;font-weight:700;color:var(--muted)}
+.cleanup-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;list-style:none;margin:0;padding:4px 0}
+.cleanup-item{display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1px solid var(--line-soft)}
+.cleanup-item:last-child{border-bottom:0}
+.cleanup-row{display:flex;align-items:flex-start;gap:10px;flex:1 1 auto;min-width:0;padding:10px 0;cursor:pointer}
+.cleanup-row input{flex:none;width:18px;height:18px;margin:2px 0 0;accent-color:#334378}
+.cleanup-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cleanup-title{font-size:13.6px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cleanup-meta{font-size:11.6px;color:var(--muted)}
+.cleanup-meta b{color:#8a6220;font-weight:700}
+.cleanup-open{flex:none;font-size:12px;font-weight:700;padding:4px 6px}
+.cleanup-empty{list-style:none;padding:24px 16px;text-align:center;color:var(--muted);font-size:13px}
+#cleanup-modal .ln-sheet-foot{flex:none;margin-top:0;padding:10px 16px 12px;border-top:1px solid var(--line-soft)}
+
+/* 개선 7: 댓글 — 지난번 본 뒤 달린 댓글 표시 + 많으면 접기 */
+.comment-newline{
+  list-style:none;padding:9px 16px;background:#fff7ef;border-bottom:1px solid #f4e3d3;
+  color:#8a4b1a;font-size:12.4px;font-weight:600;
+}
+.comment-newline b{font-weight:800}
+.comment-item.is-new{background:#fffaf4;box-shadow:inset 3px 0 0 #d9480f}
+.cmt-new{
+  display:inline-block;padding:0 6px;border-radius:999px;background:#d9480f;color:#ffffff;
+  font-size:10.5px;font-weight:800;line-height:17px;vertical-align:1px;
+}
+.comment-more-wrap{list-style:none;padding:10px 16px}
+.comment-more{
+  width:100%;height:38px;border:1px solid #dde3ee;border-radius:8px;background:#ffffff;
+  color:#334378;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;
+}
+.comment-more:hover{background:#f3f6fb;border-color:#c9d2e5}
+
+@media (max-width:720px){
+  #view-dashboard .home-fresh{margin:6px 12px 8px}
+  #view-dashboard .feed-quiet{padding:8px 12px}
+  /* 개선 6: 휴대폰 위쪽 메뉴 칸 10개를 두 줄 대신 옆으로 넘기는 한 줄로 — 글 목록이 한 화면 더 보이게 */
+  .pp-grid{
+    display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;
+    scrollbar-width:none;-webkit-overflow-scrolling:touch;margin:8px 0 10px;padding:0 12px;scroll-padding-left:12px;
+  }
+  .pp-grid::-webkit-scrollbar{display:none}
+  .pp-tile{flex:none;width:64px;height:56px;gap:3px;scroll-snap-align:start;font-size:10.8px}
+  .pp-tile-ico svg{width:21px;height:21px}
+}

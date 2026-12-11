@@ -7,7 +7,11 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d45b2c'/%3E%3Ctext x='32' y='44' font-size='34' font-family='sans-serif' font-weight='700' fill='white' text-anchor='middle'%3EY%3C/text%3E%3C/svg%3E">
 <meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="style.css?v=20261210-1">
+<!-- 2026-12-12 개선 4: 휴대폰 홈 화면에 추가할 때 쓰는 아이콘·이름 (display는 browser — 로그인 저장이 갈라지지 않게) -->
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="예스AI 게시판">
+<link rel="stylesheet" href="style.css?v=20261212-1">
 </head>
 <body>
 
@@ -217,6 +221,8 @@
          세로로 길게 깔리던 대시보드 블록(새 글·오늘 매장·개발·보관함·최근 활동)은 없앴다.
          위 탭(전체·결정필요·최신글·오늘매장·개발)을 누르면 그 글 목록 하나만 바로 나온다. -->
     <div id="view-dashboard" class="home" hidden>
+      <!-- 2026-12-12 개선 3: 다른 앱 갔다 돌아오면 자동으로 다시 읽고, 그사이 들어온 새 글·댓글을 한 줄로 알린다 -->
+      <a class="home-fresh" id="home-fresh" href="#/?tab=new" hidden></a>
       <!-- 공지·고정 글 줄 (목록과 같은 모양) -->
       <div class="pp-notices" id="home-notices" hidden></div>
       <div class="board-toolbar home-toolbar">
@@ -234,6 +240,8 @@
       <div class="empty" id="home-empty" hidden>글이 없습니다.</div>
       <p class="dash-foot">
         <span id="dash-foot-text"></span>
+        <!-- 2026-12-12 개선 5: 일주일 넘게 조용한 미완료 글 정리 창 -->
+        <button type="button" class="link-btn" id="dash-cleanup" hidden></button>
         <button type="button" class="link-btn" id="dash-refresh">새로고침</button>
       </p>
     </div>
@@ -792,6 +800,28 @@
   </div>
 </div>
 
+<!-- 2026-12-12 개선 5: 오래 조용한 미완료 글 한 번에 정리 — 고른 글만, 종훈 님이 직접 눌러야 처리된다 -->
+<div class="ln-modal" id="cleanup-modal" hidden role="dialog" aria-modal="true" aria-labelledby="cleanup-title">
+  <div class="ln-sheet">
+    <div class="ln-sheet-head">
+      <div>
+        <h2 class="ln-sheet-title" id="cleanup-title">정리할 글</h2>
+        <p class="ln-sheet-sub">완료가 아닌데 <b>일주일 넘게</b> 글·댓글이 없는 글이야. 끝난 것만 골라서 완료로 바꿔.</p>
+      </div>
+      <button type="button" class="ln-x" data-cleanup-close aria-label="닫기">×</button>
+    </div>
+    <div class="cleanup-tools">
+      <button type="button" class="ln-btn" id="cleanup-all">전체 선택</button>
+      <span class="cleanup-count" id="cleanup-count">0건 선택</span>
+    </div>
+    <ul class="cleanup-list" id="cleanup-list"></ul>
+    <div class="ln-sheet-foot">
+      <button type="button" class="ln-btn" data-cleanup-close>닫기</button>
+      <button type="button" class="ln-btn warn" id="cleanup-run" disabled>선택한 글 완료 처리</button>
+    </div>
+  </div>
+</div>
+
 <footer class="site-foot">
   <span>예스통신 · 이종훈 전용 비공개 게시판</span>
 </footer>
@@ -801,7 +831,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="demo.js?v=20261208-1"></script>
 <script src="monthly-view.js?v=20261211-4"></script>
-<script src="app.js?v=20261211-5"></script>
+<script src="app.js?v=20261212-1"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')
