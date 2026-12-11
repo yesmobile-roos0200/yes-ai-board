@@ -15,7 +15,7 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261211-1';
+  const VER = '20261211-2';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, todayEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 

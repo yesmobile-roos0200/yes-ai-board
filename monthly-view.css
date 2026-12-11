@@ -2107,3 +2107,20 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
   .safe > .mg-help{grid-column:1 / -1;margin:0}
   .safe > .in-hint{grid-column:1 / -1}
 }
+
+/* ===== 2026-12-11 PC(넓은 화면) 상세 팝업 — 모바일 바텀시트 → 가운데 모달 =====
+   사장님 지적(2026-12-11 10:18 스크린샷): PC에서 '고정비용 상세' 팝업이 화면 맨 아래에 붙은
+   바텀시트 모양으로 떴다. 원인은 .sheet-backdrop 이 늘 align-items:flex-end 이고 .sheet-panel
+   모서리가 위 두 개만 둥근 것 — 폰 화면용 값이 PC에도 그대로 걸려 있었다.
+   폰(≤759px)은 예전 바텀시트 그대로 두고, PC·태블릿(≥760px)만 게시판 다른 모달(.ln-modal/
+   .ln-sheet)과 같은 결로 바꾼다: 가운데 정렬 · 네 모서리 둥글게 · 최대 폭 560px ·
+   화면 높이 86%(최대 820px)까지만 · 머리는 고정하고 내용만 스크롤. */
+@media (min-width:760px){
+  .sheet-backdrop{align-items:center;justify-content:center;padding:24px 18px;background:rgba(22,29,52,.42)}
+  .sheet-panel{display:flex;flex-direction:column;width:100%;max-width:560px;max-height:min(86vh,820px);margin:0 auto;padding-bottom:0;border-radius:22px;box-shadow:0 22px 56px rgba(22,29,52,.26);overflow:hidden;animation:mvSheetIn .16s ease-out}
+  .sheet-head{flex:none;border-radius:22px 22px 0 0}
+  .sheet-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:6px}
+  .sheet-help{flex:none;margin:10px 16px 16px}
+  .sheet-panel.input-sheet{max-height:min(86vh,820px);padding-bottom:0}
+}
+@keyframes mvSheetIn{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:none}}
