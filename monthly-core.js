@@ -2285,6 +2285,7 @@ function getDefaultCostItems_() {
     ['cost_rent','월세','고정비','후불',SHEETS.POSTPAID,'월세','Y',10,'Y','기본 고정비',now,now],
     ['cost_mgmt','관리비','고정비','후불',SHEETS.POSTPAID,'관리비','Y',20,'Y','기본 고정비',now,now],
     ['cost_tax_accountant','세무사','고정비','후불',SHEETS.POSTPAID,'세무사','Y',30,'Y','기본 고정비',now,now],
+    ['cost_20261211_secom','세콤','고정비','후불',SHEETS.POSTPAID,'세콤','Y',35,'Y','관리메뉴 추가 항목 · 에스원 보안(세콤)',now,now],
     ['cost_tax','세금','고정비','후불',SHEETS.POSTPAID,'세금','Y',40,'Y','기본 고정비',now,now],
     ['cost_auto_transfer','자동이체','고정비','후불',SHEETS.POSTPAID,'자동이체','Y',50,'Y','기본 고정비',now,now],
     ['cost_interest','이자','고정비','후불',SHEETS.POSTPAID,'이자','Y',60,'Y','기본 고정비',now,now],
@@ -2436,6 +2437,7 @@ function getDefaultInputItems_() {
     ['후불', '월세', 'Y', 3, '수동', '후불판매_월간', '월세', 'N', '비용은 마이너스 입력'],
     ['후불', '관리비', 'Y', 4, '수동', '후불판매_월간', '관리비', 'N', '비용은 마이너스 입력'],
     ['후불', '세무사', 'Y', 5, '수동', '후불판매_월간', '세무사', 'N', '비용은 마이너스 입력'],
+    ['후불', '세콤', 'Y', 5.5, '수동', '후불판매_월간', '세콤', 'N', '고정비 · 에스원 보안(세콤) · 비용은 마이너스 입력'],
     ['후불', '세금', 'Y', 6, '수동', '후불판매_월간', '세금', 'N', '비용은 마이너스 입력'],
     ['후불', '자동이체', 'Y', 7, '수동', '후불판매_월간', '자동이체', 'N', '비용은 마이너스 입력'],
     ['후불', '이자', 'Y', 8, '수동', '후불판매_월간', '이자', 'N', '비용은 마이너스 입력'],
@@ -4150,7 +4152,7 @@ function isMemoField(field, label){ return String(field||'').includes('메모') 
 
 function isCostField_(label, field, group){
   const s = `${label||''} ${field||''} ${group||''}`;
-  const costWords = ['월세','관리비','세무사','세금','자동이체','이자','가개통','환수','식대','케이스','액세서리','매장용품','이자비용','기타비용','미수금'];
+  const costWords = ['월세','관리비','세무사','세콤','세금','자동이체','이자','가개통','환수','식대','케이스','액세서리','매장용품','이자비용','기타비용','미수금'];
   return costWords.some(w => s.includes(w));
 }
 

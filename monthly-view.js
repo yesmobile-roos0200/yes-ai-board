@@ -15,7 +15,7 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261211-3';
+  const VER = '20261211-4';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, todayEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
@@ -932,7 +932,7 @@
     return r ? r.data : null;
   }
   function inputStateFromRpc_(st){
-    if (!st || !Array.isArray(st.fixed) || st.fixed.length !== 7) throw Error('저장 함수 응답을 확인해 줘');
+    if (!st || !Array.isArray(st.fixed) || st.fixed.length !== FIXED_FIELDS_V58.length) throw Error('저장 함수 응답을 확인해 줘');
     const form = { month: st.month, revision: String(st.revision || ''),
       items: st.fixed.map(x => ({ sourceField: x.sourceField, label: x.label, currentValue: String(x.amount), value: String(x.amount), prefilled: !!x.prefilled, sourceMonth: x.sourceMonth || st.month, source: x.source })) };
     IN.dbi = { state: st, at: Date.now() };
@@ -968,7 +968,8 @@
     const row = T.rows.find(c => normMonth(c[im]) === curMonth()); return row ? n_(row[ix]) : 0;
   }
 
-  const FIXED_FIELDS_V58 = ['월세','관리비','세무사','자동이체','이자','건강보험','국민연금'];
+  /* 고정비 8칸 — 순서는 시트 `후불판매_월간` 열 순서(월세·관리비·세무사·세콤·자동이체·이자·건강보험·국민연금) */
+  const FIXED_FIELDS_V58 = ['월세','관리비','세무사','세콤','자동이체','이자','건강보험','국민연금'];
   const FI = { month:'',form:null,draft:null,attempted:false,loading:false,msg:'',err:'',conflict:false,pending:null };
   function resetFixedMonthV58_(){
     if(FI.month===curMonth())return;
@@ -986,15 +987,15 @@
     return out;
   }
   function validateFixedFormV58_(form){
-    if(!form||form.month!==FI.month||!/^[a-f0-9]{32,64}$/.test(form.revision||'')||!Array.isArray(form.items)||form.items.length!==7)throw Error('고정비 응답을 확인해 줘');
-    if(new Set(form.items.map(x=>x.sourceField)).size!==7||FIXED_FIELDS_V58.some(f=>!form.items.some(x=>x.sourceField===f)))throw Error('고정비 7개를 불러오지 못했어');
+    if(!form||form.month!==FI.month||!/^[a-f0-9]{32,64}$/.test(form.revision||'')||!Array.isArray(form.items)||form.items.length!==FIXED_FIELDS_V58.length)throw Error('고정비 응답을 확인해 줘');
+    if(new Set(form.items.map(x=>x.sourceField)).size!==FIXED_FIELDS_V58.length||FIXED_FIELDS_V58.some(f=>!form.items.some(x=>x.sourceField===f)))throw Error('고정비 '+FIXED_FIELDS_V58.length+'개를 불러오지 못했어');
     return form;
   }
   function fixedTotalV58_(){return FIXED_FIELDS_V58.reduce((sum,f)=>sum+(parseFixedAmountV58_(FI.draft&&FI.draft[f])||0),0);}
   function fixedHtmlV58_(){
     resetFixedMonthV58_();
     const disabled=IN.busy||FI.loading||!FI.form;
-    /* 이번 달 저장값은 라벨을 붙이지 않는다(7줄 모두 같은 말이라 잡음) — 손볼 칸만 작은 배지로 표시 */
+    /* 이번 달 저장값은 라벨을 붙이지 않는다(8줄 모두 같은 말이라 잡음) — 손볼 칸만 작은 배지로 표시 */
     const rows=FIXED_FIELDS_V58.map(f=>{
       const it=FI.form&&FI.form.items.find(x=>x.sourceField===f);
       const tag=!it?'':(it.prefilled?'<small class="prefill" title="지난달 '+escapeAttr(it.sourceMonth)+' 값으로 채움">지난달</small>':((it.currentValue===''||it.currentValue===null)?'<small>입력 전</small>':''));
