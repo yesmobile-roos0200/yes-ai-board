@@ -539,7 +539,7 @@
         }
         if (this.orExprs.length) {
           const ok = this.orExprs.some((expr) => expr.split(',').some((part) => {
-            const m = part.trim().match(/^([A-Za-z0-9_]+)\.(ilike|like|eq)\.(.*)$/);
+            const m = part.trim().match(/^([A-Za-z0-9_]+)\.(ilike|like|eq|match)\.(.*)$/);
             if (!m) return false;
             const col = m[1];
             const op = m[2];
@@ -551,6 +551,8 @@
             const raw = String(row[col] == null ? '' : row[col]);
             if (op === 'ilike') return raw.toLowerCase().includes(needle.toLowerCase());
             if (op === 'like') return raw.includes(needle);
+            /* 2026-12-12: 실제 게시판의 `content.match.^\s*완료` 같은 정규식 조건(#235)도 데모에서 똑같이 걸리게 */
+            if (op === 'match') { try { return new RegExp(needle).test(raw); } catch (e) { return false; } }
             return raw === needle;
           }));
           if (!ok) return false;
