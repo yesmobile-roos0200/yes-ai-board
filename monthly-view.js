@@ -15,7 +15,7 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261209-1';
+  const VER = '20261211-1';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, todayEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
@@ -182,7 +182,7 @@
     rows.forEach(r => { if (raw[r.sheet]) raw[r.sheet].rows.push(r.cells || []); });
     const live = await liveP, rets = await retP;
     S.highAge = await hsP;
-    S.usedReturns = rets || [];
+    S.usedReturns = rets || []; S.retFail = (rets === null);
     const ld = live.error ? null : (Array.isArray(live.data) ? live.data[0] : live.data);
     S.live = (ld && ld.total_income_after_returns !== undefined) ? ld : null;
     S.liveErr = live.error ? ((live.error.message || String(live.error))) : (S.live ? '' : '자료 없음');
@@ -739,7 +739,7 @@
       }
       /* 3단계부터 이번 달은 DB 실시간(monthly_calc). 시트 복사본은 백업·과거자료라 늦어도 숫자는 맞다. */
       return {
-        text: 'DB 실시간' + (S.calcApplied ? ' · 바로 반영' : '') + ' · ' + bk + (S.liveApplied ? ' · 중고 DB 바로' : (S.liveErr ? ' · 중고 DB 못 읽음(시트 값)' : '')) + (d.postpaidLastInput ? ' · 후불 입력 ' + nowMdV49_(d.postpaidLastInput) : ''),
+        text: 'DB 실시간' + (S.calcApplied ? ' · 바로 반영' : '') + ' · ' + bk + (S.liveApplied ? ' · 중고 DB 바로' : (S.liveErr ? ' · 중고 DB 못 읽음(시트 값)' : '')) + (S.retFail ? ' · 반품 반영 못 함' : '') + (d.postpaidLastInput ? ' · 후불 입력 ' + nowMdV49_(d.postpaidLastInput) : ''),
         short: '실시간',
         tone: at && (Date.now() - at.getTime()) > 30 * 60 * 1000 ? 'warn' : 'ok'
       };
