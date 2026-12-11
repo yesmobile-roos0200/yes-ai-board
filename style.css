@@ -2658,12 +2658,4 @@ body:not(.is-monthly-view) #tabs.is-pp.has-subrow{background:#ffffff;border-bott
 @media (max-width:720px){
   #view-dashboard .home-fresh{margin:6px 12px 8px}
   #view-dashboard .feed-quiet{padding:8px 12px}
-  /* 개선 6: 휴대폰 위쪽 메뉴 칸 10개를 두 줄 대신 옆으로 넘기는 한 줄로 — 글 목록이 한 화면 더 보이게 */
-  .pp-grid{
-    display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;
-    scrollbar-width:none;-webkit-overflow-scrolling:touch;margin:8px 0 10px;padding:0 12px;scroll-padding-left:12px;
-  }
-  .pp-grid::-webkit-scrollbar{display:none}
-  .pp-tile{flex:none;width:64px;height:56px;gap:3px;scroll-snap-align:start;font-size:10.8px}
-  .pp-tile-ico svg{width:21px;height:21px}
 }

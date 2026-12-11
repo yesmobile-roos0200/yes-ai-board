@@ -1443,14 +1443,6 @@
           <span class="pp-tile-label">${esc(d.label)}</span>
         </button>`;
     }).join('');
-    /* 2026-12-12 개선 6: 휴대폰에선 칸이 옆으로 넘기는 한 줄 — 켜진 칸이 화면 밖이면 보이게 당긴다 */
-    if (gridEl.scrollWidth > gridEl.clientWidth + 1) {
-      const onEl = gridEl.querySelector('.pp-tile.on');
-      if (onEl) {
-        const g = gridEl.getBoundingClientRect(), t = onEl.getBoundingClientRect();
-        if (t.left < g.left || t.right > g.right) gridEl.scrollLeft += t.left - g.left - 12;
-      }
-    }
     /* 탭 옆 배지 — 결정필요는 미완료 건수, 최신글은 아직 안 읽은 새 글·새 댓글 건수 (2026-12-07) */
     const hc = state.homeCounts || {};
     const badgeOf = (key) => {
