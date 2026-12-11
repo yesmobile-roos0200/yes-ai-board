@@ -2119,7 +2119,7 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
   .sheet-backdrop{align-items:center;justify-content:center;padding:24px 18px;background:rgba(22,29,52,.42)}
   .sheet-panel{display:flex;flex-direction:column;width:100%;max-width:560px;max-height:min(86vh,820px);margin:0 auto;padding-bottom:0;border-radius:22px;box-shadow:0 22px 56px rgba(22,29,52,.26);overflow:hidden;animation:mvSheetIn .16s ease-out}
   .sheet-head{flex:none;border-radius:22px 22px 0 0}
-  .sheet-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:6px}
+  .sheet-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:16px}
   .sheet-help{flex:none;margin:10px 16px 16px}
   .sheet-panel.input-sheet{max-height:min(86vh,820px);padding-bottom:0}
 }
