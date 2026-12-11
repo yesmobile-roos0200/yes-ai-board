@@ -1892,7 +1892,7 @@
     }
 
     const { data, error } = await db.from('ai_board_posts')
-      .select('id,category,author,title,content,is_pinned,created_at,updated_at,status,priority,owner,due_date')
+      .select('id,category,author,title,is_pinned,created_at,updated_at,status,priority,owner,due_date')
       .order('created_at', { ascending: false })
       .limit(500);
 
@@ -1913,15 +1913,48 @@
     let cmts = [];
     const ids = posts.map((p) => p.id);
     if (ids.length) {
-      const res = await db.from('ai_board_comments')
-        .select('id,post_id,author,content,created_at')
+      /* 2026-12-11 속도 예방(#235): 댓글은 가볍게(번호·글·작성자·시각) 전부 받고,
+         본문은 대시보드가 첫 줄로 판정하는 댓글(완료·승인·보류로 시작, [결정필요 로 시작)만 따로 받는다.
+         나머지 댓글은 본문 ''로 두어도 판정 결과가 같다(DONE/FLAG/CLEAR 정규식과 같은 조건이라 안 걸림). */
+      const pageRows = async (make) => {
+        const rows = [];
+        for (let from = 0; from < 50000; from += 1000) {
+          const r = await make().range(from, from + 999);
+          if (r.error) return { error: r.error };
+          const d = r.data || [];
+          rows.push.apply(rows, d);
+          if (d.length < 1000) break;
+        }
+        return { data: rows };
+      };
+      let res = await pageRows(() => db.from('ai_board_comments')
+        .select('id,post_id,author,created_at')
         .in('post_id', ids)
         .order('created_at', { ascending: false })
-        .limit(2000);
-      if (res.error) {
-        if (isAuthError(res.error)) return forceLogin();
+        .order('id', { ascending: false }));
+      let bodies = null;
+      if (!res.error) {
+        const br = await pageRows(() => db.from('ai_board_comments')
+          .select('id,content')
+          .in('post_id', ids)
+          .or('content.match.^\\s*완료,content.match.^\\s*승인,content.match.^\\s*보류,content.match.^\\s*\\[\\s*결정필요')
+          .order('id', { ascending: false }));
+        if (!br.error) { bodies = new Map(br.data.map((r) => [r.id, r.content])); }
+      }
+      if (res.error || !bodies) {
+        /* 어느 한쪽이 실패하면 예전 방식(본문 포함 전체)으로 한 번 더 읽는다 */
+        res = await db.from('ai_board_comments')
+          .select('id,post_id,author,content,created_at')
+          .in('post_id', ids)
+          .order('created_at', { ascending: false })
+          .limit(2000);
+        if (res.error) {
+          if (isAuthError(res.error)) return forceLogin();
+        } else {
+          cmts = res.data || [];
+        }
       } else {
-        cmts = res.data || [];
+        cmts = res.data.map((c) => ({ id: c.id, post_id: c.post_id, author: c.author, created_at: c.created_at, content: bodies.has(c.id) ? bodies.get(c.id) : '' }));
       }
     }
 
