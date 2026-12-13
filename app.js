@@ -1969,6 +1969,8 @@
         showScreen('#screen-setup');
         return;
       }
+      renderFocus([], new Map(), 0);
+      renderHomeNotices([]);
       $('#home-rows').innerHTML = '';
       $('#home-empty').hidden = false;
       $('#home-empty').textContent = `불러오지 못했습니다: ${error.message || '알 수 없는 오류'}`;
@@ -2059,7 +2061,7 @@
      - "완료"·"완료:" 댓글이 달리면 isDonePost로 바로 빠진다. */
   const KEY_DOING_SHOW = 5;
   const KEY_REC_SHOW = 8;
-  const MINE_TAG_RE = /^\s*\[(긴급|결정필요)\]/;
+  const MINE_TAG_RE = /^\s*\[(긴급|결정\s*필요)\]/;
   function splitKeyPosts(posts, byPost) {
     const isRulePost = (p) => p.id === RULE_POST_ID || RULE_TAGS.some((t) => String(p.title).includes(t));
     const isDone = (p) => p.status === '완료' || isDonePost(byPost.get(p.id));
@@ -2110,6 +2112,7 @@
     if (!p || p.status === '완료') return false;
     if (commentFlagIn(comments)) return true;
     if (p.status === '보류' || isDonePost(comments)) return false;
+    if (!p.status && !p.owner && /^\s*\[확인\s*요청\]/.test(p.title)) return true;
     const n = dueDays(p.due_date);
     return p.status === '결정필요' || p.owner === meName() || (n !== null && n <= 1) || (!p.status && MINE_TAG_RE.test(String(p.title)));
   }
@@ -2192,7 +2195,7 @@
 
   const HOME_TAB_HINT = {
     all: '공지·고정 포함 · 최근 활동순',
-    decide: '종훈 님이 정할 글만',
+    decide: '결정 필요 · 확인 요청',
     new: '안 읽은 글 먼저 · 최근 작성순',
     today: '오늘 올라왔거나 아직 안 끝난 매장 글',
     dev: '개발 말머리 전체'
@@ -2216,6 +2219,77 @@
      opts.ub — 최신글 탭의 안 읽음 배지 { kind:'new' } · { kind:'cmt', n } → `새 글` / `새 댓글 +N`
      opts.rel — 24시간 안 글은 `12분 전` 상대 시간을 함께 (2026-12-07)
      opts.time — 이 줄에 보여 줄 기준 시각(새 댓글 줄은 마지막 댓글 시각), 없으면 작성 시각 */
+  // 홈과 결정필요 탭은 같은 요청 목록을 사용한다. 읽음은 처리 상태를 바꾸지 않는다.
+  function focusDecision(p, comments) {
+    return p.status === '결정필요' || !!commentFlagIn(comments) ||
+      (!p.status && /^\s*\[결정\s*필요\]/.test(p.title));
+  }
+  function focusBadge(p, comments) {
+    return focusDecision(p, comments)
+      ? '<span class="focus-tag ask">결정 필요</span>'
+      : '<span class="focus-tag">확인 요청</span>';
+  }
+  function focusTitle(p) {
+    return splitTitle(p.title).replace(/^\s*\[(결정\s*필요|확인\s*요청)\]\s*/, '') || p.title;
+  }
+  function focusLine(p, comments) {
+    const flag = commentFlagIn(comments);
+    const summary = flag ? actSummary(String(flag.content).replace(/^\s*\[[^\]\n]*\]\s*/, ''), false) : p.homeExcerpt;
+    const fallback = flag ? '댓글 #' + flag.id + '에서 결정을 요청했어요'
+      : p.due_date ? dueLabel(p.due_date) : p.owner === meName() ? '종훈님 담당 · 내용 확인 필요'
+      : focusDecision(p, comments) ? '종훈님의 결정이 필요해요' : '요청 내용을 확인해 주세요';
+    return '<span class="focus-line"' + (flag ? '' : ' data-excerpt="' + p.id + '"') + '>' +
+      esc(summary || fallback) + '</span>';
+  }
+  // 요청 글에만 본문 요약을 붙인다. 느린 응답은 새 목록을 덮지 않는다.
+  async function loadFocusLines(d, requests, byPost) {
+    if (DEMO || !db || !state.member) return;
+    const needed = requests.filter(p => !commentFlagIn(byPost.get(p.id)) && p.homeExcerpt === undefined).slice(0, HOME_ROW_MAX);
+    if (!needed.length) return;
+    needed.forEach(p => { p.homeExcerpt = ''; });
+    try {
+      const {data,error} = await db.from('ai_board_posts').select('id,content').in('id', needed.map(p => p.id));
+      if (error || state.dash !== d || !state.member) return;
+      const lookup = new Map(needed.map(p => [p.id,p]));
+      for (const row of data || []) {
+        const p = lookup.get(row.id);
+        if (!p) continue;
+        const line = actSummary(row.content, false).slice(0, 120);
+        if (!line || line === focusTitle(p)) continue;
+        p.homeExcerpt = line;
+        $$('#view-dashboard [data-excerpt="' + row.id + '"]').forEach(el => { el.textContent = line; });
+      }
+    } catch (_) { /* 본문을 못 받으면 요청 사유를 그대로 둔다. */ }
+  }
+  function renderFocus(items, byPost, total) {
+    const box = $('#home-focus');
+    box.hidden = !items.length;
+    box.innerHTML = !items.length ? '' : `<div class="focus-head"><strong>지금 확인할 일 <b>${total}건</b></strong><a href="#/?tab=decide">${total > items.length ? '+' + (total-items.length) + '건 · ' : ''}결정필요 전체 보기 ›</a></div>` +
+      items.map(p => {
+        const cs = byPost.get(p.id);
+        return `<a class="focus-item" href="#/p/${p.id}">${focusBadge(p, cs)}<span class="focus-copy"><strong>${esc(focusTitle(p))}</strong>${focusLine(p,cs)}</span></a>`;
+      }).join('');
+  }
+  const foldKey = 'yescore.home.notices.folded';
+  let noticesFolded = false;
+  try { noticesFolded = localStorage.getItem(foldKey) === '1'; } catch (_) {}
+  function renderHomeNotices(notices) {
+    const wrap = $('#home-notice-wrap'), btn = $('#home-fold');
+    renderNoticeStrip(notices, '#home-notices');
+    wrap.hidden = !notices.length;
+    function sync() {
+      $('#home-notices').hidden = !notices.length || noticesFolded;
+      btn.setAttribute('aria-expanded', String(!noticesFolded));
+      btn.textContent = noticesFolded ? '공지 ' + notices.length + '건 펼치기 ▾' : '공지 접기 ▴';
+    }
+    btn.onclick = () => {
+      noticesFolded = !noticesFolded;
+      try { localStorage.setItem(foldKey, noticesFolded ? '1' : '0'); } catch (_) {}
+      sync();
+    };
+    sync();
+  }
+
   function homeRowHtml(p, comments, withDecide, opts) {
     const o = opts || {};
     const cc = (comments || []).length;
@@ -2224,15 +2298,18 @@
         ? '<span class="ub ub-new">새 글</span>'
         : `<span class="ub ub-cmt">새 댓글 +${o.ub.n > 99 ? '99+' : o.ub.n}</span>`)
       : '';
+    const request = state.homeRequestIds?.has(p.id);
+    const done = !request && (p.status === '완료' || isDonePost(comments));
     const timeIso = o.time || p.created_at;
     const time = o.rel ? relTimeHtml(timeIso) : esc(fmtShort(timeIso));
-    return `<li class="feed-item${p.is_pinned ? ' is-pinned' : ''}${o.ub ? ' is-unread' : ''}">
+    return `<li class="feed-item${done ? ' home-done' : ''}${p.is_pinned ? ' is-pinned' : ''}${o.ub ? ' is-unread' : ''}">
         <a class="feed-link" href="#/p/${p.id}">
-          <span class="feed-title">${ub}${p.is_pinned ? '<span class="feed-pin">고정</span>' : ''}${titleParts(p.title)}${cc ? `<span class="feed-cn">[${cc}]</span>` : ''}${o.ub ? '' : nbHtml(p, comments, cc)}</span>
+          <span class="feed-title">${ub}${request ? focusBadge(p,comments) : ''}${p.is_pinned ? '<span class="feed-pin">고정</span>' : ''}${titleParts(request ? focusTitle(p) : p.title)}${cc ? `<span class="feed-cn">[${cc}]</span>` : ''}${o.ub ? '' : nbHtml(p, comments, cc)}</span>
+          ${request ? focusLine(p,comments) : ''}
           <span class="feed-meta">
             <span class="feed-cat">[${esc(canonicalCategory(p.category))}]</span>
             ${p.author ? badge(p.author) : ''}
-            ${flagChips(p, { noOwner: true, noPriority: true })}
+            ${flagChips(p, { noOwner: true, noPriority: true, noStatus: request && p.status === '결정필요' })}
             <span class="feed-no">#${p.id}</span>
             <span class="feed-time" title="${esc(fmtFull(timeIso))}">${time}</span>
           </span>
@@ -2249,20 +2326,22 @@
 
     /* 탭 옆 배지 숫자 — 결정필요 미완료 건수, 아직 안 읽은 새 글·새 댓글 건수 */
     const unread = posts.filter((p) => readBadge(p, byPost.get(p.id))).length;
+    const requests = homePostsFor('decide', posts, byPost);
+    state.homeRequestIds = new Set(requests.map(p => p.id));
     state.homeCounts = {
-      decide: homePostsFor('decide', posts, byPost).length,
+      decide: requests.length,
       unread: unread,
       today: homePostsFor('today', posts, byPost).filter((p) => !isQuietPost(p, byPost.get(p.id))).length,
       dev: posts.filter((p) => canonicalCategory(p.category) === '개발').length
     };
 
-    const list = homePostsFor(tab, posts, byPost);
-    /* 공지·고정 글은 목록 위 한 줄로 (목록 화면과 같은 규칙, 최대 3건) */
-    const notices = list.filter(isNoticePost).slice(0, 3);
-    const noticeIds = new Set(notices.map((p) => p.id));
-    renderNoticeStrip(notices, '#home-notices');
-
-    const rows = list.filter((p) => !noticeIds.has(p.id));
+    const list = tab === 'decide' ? requests : homePostsFor(tab, posts, byPost);
+    const top = tab === 'all' ? requests.slice(0, 3) : [];
+    renderFocus(top, byPost, requests.length);
+    const notices = list.filter(p => isNoticePost(p) && !state.homeRequestIds.has(p.id)).slice(0, 3);
+    renderHomeNotices(notices);
+    const used = new Set([...top, ...notices].map(p => p.id));
+    const rows = list.filter(p => !used.has(p.id));
 
     /* 최신글 탭 — 2026-12-07 (9) 종훈 님 요청:
        안 읽은 새 글·새 댓글을 위 섹션에 모으고(최근 활동순), 그 아래 `이미 읽은 글` 구분선을 두고
@@ -2313,13 +2392,14 @@
         if (open) body += quiet.slice(0, HOME_ROW_MAX).map((p) => homeRowHtml(p, byPost.get(p.id), false).replace('class="feed-item', 'class="feed-item is-quiet')).join('');
       }
     } else {
-      const shown = rows.slice(0, HOME_ROW_MAX);
+      const shown = tab === 'decide' ? rows : rows.slice(0, HOME_ROW_MAX);
       body = shown.map((p) => homeRowHtml(p, byPost.get(p.id), tab === 'decide')).join('');
       if (rows.length > shown.length) {
         body += `<li class="home-more"><a href="${HOME_TAB_MORE[tab].href}">${HOME_TAB_MORE[tab].label} (${rows.length - shown.length}건 더)</a></li>`;
       }
     }
     $('#home-rows').innerHTML = body;
+    loadFocusLines(d, requests, byPost);
 
     /* 빈 상태 — 최신글 탭에서 `안 읽은 글만`을 켰는데 0건이면 따로 안내한다 */
     const onlyEmpty = tab === 'new' && state.newOnly && !unreadN;
