@@ -1306,6 +1306,7 @@ body.modal-open{overflow:hidden}
 .iss-mbtn.is-zero .iss-mbtn-k{color:#a8aebd}
 .iss-mbtn.is-zero .iss-mbtn-n{color:#bcc1cd}
 .iss-mbtn.is-on{border-color:#334378;background:#334378;color:#ffffff;box-shadow:0 1px 3px rgba(51,67,120,.28)}
+.iss-mbtn.is-on .iss-mbtn-k{color:#ffffff}
 .iss-mbtn.is-on .iss-mbtn-n{color:#d7def1}
 .iss-mbtn.is-on:hover{background:#2b3968;border-color:#2b3968;color:#ffffff}
 .iss-mbtn-cur{position:absolute;top:4px;right:5px;width:5px;height:5px;border-radius:50%;background:#334378}
