@@ -2371,6 +2371,8 @@ body:not(.is-monthly-view) #tabs.is-pp .navband-inner{max-width:1080px;padding:2
   .top-search-strip{padding:8px 12px 6px}
   .top-search input{height:44px;padding:0 48px 0 16px;font-size:15px}
 
+  /* 폰에서는 월간(#/monthly)과 똑같이 좌우 여백 0 — 위 body:not(.is-monthly-view) 규칙(18px)보다 세게 (2026-12-13) */
+  body:not(.is-monthly-view) #tabs.is-pp .navband-inner,
   #tabs.is-pp .navband-inner{padding:0}
   .pp-grid{margin:8px 12px 10px;gap:6px}
   .pp-tile{height:66px;border-radius:9px;font-size:11px;gap:4px}
@@ -2540,7 +2542,8 @@ body:not(.is-monthly-view) #tabs.is-pp.has-subrow{background:#ffffff;border-bott
 /* 폰에서는 이 줄만 화면 폭 끝까지 (왼쪽 글자는 그리드 타일과 같은 자리에) */
 .sub-short{display:none}
 @media (max-width:720px){
-  #tabs .sub-row{gap:6px;margin:0 -18px;padding:0 10px 0 18px}
+  /* navband 좌우 여백이 0이 됐으니(sub-row 위 규칙) 음수 마진을 걷고 그리드와 같은 12px에 맞춘다 (2026-12-13) */
+  #tabs .sub-row{gap:6px;margin:0;padding:0 12px}
   /* 일정 필터는 항목이 많아 폰에서 옆으로 밀린다 — 오른쪽 끝을 살짝 흐리게 해 더 있다는 걸 알린다 */
   #tabs #iss-filters{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 16px),transparent)}
   #tabs .sub-row .ln-filter,
