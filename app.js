@@ -1,4 +1,4 @@
-/* 예스AI 공용 게시판 — app.js
+/* 예스코어 공용 게시판 — app.js
    Supabase(이메일 로그인 + RLS) 기반 정적 게시판. 빌드 없음. */
 (() => {
   'use strict';
