@@ -4071,6 +4071,14 @@
     });
   }
 
+  /* 2026-12-13 종훈 님 요청 — "그리고 줄바꿈 띄워쓰기 굵기 이런것도 적용가능?" · "고객일정 내용이 길어지면 보기힘듬":
+     일정 메모도 여러 줄로 쓰는 칸이 됐으니 카드에서도 입력한 그대로 보여 준다.
+     먼저 esc()로 전부 글자로 막고, 그다음 `**굵게**`만 <strong>으로 바꾼다 — 태그를 넣어도 글자로 보인다.
+     줄바꿈·연속 띄어쓰기는 .iss-next·.iss-result 의 white-space:pre-wrap 이 그대로 살린다. */
+  function issueRichText(s) {
+    return esc(s).replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+  }
+
   function issueItemHtml(i) {
     const n = issueDaysLeft(i);
     const cls = n == null ? '' : ddayClass(n);
@@ -4106,7 +4114,7 @@
           ${i.amount != null ? `<span class="iss-amount">${esc(won(i.amount))}</span>` : ''}
         </span>
       </div>
-      ${i.next_action ? `<div class="iss-next">${esc(i.next_action)}</div>` : ''}
+      ${i.next_action ? `<div class="iss-next">${issueRichText(i.next_action)}</div>` : ''}
       <div class="iss-actions">
         <button type="button" class="ln-btn ln-btn-xs" data-iss-edit="${esc(i.id)}">수정</button>
         <button type="button" class="ln-btn ln-btn-xs ok" data-iss-done="${esc(i.id)}">완료</button>
@@ -4129,8 +4137,8 @@
           ${i.amount != null ? `<span class="iss-pr">${esc(won(i.amount))}</span>` : ''}
         </span>
       </div>
-      ${i.next_action ? `<div class="iss-next">${esc(i.next_action)}</div>` : ''}
-      ${i.result_note ? `<div class="iss-result"><span class="iss-result-k">처리결과</span>${esc(i.result_note)}</div>` : ''}
+      ${i.next_action ? `<div class="iss-next">${issueRichText(i.next_action)}</div>` : ''}
+      ${i.result_note ? `<div class="iss-result"><span class="iss-result-k">처리결과</span>${issueRichText(i.result_note)}</div>` : ''}
       <div class="iss-actions"><button type="button" class="ln-btn ln-btn-xs" data-iss-edit="${esc(i.id)}">수정</button></div>
     </li>`;
   }

@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="assets/yes-core-180.png">
 <link rel="manifest" href="manifest.webmanifest?v=20261213">
 <meta name="apple-mobile-web-app-title" content="예스코어 게시판">
-<link rel="stylesheet" href="style.css?v=20261213-8">
+<link rel="stylesheet" href="style.css?v=20261213-9">
 </head>
 <body>
 
@@ -789,9 +789,9 @@
           <button type="button" data-iss-priority="낮음" aria-pressed="false">낮음</button>
         </div>
       </div>
-      <label class="ln-fld"><span>다음행동</span><input id="iss-f-next" maxlength="200" placeholder="예: 예약 후 검사" autocomplete="off"></label>
+      <label class="ln-fld"><span>다음행동 <span class="ln-hint">줄바꿈·띄어쓰기 그대로 · **굵게**</span></span><textarea id="iss-f-next" rows="3" maxlength="1000" placeholder="예: 예약 후 검사 · 기기 재고 확인"></textarea></label>
       <label class="ln-fld"><span>관련금액</span><input id="iss-f-amount" inputmode="numeric" data-money placeholder="예: 30,000"></label>
-      <label class="ln-fld"><span>처리결과 <span class="ln-hint" id="iss-f-result-hint">(완료일 때 적습니다)</span></span><textarea id="iss-f-result" rows="2" maxlength="1000" placeholder="예: 개통완료"></textarea></label>
+      <label class="ln-fld"><span>처리결과 <span class="ln-hint" id="iss-f-result-hint">(완료일 때 적습니다)</span></span><textarea id="iss-f-result" rows="3" maxlength="1000" placeholder="예: 개통완료"></textarea></label>
       <p class="form-error" id="iss-form-error" hidden></p>
       <div class="ln-sheet-foot">
         <button type="button" class="ln-btn" data-iss-close>취소</button>
@@ -813,7 +813,7 @@
     </div>
     <form class="ln-form" id="issue-complete-form">
       <input type="hidden" id="iss-c-id">
-      <label class="ln-fld"><span>처리결과 (선택)</span><textarea id="iss-c-note" rows="3" maxlength="1000" placeholder="예: 개통완료"></textarea></label>
+      <label class="ln-fld"><span>처리결과 (선택) <span class="ln-hint">줄바꿈·띄어쓰기 그대로 · **굵게**</span></span><textarea id="iss-c-note" rows="3" maxlength="1000" placeholder="예: 개통완료"></textarea></label>
       <p class="form-error" id="iss-complete-error" hidden></p>
       <div class="ln-sheet-foot">
         <button type="button" class="ln-btn" data-iss-close>취소</button>
@@ -854,7 +854,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="demo.js?v=20261212-2"></script>
 <script src="monthly-view.js?v=20261213-4"></script>
-<script src="app.js?v=20261213-6"></script>
+<script src="app.js?v=20261213-7"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')

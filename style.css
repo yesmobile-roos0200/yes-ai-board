@@ -1222,8 +1222,10 @@ body.modal-open{overflow:hidden}
 .iss-when{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.9px;color:#757c8f;font-variant-numeric:tabular-nums;white-space:nowrap}
 .iss-when .iss-due{font-weight:700;color:#4e5464}
 .iss-amount{font-weight:700;color:#17694a}
-.iss-next{margin-top:6px;font-size:12.6px;color:#5f667a;line-height:1.5;word-break:break-word;overflow-wrap:anywhere}
+.iss-next{margin-top:6px;font-size:12.6px;color:#5f667a;line-height:1.55;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere}
 .iss-next::before{content:"→ ";color:#7c8496;font-weight:700}
+/* 2026-12-13: 카드 메모의 `**굵게**` — 카드 안에서 또렷이 구분되게 */
+.iss-next strong,.iss-result strong{font-weight:800;color:#1b1f2c}
 .iss-actions{display:flex;gap:6px;margin-top:9px}
 .iss-actions .ln-btn{background:#ffffff}
 
