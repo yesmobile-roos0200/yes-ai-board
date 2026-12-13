@@ -1294,7 +1294,7 @@ body.modal-open{overflow:hidden}
 /* 연도별 월 버튼 그리드 — `2026 | 12월 9 · 1월 11 …` 4열 (2026-12-13 종훈 님 고객일정 화면 캡처 기준)
    이번 달은 작은 점, 지금 보는 달은 네이비로 채운다. 0건인 달은 흐리게. */
 .iss-cal{margin:0 0 11px;padding:9px 9px 10px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);min-width:0;overflow:hidden}
-.iss-mgrid{display:flex;flex-direction:column;gap:6px}
+.iss-mgrid{display:flex;flex-direction:column;gap:6px;max-width:560px;margin:0 auto}
 .iss-myear{display:flex;align-items:center;gap:8px;min-width:0}
 .iss-myear-k{flex:0 0 34px;font-size:11.4px;font-weight:800;color:#8a90a1;font-variant-numeric:tabular-nums;letter-spacing:-.1px}
 .iss-myear-grid{flex:1 1 auto;min-width:0;max-width:520px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
