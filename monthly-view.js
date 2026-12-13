@@ -15,7 +15,7 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261213-2';
+  const VER = '20261213-3';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, todayEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
@@ -1152,8 +1152,10 @@
     if (explicit || !EXS.dirty) { const e = expenseSetValues_(); EXS.draft = {}; EXP_SET.forEach(f => { EXS.draft[f.field] = String(e.vals[f.field] || 0); }); EXS.dirty = false; }
   }
   function setRowHtml_(which, key, label, unit, value, disabled){
+    /* 지금 값도 화면에선 3,078,972 처럼 쉼표로 보여 준다(입력 중과 같은 모양) */
+    const shown = (value === '' || value === null || value === undefined) ? '' : (Number(String(value).replace(/[^0-9]/g, '')) || 0).toLocaleString('ko-KR');
     return '<label class="fixed-row"><span class="fixed-label">' + escapeHtml(label) + '</span><span class="fixed-value">' +
-      '<input class="in-money fixed-money set-money" data-set="' + which + '" data-set-field="' + escapeAttr(key) + '" aria-label="' + escapeAttr(label) + '" inputmode="numeric" autocomplete="off" placeholder="' + (unit === '대' ? '대수' : '금액') + '" value="' + escapeAttr(value) + '"' + (disabled ? ' disabled' : '') + '>' +
+      '<input class="in-money fixed-money set-money" data-set="' + which + '" data-set-field="' + escapeAttr(key) + '" aria-label="' + escapeAttr(label) + '" inputmode="numeric" autocomplete="off" placeholder="' + (unit === '대' ? '대수' : '금액') + '" value="' + escapeAttr(shown) + '"' + (disabled ? ' disabled' : '') + '>' +
       '<span>' + unit + '</span></span></label>';
   }
   function postpaidSetHtml_(mm){
