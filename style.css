@@ -1265,6 +1265,77 @@ body.modal-open{overflow:hidden}
   padding:0 10px;font-family:inherit;font-size:12.4px;color:var(--ink);
 }
 .iss-q:focus,.iss-month-pick:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(51,67,120,.14)}
+
+/* ---------- 2026-12-13 일정 월별 보기 (합의안) ---------- */
+/* `[목록 | 월별]` 전환 */
+.iss-viewtoggle{display:inline-flex;flex:none;border:1px solid var(--line);border-radius:9px;background:#ffffff;overflow:hidden}
+.iss-viewtoggle button{height:29px;padding:0 11px;border:0;background:none;font-family:inherit;font-size:12.4px;font-weight:700;color:#757c8f;cursor:pointer;letter-spacing:-.2px}
+.iss-viewtoggle button+button{border-left:1px solid var(--line)}
+.iss-viewtoggle button:hover{color:#334378}
+.iss-viewtoggle button.on{background:#e2e9f8;color:#2c3c70}
+
+/* 지연 배너 — 어느 보기든 맨 위 */
+.iss-latebar{display:flex;align-items:center;gap:7px;margin:0 0 9px;padding:8px 11px;background:#fdf0ef;border:1px solid #f4cfcc;border-radius:11px;min-width:0}
+.iss-latebar-k{flex:none;font-size:11px;font-weight:800;color:#ffffff;background:#b03a2e;border-radius:6px;padding:3px 7px;line-height:1.3}
+.iss-latebar-n{flex:none;font-size:14px;font-weight:800;color:#8f2a20;font-variant-numeric:tabular-nums}
+.iss-latebar-t{flex:1 1 auto;min-width:0;font-size:12.2px;color:#8a5a54;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iss-latebar .ln-btn{flex:none;height:29px;padding:0 10px;font-size:12px;font-weight:800;background:#ffffff;border-color:#e7c3bf;color:#8f2a20}
+.iss-latebar .ln-btn:hover{background:#fbe4e1;border-color:#dfaeaa}
+.iss-latebar.is-only{background:#fbe9e6;border-color:#efc0ba}
+
+/* 달 이동 바 — ‹ 2026년 12월 › · 그 달 건수 */
+.iss-monthnav{display:flex;align-items:center;gap:4px;margin:0 0 9px;padding:5px 6px;background:#f7f9fd;border:1px solid var(--line-soft);border-radius:11px;min-width:0}
+.iss-mnav-btn{flex:none;width:32px;height:30px;border:1px solid var(--line);border-radius:8px;background:#ffffff;font-family:inherit;font-size:16px;line-height:1;color:#334378;cursor:pointer;padding:0}
+.iss-mnav-btn:hover{background:#eef2fa;border-color:#c9d3e8}
+.iss-mnav-label{flex:1 1 auto;min-width:0;text-align:center;font-size:14px;font-weight:800;color:#1b1f2c;letter-spacing:-.3px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iss-mnav-n{flex:none;font-size:11.6px;font-weight:700;color:#666d80;font-variant-numeric:tabular-nums;padding:0 3px;white-space:nowrap}
+.iss-mnav-today{flex:none;height:30px!important;padding:0 9px;font-size:11.8px;font-weight:700;background:#ffffff}
+
+/* 한 달 달력 — 날짜 숫자 + 점(지연은 빨강), 누르면 그 날 묶음으로 내려간다 */
+.iss-cal{margin:0 0 11px;padding:7px 5px 5px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);min-width:0;overflow:hidden}
+.iss-cal-wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-bottom:1px}
+.iss-cal-wd span{text-align:center;font-size:10.8px;font-weight:700;color:#8a90a1;padding:2px 0}
+.iss-cal-wd span.is-sun{color:#b5707a}
+.iss-cal-wd span.is-sat{color:#5a7fae}
+.iss-cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-width:0}
+.iss-cal-d{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;height:44px;padding:4px 0 3px;border:0;background:none;border-radius:8px;font-family:inherit;color:#2c3242;cursor:default}
+.iss-cal-d.is-out{visibility:hidden}
+.iss-cal-d.has{cursor:pointer}
+.iss-cal-d.has:hover{background:#f3f6fb}
+.iss-cal-n{font-size:12.6px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;justify-content:center;min-width:21px;height:21px;border-radius:999px}
+.iss-cal-d.is-today .iss-cal-n{background:#334378;color:#ffffff}
+.iss-cal-dots{display:flex;align-items:center;gap:2px;height:5px}
+.iss-cal-dots i{display:block;width:4px;height:4px;border-radius:50%;background:#7f8db4}
+.iss-cal-dots i.is-late{background:#c0392b}
+.iss-cal-dots i.is-more{width:3px;height:3px;background:none;border:1px solid #a7b0c6}
+
+/* 월별 목록 — 날짜별 묶음 */
+.iss-mlist{min-width:0}
+.iss-mlist .ln-loading{list-style:none;padding:22px 4px;text-align:center;color:#7c8496;font-size:12.6px}
+.iss-daygroup{margin:0 0 14px;scroll-margin-top:76px}
+.iss-daygroup:last-child{margin-bottom:0}
+.iss-dayhead{display:flex;align-items:center;gap:6px;margin:0 0 6px;padding:0 2px;min-width:0}
+.iss-daydate{font-size:13.2px;font-weight:800;color:#1b1f2c;font-variant-numeric:tabular-nums;letter-spacing:-.2px}
+.iss-daywd{font-size:11.6px;font-weight:700;color:#7c8496}
+.iss-daytoday{font-size:10.6px;font-weight:800;color:#ffffff;background:#334378;border-radius:5px;padding:2px 6px;line-height:1.3}
+.iss-daylate{font-size:10.6px;font-weight:800;color:#b03a2e;background:#fdeceb;border-radius:5px;padding:2px 6px;line-height:1.3}
+.iss-dayn{margin-left:auto;font-size:11.4px;font-weight:700;color:#8a90a1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.iss-daygroup .ln-list{border-radius:12px}
+.iss-daygroup.is-nodate{margin-top:4px}
+.iss-daygroup.is-nodate .iss-daydate{color:#666d80}
+.iss-daygroup.is-flash .ln-list{box-shadow:0 0 0 2px rgba(51,67,120,.3)}
+
+@media (max-width:560px){
+  .iss-latebar-t{display:none}
+  .iss-monthnav{gap:3px;padding:4px 5px}
+  .iss-mnav-label{font-size:13.4px}
+  .iss-mnav-btn{width:30px}
+  .iss-cal{padding:6px 3px 4px}
+  .iss-cal-d{height:42px;gap:2px}
+  .iss-cal-n{font-size:12.2px;min-width:20px;height:20px}
+  .iss-dayhead{padding:0 12px;margin:0 0 6px}
+  .iss-daygroup .ln-list{border-radius:0}
+}
 .iss-cust{font-size:11px;font-weight:800;padding:3px 7px;border-radius:6px;background:#e8eefc;color:#2c3c70;white-space:nowrap;line-height:1.3}
 .iss-task{font-size:11px;font-weight:700;padding:3px 7px;border-radius:6px;background:#f2f5fb;color:#5a6377;white-space:nowrap;line-height:1.3}
 .iss-imp{font-size:11px;font-weight:800;padding:3px 7px;border-radius:6px;white-space:nowrap;line-height:1.3}

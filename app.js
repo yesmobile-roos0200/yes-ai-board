@@ -462,6 +462,9 @@
     issuesFilter: '전체',
     issuesMonth: '전체',   // 2026-12-10 #214 월별 필터 — 전체 · 이번 달 · 다음 달 · YYYY-MM
     issuesQ: '',          // 2026-12-10 #214 키워드 검색(고객·할 일·메모)
+    issuesView: null,     // 2026-12-13 월별 보기 합의안 — '목록' | '월별'(마지막 고른 보기를 기억)
+    issuesNavMonth: '',    // 2026-12-13 월별 보기에서 보고 있는 달(YYYY-MM, 기본 이번 달)
+    issuesLate: false,     // 2026-12-13 지연 배너 `먼저 보기` — 지연 건만 모아 보는 중
     issueQuick: null,     // 2026-12-10 빠른 한 줄 입력 미리보기 { due, customer, taskType, title, importance, dup }
     issueQuickDup: false, // 중복 후보 확인 대기
     archTab: 'core',      // core = 핵심 결산 · daily = 일일 브리핑·일일결산 · history = 완료 기록 (2026-12-01)
@@ -3853,6 +3856,150 @@
     const d = new Date(Number(m[1]), Number(m[2]) - 1 + n, 1);
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
   }
+
+  /* ---------- 2026-12-13 일정 월별 보기 (예스매장·종훈비서 합의안 · 종훈 님 승인) ----------
+     `[목록 | 월별]` 전환 · `‹ 2026년 12월 ›` 달 이동 + 그 달 건수 · 지연 배너 `먼저 보기` ·
+     원클릭 완료 후 `되돌리기` 토스트. DB(`issues`)·board-api는 그대로 — 화면만 바꾼다. */
+  const ISS_VIEW_KEY = 'yab_iss_view_v1';
+  function issViewGet() {
+    if (state.issuesView !== '목록' && state.issuesView !== '월별') {
+      let v = '';
+      try { v = localStorage.getItem(ISS_VIEW_KEY) || ''; } catch (e) { v = ''; }
+      state.issuesView = v === '목록' ? '목록' : '월별';   /* 처음 여는 날은 월별(이번 달)부터 */
+    }
+    return state.issuesView;
+  }
+  function issViewSet(v) {
+    state.issuesView = v === '목록' ? '목록' : '월별';
+    try { localStorage.setItem(ISS_VIEW_KEY, state.issuesView); } catch (e) { /* 저장 못 해도 화면은 바꾼다 */ }
+  }
+  function issueIsLate(i) {
+    if (!i || issueIsDone(i)) return false;
+    const n = issueDaysLeft(i);
+    return n != null && n < 0;
+  }
+  /* 분류 필터 — 목록·월별이 같은 기준을 쓰도록 한 곳에 둔다 */
+  function issuesFilterMatch(i) {
+    const f = state.issuesFilter || '전체';
+    if (f === '전체') return true;
+    const n = issueDaysLeft(i);
+    if (f === '오늘') return n === 0;
+    if (f === '7일 이내') return n != null && n >= 0 && n <= 7;
+    return i.category === f;
+  }
+  function issuePriorityIdx(i) {
+    const k = ISSUE_PRIORITIES.indexOf((i && i.priority) || '보통');
+    return k < 0 ? 1 : k;
+  }
+  const ISSUE_WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  function issueWeekday(ymd) {
+    const d = ymdDate(ymd);
+    return d ? ISSUE_WEEKDAYS[d.getDay()] : '';
+  }
+  function issueMonthLabel(ym) {
+    const m = String(ym || '').match(/^(\d{4})-(\d{2})$/);
+    return m ? `${m[1]}년 ${Number(m[2])}월` : '';
+  }
+  function issueNavMonth() {
+    if (!/^\d{4}-\d{2}$/.test(state.issuesNavMonth || '')) {
+      state.issuesNavMonth = (todayKstYmd() || '').slice(0, 7);
+    }
+    return state.issuesNavMonth;
+  }
+  /* 그 달(날짜 없는 건은 따로) 미완료 일정 수 — 검색·분류 필터와 무관한 달 전체 건수 */
+  function issueMonthCount(ym) {
+    return issueStore().list.filter((i) => !issueIsDone(i) && issueMonthOf(i) === ym).length;
+  }
+
+  /* 월 달력 — 날에 하나라도 있을 때 점 표시(지연은 빨강), 누르면 그 날 묶음으로 내려간다 */
+  function issueCalHtml(ym) {
+    const m = String(ym || '').match(/^(\d{4})-(\d{2})$/);
+    if (!m) return '';
+    const y = Number(m[1]);
+    const mo = Number(m[2]);
+    const lead = new Date(y, mo - 1, 1).getDay();
+    const days = new Date(y, mo, 0).getDate();
+    const byDay = new Map();
+    issueStore().list.forEach((i) => {
+      if (issueIsDone(i)) return;
+      const w = issueWhen(i);
+      if (!w || w.slice(0, 7) !== ym) return;
+      const key = w.slice(8, 10);
+      if (!byDay.has(key)) byDay.set(key, []);
+      byDay.get(key).push(i);
+    });
+    const today = todayKstYmd();
+    const cells = [];
+    for (let k = 0; k < lead; k += 1) cells.push('<span class="iss-cal-d is-out" aria-hidden="true"></span>');
+    for (let d = 1; d <= days; d += 1) {
+      const dd = pad(d);
+      const ymd = `${ym}-${dd}`;
+      const items = byDay.get(dd) || [];
+      const late = items.some(issueIsLate);
+      const dots = items.slice(0, 3).map((i) => `<i${issueIsLate(i) ? ' class="is-late"' : ''}></i>`).join('') +
+        (items.length > 3 ? '<i class="is-more"></i>' : '');
+      const cls = ['iss-cal-d'];
+      if (ymd === today) cls.push('is-today');
+      if (items.length) cls.push('has');
+      if (late) cls.push('has-late');
+      const label = `${d}일${items.length ? ` · ${items.length}건` : ''}`;
+      cells.push(`<button type="button" class="${cls.join(' ')}" data-iss-day="${ymd}" aria-label="${esc(label)}">
+        <span class="iss-cal-n">${d}</span>
+        <span class="iss-cal-dots" aria-hidden="true">${dots}</span>
+      </button>`);
+    }
+    const trail = (7 - ((lead + days) % 7)) % 7;
+    for (let k = 0; k < trail; k += 1) cells.push('<span class="iss-cal-d is-out" aria-hidden="true"></span>');
+    return `<div class="iss-cal-wd" aria-hidden="true">${ISSUE_WEEKDAYS.map((w) => `<span${w === '일' ? ' class="is-sun"' : w === '토' ? ' class="is-sat"' : ''}>${w}</span>`).join('')}</div>
+      <div class="iss-cal-grid">${cells.join('')}</div>`;
+  }
+
+  /* 월별 목록 — 그 달을 날짜별로 묶어서 보여 준다(날짜 없음은 맨 아래) */
+  function issueMonthListHtml(ym) {
+    const items = issueStore().list.filter((i) => !issueIsDone(i)
+      && issueMonthOf(i) === ym && issuesQMatch(i) && issuesFilterMatch(i));
+    const byDay = new Map();
+    items.forEach((i) => {
+      const w = issueWhen(i) || '';
+      if (!byDay.has(w)) byDay.set(w, []);
+      byDay.get(w).push(i);
+    });
+    const today = todayKstYmd();
+    const timeOf = (i) => (i.scheduled_at ? new Date(i.scheduled_at).getTime() : 0);
+    const sortDay = (a, b) => {
+      const ta = timeOf(a);
+      const tb = timeOf(b);
+      if (ta !== tb) return ta - tb;
+      if (issuePriorityIdx(a) !== issuePriorityIdx(b)) return issuePriorityIdx(a) - issuePriorityIdx(b);
+      return new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
+    };
+    const keys = Array.from(byDay.keys()).filter(Boolean).sort();
+    let shown = 0;
+    const blocks = keys.map((ymd) => {
+      const rows = [...byDay.get(ymd)].sort(sortDay);
+      shown += rows.length;
+      const d = ymdDate(ymd);
+      const isToday = ymd === today;
+      const lateN = rows.filter(issueIsLate).length;
+      return `<section class="iss-daygroup${isToday ? ' is-today' : ''}" id="iss-day-${esc(ymd)}">
+        <h3 class="iss-dayhead">
+          <span class="iss-daydate">${d ? `${d.getMonth() + 1}.${pad(d.getDate())}` : ymd}</span>
+          <span class="iss-daywd">${esc(issueWeekday(ymd))}</span>
+          ${isToday ? '<span class="iss-daytoday">오늘</span>' : ''}
+          ${lateN ? `<span class="iss-daylate">지연 ${lateN}</span>` : ''}
+          <span class="iss-dayn">${rows.length}건</span>
+        </h3>
+        <ul class="ln-list">${rows.map(issueItemHtml).join('')}</ul>
+      </section>`;
+    }).join('');
+    const noDate = (byDay.get('') || []).sort(sortDay);
+    shown += noDate.length;
+    const noDateHtml = noDate.length ? `<section class="iss-daygroup is-nodate" id="iss-day-none">
+        <h3 class="iss-dayhead"><span class="iss-daydate">날짜 없음</span><span class="iss-dayn">${noDate.length}건</span></h3>
+        <ul class="ln-list">${noDate.map(issueItemHtml).join('')}</ul>
+      </section>` : '';
+    return { html: blocks + noDateHtml, shown, dated: shown - noDate.length, noDate: noDate.length };
+  }
   function issuesMonthMatch(i) {
     const f = state.issuesMonth || '전체';
     if (f === '전체') return true;
@@ -3870,13 +4017,15 @@
 
   function issuesForFilter() {
     const active = issueStore().list.filter((i) => !issueIsDone(i));
-    const f = state.issuesFilter || '전체';
-    let list = active.filter((i) => issuesMonthMatch(i) && issuesQMatch(i));
-    if (f === '오늘') list = list.filter((i) => issueDaysLeft(i) === 0);
-    else if (f === '7일 이내') list = list.filter((i) => { const n = issueDaysLeft(i); return n != null && n >= 0 && n <= 7; });
-    else if (f !== '전체') list = list.filter((i) => i.category === f);
+    let list;
+    if (state.issuesLate) {
+      /* `먼저 보기` — 달·분류를 가리지 않고 지연된 미완료 건만 모은다(검색은 그 안에서) */
+      list = active.filter((i) => issueIsLate(i) && issuesQMatch(i));
+    } else {
+      list = active.filter((i) => issuesMonthMatch(i) && issuesQMatch(i) && issuesFilterMatch(i));
+    }
     const rank = (n) => (n == null ? 3 : n < 0 ? 0 : 1);
-    const pr = (i) => { const k = ISSUE_PRIORITIES.indexOf(i.priority || '보통'); return k < 0 ? 1 : k; };
+    const pr = issuePriorityIdx;
     return [...list].sort((a, b) => {
       const na = issueDaysLeft(a);
       const nb = issueDaysLeft(b);
@@ -4045,20 +4194,87 @@
       b.setAttribute('aria-pressed', String(on));
     });
 
-    const list = issuesForFilter();
+    const view = issViewGet();
+    $$('#iss-viewtoggle button').forEach((b) => {
+      const on = b.dataset.issView === view;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+
+    /* 지연 배너 — 어느 달·어느 보기를 보고 있든 지연된 미완료 건이 있으면 맨 위에 */
+    if (state.issuesLate && s.over === 0) state.issuesLate = false;
+    const lateBar = $('#iss-latebar');
+    if (lateBar) {
+      lateBar.hidden = !(s.over > 0 || state.issuesLate);
+      lateBar.classList.toggle('is-only', !!state.issuesLate);
+      const ln = $('#iss-latebar-n');
+      if (ln) ln.textContent = `${s.over}건`;
+      const lt = $('#iss-latebar-t');
+      if (lt) lt.textContent = state.issuesLate ? '지연된 일정만 보는 중' : '기한이 지난 미완료 일정';
+      const go = $('#iss-late-go');
+      if (go) go.textContent = state.issuesLate ? '전체 보기' : '먼저 보기';
+    }
+
     const ul = $('#iss-list');
-    ul.innerHTML = list.map(issueItemHtml).join('');
-    ul.hidden = list.length === 0;
-    $('#iss-empty').hidden = list.length > 0;
+    const ml = $('#iss-mlist');
+    const empty = $('#iss-empty');
+    const mempty = $('#iss-mempty');
+    const monRow = $('#iss-months');
+    const pick = $('#iss-month-pick');
+    const navRow = $('#iss-monthnav');
+    const cal = $('#iss-cal');
     const q = (state.issuesQ || '').trim();
-    const monKey = state.issuesMonth || '전체';
-    const monLabel = monKey === '전체' ? '' : (/^\d{4}-\d{2}$/.test(monKey) ? `${monKey.slice(0, 4)}-${monKey.slice(5, 7)}` : monKey);
-    const mon = monLabel ? ` · ${monLabel}` : '';
+    const stamp = state.issues && state.issues.at ? fmtFull(state.issues.at.toISOString()) : '';
     const foot = $('#iss-foot');
-    if (foot) {
-      foot.textContent = state.issues && state.issues.at
-        ? `기준 ${fmtFull(state.issues.at.toISOString())} · 보임 ${list.length}건${mon}${q ? ` · ‘${q}’ 검색` : ''} · 진행 ${s.active}건 · 완료 ${s.done}건`
-        : '';
+
+    if (view === '월별') {
+      /* 월별 — 이번 달(또는 마지막으로 보던 달)을 날짜별로 묶어 보여 주고,
+         `‹ ›`로 옮길 때마다 그 달 건수를 다시 센다. 목록 전용 필터 칩은 숨긴다. */
+      const ym = issueNavMonth();
+      if (monRow) monRow.hidden = true;
+      if (pick) pick.hidden = true;
+      if (navRow) navRow.hidden = false;
+      const total = issueMonthCount(ym);
+      const lab = $('#iss-mnav-label');
+      if (lab) lab.textContent = issueMonthLabel(ym);
+      const nEl = $('#iss-mnav-n');
+      if (nEl) nEl.textContent = `${total}건`;
+      const tBtn = $('#iss-mnav-today');
+      if (tBtn) tBtn.hidden = ym === (todayKstYmd() || '').slice(0, 7);
+      if (cal) { cal.hidden = false; cal.innerHTML = issueCalHtml(ym); }
+      const res = issueMonthListHtml(ym);
+      if (ml) { ml.innerHTML = res.html; ml.hidden = res.shown === 0; }
+      if (ul) { ul.innerHTML = ''; ul.hidden = true; }
+      if (empty) empty.hidden = true;
+      if (mempty) mempty.hidden = res.shown > 0;
+      if (foot) {
+        foot.textContent = stamp
+          ? `기준 ${stamp} · ${issueMonthLabel(ym)} · 보임 ${res.shown}건${res.noDate ? ` (날짜 없음 ${res.noDate}건 포함)` : ''}${q ? ` · ‘${q}’ 검색` : ''} · 진행 ${s.active}건 · 완료 ${s.done}건`
+          : '';
+      }
+    } else {
+      if (monRow) monRow.hidden = false;
+      if (pick) pick.hidden = false;
+      if (navRow) navRow.hidden = true;
+      if (cal) { cal.hidden = true; cal.innerHTML = ''; }
+      const list = issuesForFilter();
+      if (ul) { ul.innerHTML = list.map(issueItemHtml).join(''); ul.hidden = list.length === 0; }
+      if (ml) { ml.innerHTML = ''; ml.hidden = true; }
+      if (empty) {
+        empty.hidden = list.length > 0;
+        empty.innerHTML = state.issuesLate
+          ? '지연된 일정이 없습니다.'
+          : '진행 중인 일정이 없습니다. <b>+ 등록</b>으로 첫 일정을 넣어 보세요.';
+      }
+      if (mempty) mempty.hidden = true;
+      const monKey = state.issuesMonth || '전체';
+      const monLabel = monKey === '전체' ? '' : (/^\d{4}-\d{2}$/.test(monKey) ? `${monKey.slice(0, 4)}-${monKey.slice(5, 7)}` : monKey);
+      const mon = state.issuesLate ? ' · 지연만 보기' : (monLabel ? ` · ${monLabel}` : '');
+      if (foot) {
+        foot.textContent = stamp
+          ? `기준 ${stamp} · 보임 ${list.length}건${mon}${q ? ` · ‘${q}’ 검색` : ''} · 진행 ${s.active}건 · 완료 ${s.done}건`
+          : '';
+      }
     }
     renderIssueHistory();
   }
@@ -4066,18 +4282,26 @@
   async function loadIssues(force, keepView) {
     if (!keepView) showView('issues');
     if (state.issues && !force && !state.issuesDirty) { renderIssues(); return; }
-    if (!state.issues) {
-      $('#iss-list').innerHTML = '<li class="ln-loading">불러오는 중…</li>';
-      $('#iss-list').hidden = false;
-      $('#iss-empty').hidden = true;
-    }
+    /* 불러오는 중·오류 줄은 지금 보이는 보기(목록/월별) 안에 띄운다 (2026-12-13) */
+    const loadingBox = () => (issViewGet() === '월별' ? $('#iss-mlist') : $('#iss-list'));
+    const showLoading = (html) => {
+      const box = loadingBox();
+      if (!box) return;
+      box.innerHTML = html;
+      box.hidden = false;
+      const other = issViewGet() === '월별' ? $('#iss-list') : $('#iss-mlist');
+      if (other) other.hidden = true;
+      const emp = issViewGet() === '월별' ? $('#iss-mempty') : $('#iss-empty');
+      if (emp) emp.hidden = true;
+    };
+    if (!state.issues) showLoading('<div class="ln-loading">불러오는 중…</div>');
     const { data, error } = await db.from('issues').select('*').order('created_at', { ascending: false });
     if (error) {
       if (isAuthError(error)) return forceLogin();
       const msg = (error.code === '42501' || error.code === 'PGRST301')
         ? '일정 데이터에 접근할 권한이 없습니다. (Supabase RLS)'
         : (error.message || String(error));
-      $('#iss-list').innerHTML = `<li class="ln-loading">일정을 불러오지 못했습니다: ${esc(msg)}</li>`;
+      showLoading(`<div class="ln-loading">일정을 불러오지 못했습니다: ${esc(msg)}</div>`);
       return;
     }
     state.issues = { list: data || [], at: new Date() };
@@ -4195,6 +4419,9 @@
       }
       closeModal('#issue-form-modal');
       state.issueFormId = null;
+      /* 월별로 보고 있었으면 저장한 일정의 달로 이동 — 저장했는데 안 보이는 일을 막는다 (2026-12-13) */
+      const jumpYmd = payload.scheduled_at ? kstYmd(payload.scheduled_at) : payload.due_date;
+      if (issViewGet() === '월별' && jumpYmd) state.issuesNavMonth = jumpYmd.slice(0, 7);
       state.issuesDirty = true;
       await loadIssues(true, true); /* 화면은 그대로 둔다 — 결산·자료실 › 완료 기록에서 수정할 수도 있다 (2026-11-28) */
     } catch (err) {
@@ -4401,6 +4628,8 @@
       const { error } = await db.from('issues').insert(payload);
       if (error) throw error;
       toast(`넣었어: ${d.title} (${fmtMd(d.due)})`);
+      /* 월별로 보고 있었으면 방금 넣은 달로 데려간다 — 넣어도 안 보이는 일이 없게 (2026-12-13) */
+      if (issViewGet() === '월별' && d.due) state.issuesNavMonth = d.due.slice(0, 7);
       input.value = '';
       state.issueQuickDup = false;
       state.issueQuick = null;
@@ -4416,10 +4645,16 @@
     }
   }
 
-  /* 원클릭 완료 — 기한 지난 필수 건을 목록에서 바로 끝낸다(메모는 수정에서). */
+  /* 원클릭 완료 — 목록에서 바로 끝낸다(메모는 수정에서).
+     2026-12-13 합의안: 실수로 눌렀을 때를 위해 6초 동안 `되돌리기` 토스트를 띄운다 — 누르면 원래 상태로 되돌린다. */
   async function fastCompleteIssue(id) {
     const i = issueById(id);
     if (!i) return;
+    const prev = {
+      status: i.status || '대기',
+      is_active: i.is_active !== false,
+      completed_at: i.completed_at || null
+    };
     try {
       const { error } = await db.from('issues').update({
         status: ISSUE_DONE,
@@ -4427,9 +4662,18 @@
         completed_at: new Date().toISOString()
       }).eq('id', id);
       if (error) throw error;
-      toast(`완료: ${String(i.title || '').slice(0, 30)}`);
       state.issuesDirty = true;
       await loadIssues(true, true);
+      toastUndo(`완료: ${String(i.title || '').slice(0, 30)}`, async () => {
+        const { error: undoErr } = await db.from('issues').update({
+          status: prev.status,
+          is_active: prev.is_active,
+          completed_at: prev.completed_at
+        }).eq('id', id);
+        if (undoErr) throw undoErr;
+        state.issuesDirty = true;
+        await loadIssues(true, true);
+      }, 6000);
     } catch (err) {
       toast('완료 처리 실패: ' + lineDbError(err));
     }
@@ -4445,6 +4689,41 @@
         const cancelQ = e.target.closest('[data-iss-qi-cancel]');
         if (cancelQ) { state.issueQuickDup = false; renderIssueQuick(); return; }
         if (e.target.closest('#iss-qi-go')) { submitIssueQuick(false); return; }
+        /* 2026-12-13 월별 보기 — `[목록 | 월별]` 전환 · 달 이동 · 달력 날짜 눌러 내려가기 · 지연 `먼저 보기` */
+        const vw = e.target.closest('[data-iss-view]');
+        if (vw) {
+          issViewSet(vw.dataset.issView);
+          if (state.issuesView === '월별') state.issuesLate = false; /* 월별은 달 단위로 보므로 지연만 보기 해제 */
+          renderIssues();
+          return;
+        }
+        const mnav = e.target.closest('[data-iss-mnav]');
+        if (mnav) {
+          state.issuesNavMonth = monthShift(issueNavMonth(), Number(mnav.dataset.issMnav) || 0);
+          renderIssues();
+          return;
+        }
+        if (e.target.closest('#iss-mnav-today')) {
+          state.issuesNavMonth = (todayKstYmd() || '').slice(0, 7);
+          renderIssues();
+          return;
+        }
+        const dayBtn = e.target.closest('[data-iss-day]');
+        if (dayBtn) {
+          const target = document.getElementById(`iss-day-${dayBtn.dataset.issDay}`);
+          if (target) {
+            target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            target.classList.add('is-flash');
+            setTimeout(() => target.classList.remove('is-flash'), 1400);
+          }
+          return;
+        }
+        if (e.target.closest('#iss-late-go')) {
+          state.issuesLate = !state.issuesLate;
+          if (state.issuesLate) issViewSet('목록');
+          renderIssues();
+          return;
+        }
         const mon = e.target.closest('[data-iss-month]');
         if (mon) {
           state.issuesMonth = mon.dataset.issMonth;
@@ -4585,7 +4864,7 @@
         </div>
       </div>`;
   }
-  function toastUndo(msg, undoFn) {
+  function toastUndo(msg, undoFn, ms) {
     const el = $('#toast');
     el.innerHTML = `<span>${esc(msg)}</span> <button type="button" class="toast-undo">되돌리기</button>`;
     el.hidden = false;
@@ -4597,7 +4876,8 @@
       try { await undoFn(); el.textContent = '되돌렸습니다.'; } catch (err) { el.textContent = '되돌리지 못했습니다: ' + (err.message || ''); }
       toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
     }, { once: true });
-    toastTimer = setTimeout(() => { el.hidden = true; }, 7000);
+    const hold = Number(ms) > 0 ? Number(ms) : 7000;
+    toastTimer = setTimeout(() => { el.hidden = true; }, hold);
   }
   function findPostForDecide(pid) {
     if (state.post && state.post.id === pid) return { post: state.post, comments: state.comments || [] };

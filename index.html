@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="assets/yes-core-180.png">
 <link rel="manifest" href="manifest.webmanifest?v=20261213">
 <meta name="apple-mobile-web-app-title" content="예스코어 게시판">
-<link rel="stylesheet" href="style.css?v=20261213-1">
+<link rel="stylesheet" href="style.css?v=20261213-4">
 </head>
 <body>
 
@@ -361,6 +361,14 @@
         </div>
       </section>
 
+      <!-- 2026-12-13 월별 보기 합의안: 지연된 미완료 일정은 어느 보기에서나 맨 위에 배너 + `먼저 보기` -->
+      <div class="iss-latebar" id="iss-latebar" hidden>
+        <span class="iss-latebar-k">지연</span>
+        <b class="iss-latebar-n" id="iss-latebar-n">0건</b>
+        <span class="iss-latebar-t" id="iss-latebar-t">기한이 지난 일정이 있어</span>
+        <button type="button" class="ln-btn" id="iss-late-go">먼저 보기</button>
+      </div>
+
       <!-- 2026-12-10 #214 종훈 님 승인: 빠른 한 줄 입력 — "12/15 김OO 요금제 변경" → 날짜·고객·종류로 나눠 미리보기 후 저장 -->
       <div class="iss-quickbar">
         <div class="iss-qi-row">
@@ -375,12 +383,24 @@
         <div class="iss-qi-preview" id="iss-qi-preview" hidden></div>
       </div>
 
-      <!-- 2026-12-10 #214: 월별 필터 · 검색 (날짜·지연 계산은 모두 KST 기준) -->
+      <!-- 2026-12-13 월별 보기 합의안: `[목록 | 월별]` 전환 + 달 이동 바(‹ 2026년 12월 › · 그 달 건수) -->
       <div class="iss-monthbar">
+        <div class="iss-viewtoggle" id="iss-viewtoggle" role="group" aria-label="일정 보기 방식">
+          <button type="button" data-iss-view="목록" aria-pressed="true">목록</button>
+          <button type="button" data-iss-view="월별" aria-pressed="false">월별</button>
+        </div>
         <div class="ln-filters" id="iss-months" role="group" aria-label="월별 필터"></div>
         <input type="month" id="iss-month-pick" class="iss-month-pick" aria-label="달 고르기">
         <input type="search" id="iss-q" class="iss-q" autocomplete="off" placeholder="고객·할 일 검색" aria-label="일정 검색">
       </div>
+      <div class="iss-monthnav" id="iss-monthnav" hidden>
+        <button type="button" class="iss-mnav-btn" data-iss-mnav="-1" aria-label="이전 달">‹</button>
+        <b class="iss-mnav-label" id="iss-mnav-label">2026년 12월</b>
+        <button type="button" class="iss-mnav-btn" data-iss-mnav="1" aria-label="다음 달">›</button>
+        <span class="iss-mnav-n" id="iss-mnav-n">0건</span>
+        <button type="button" class="ln-btn iss-mnav-today" id="iss-mnav-today" hidden>이번 달</button>
+      </div>
+      <div class="iss-cal" id="iss-cal" hidden></div>
 
       <div class="iss-quick">
         <span class="iss-quick-k">빠른 등록</span>
@@ -392,7 +412,9 @@
       </div>
 
       <ul class="ln-list" id="iss-list"></ul>
+      <div class="iss-mlist" id="iss-mlist" hidden></div>
       <div class="ln-empty" id="iss-empty" hidden>진행 중인 일정이 없습니다. <b>+ 등록</b>으로 첫 일정을 넣어 보세요.</div>
+      <div class="ln-empty" id="iss-mempty" hidden>이 달에는 일정이 없습니다. <b>‹ ›</b>로 다른 달을 보거나 <b>+ 일정</b>으로 넣어 보세요.</div>
       <p class="ln-foot" id="iss-foot"></p>
     </div>
 
@@ -831,7 +853,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="demo.js?v=20261212-1"></script>
 <script src="monthly-view.js?v=20261213-3"></script>
-<script src="app.js?v=20261212-2"></script>
+<script src="app.js?v=20261213-4"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')
