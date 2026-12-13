@@ -4079,6 +4079,16 @@
     return esc(s).replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
   }
 
+  /* 메모 칸은 쓴 만큼 늘어난다(3줄~최대 320px) — 긴 고객일정이 칸 안에서 잘려 보이지 않게 (2026-12-13) */
+  function fitIssueMemo() {
+    ['#iss-f-next', '#iss-f-result'].forEach((sel) => {
+      const el = $(sel);
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = Math.min(el.scrollHeight, 320) + 'px';
+    });
+  }
+
   function issueItemHtml(i) {
     const n = issueDaysLeft(i);
     const cls = n == null ? '' : ddayClass(n);
@@ -4407,7 +4417,7 @@
     showIssueFormError('');
     syncIssueFormUi();
     openModal('#issue-form-modal');
-    setTimeout(() => { const el = $('#iss-f-title'); if (el) el.focus(); }, 80);
+    setTimeout(() => { fitIssueMemo(); const el = $('#iss-f-title'); if (el) el.focus(); }, 80);
   }
 
   async function submitIssueForm(e) {
@@ -4817,6 +4827,9 @@
 
     const formModal = $('#issue-form-modal');
     if (formModal) {
+      formModal.addEventListener('input', (e) => {
+        if (e.target && (e.target.id === 'iss-f-next' || e.target.id === 'iss-f-result')) fitIssueMemo();
+      });
       formModal.addEventListener('click', (e) => {
         if (e.target.closest('[data-iss-close]') || e.target === formModal) {
           closeModal('#issue-form-modal');
