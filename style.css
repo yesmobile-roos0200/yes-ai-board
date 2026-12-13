@@ -1,4 +1,4 @@
-/* 예스AI 공용 게시판 — S27 네이비 테마 (2026-11-29)
+/* 예스코어 공용 게시판 — S27 네이비 테마 (2026-11-29)
    갤럭시 S27 네이비 월페이퍼 톤 · 진한 통바 없이 밝은 바탕 + 연한 아이스 네이비 칩
    쿨 미스트 바탕 #f4f6fa · 흰 카드 #ffffff · 얇은 선 #e3e7f0 · 쿨잉크 글씨 #1b1f2c
    포인트 = 차분한 S27 네이비 #334378 (연한 틴트 #edf1fa / 활성 칩 #e2e9f8) · 보조 그린 #17694a (#e8f4ee) */
@@ -46,7 +46,7 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 }
 .brand{display:flex;align-items:center;gap:8px;min-width:0;color:#1b1f2c;text-decoration:none;flex:none}
 .brand:hover{text-decoration:none}
-/* 2026-12-01: 브랜드 로고 리뉴얼 — 종훈 님이 직접 보낸 로고: 네이비 휴대폰 라인 + '예스ai' 워드마크, 투명 배경 PNG 369×128 (?v=20261201-5) */
+/* YES CORE — 스마트폰 C 심볼과 워드마크 */
 .brand-logo{display:block;height:32px;width:auto;max-width:100%;flex:none}
 .brand-logo-lg{height:46px;margin:0 auto}
 /* 가로 꽉 찬 통합검색 — 헤더 바로 아래 한 줄 (2026-11-28) */
@@ -782,7 +782,8 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
   /* 헤더: [예] 예스AI · + 글쓰기 · ☰ (2026-11-28 펨코 스타일 — 검색은 아래 한 줄로 분리) */
   .topbar-inner{padding:8px 12px;gap:8px}
   .brand{gap:6px}
-  .brand-logo{height:28px}
+  .brand .brand-logo{height:clamp(20px,7.2vw,28px)}
+  .login-head .brand-logo-lg{height:auto;width:min(100%,188px)}
   .top-search-strip{padding:7px 12px}
   .top-search{max-width:none}
   .top-search input{height:36px;font-size:13.6px;padding:0 40px 0 11px}

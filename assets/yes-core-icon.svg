@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-74.5 -44.5 360 360" width="360" height="360">
+<title>YES CORE</title>
+<rect x="-74.5" y="-44.5" width="360" height="360" fill="white"/>
+<g fill="#01113c">
+  <path d="M211 95H187V45Q187 24 166 24H45Q24 24 24 45V226Q24 247 45 247H166Q187 247 187 226V191H211V226A45 45 0 0 1 166 271H45A45 45 0 0 1 0 226V45A45 45 0 0 1 45 0H166A45 45 0 0 1 211 45Z"/>
+  <rect x="76" y="33" width="59" height="13" rx="6.5"/>
+  <circle cx="105.5" cy="135.5" r="34" fill="#005dff"/>
+</g>
+</svg>
