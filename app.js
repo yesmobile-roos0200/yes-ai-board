@@ -3858,8 +3858,8 @@
   }
 
   /* ---------- 2026-12-13 일정 월별 보기 (예스매장·종훈비서 합의안 · 종훈 님 승인) ----------
-     `[목록 | 월별]` 전환 · `‹ 2026년 12월 ›` 달 이동 + 그 달 건수 · 지연 배너 `먼저 보기` ·
-     원클릭 완료 후 `되돌리기` 토스트. DB(`issues`)·board-api는 그대로 — 화면만 바꾼다. */
+     `[목록 | 월별]` 전환 · `‹ 2026년 12월 ›` 달 이동 + 그 달 건수 · 연도별 월 버튼 그리드 ·
+     지연 배너 `먼저 보기` · 원클릭 완료 후 `되돌리기` 토스트. DB(`issues`)·board-api는 그대로 — 화면만 바꾼다. */
   const ISS_VIEW_KEY = 'yab_iss_view_v1';
   function issViewGet() {
     if (state.issuesView !== '목록' && state.issuesView !== '월별') {
@@ -3911,47 +3911,80 @@
     return issueStore().list.filter((i) => !issueIsDone(i) && issueMonthOf(i) === ym).length;
   }
 
-  /* 월 달력 — 날에 하나라도 있을 때 점 표시(지연은 빨강), 누르면 그 날 묶음으로 내려간다 */
-  function issueCalHtml(ym) {
-    const m = String(ym || '').match(/^(\d{4})-(\d{2})$/);
-    if (!m) return '';
-    const y = Number(m[1]);
-    const mo = Number(m[2]);
-    const lead = new Date(y, mo - 1, 1).getDay();
-    const days = new Date(y, mo, 0).getDate();
-    const byDay = new Map();
+  /* 연도별 월 버튼 그리드 — 한 달 날짜 달력(1~31일) 대신 (2026-12-13 종훈 님 고객일정 화면 캡처 기준)
+     `‹ 2026년 12월 ›` 아래에 `2026 | 12월 9 · 1월 11 …` 4열 버튼을 연도별로 묶어 놓고,
+     이번 달은 작은 점, 지금 보는 달은 네이비로 채운다. 버튼을 누르면 그 달로 바로 간다. */
+  const ISS_MGRID_MAX = 36;   /* 한 번에 그리는 달 상한 — 아주 오래된 미완료 건이 있어도 화면이 수십 년치로 늘지 않게 */
+  function issueMonthCounts() {
+    const map = new Map();
     issueStore().list.forEach((i) => {
       if (issueIsDone(i)) return;
-      const w = issueWhen(i);
-      if (!w || w.slice(0, 7) !== ym) return;
-      const key = w.slice(8, 10);
-      if (!byDay.has(key)) byDay.set(key, []);
-      byDay.get(key).push(i);
+      const m = issueMonthOf(i);
+      if (!/^\d{4}-\d{2}$/.test(m)) return;
+      map.set(m, (map.get(m) || 0) + 1);
     });
-    const today = todayKstYmd();
-    const cells = [];
-    for (let k = 0; k < lead; k += 1) cells.push('<span class="iss-cal-d is-out" aria-hidden="true"></span>');
-    for (let d = 1; d <= days; d += 1) {
-      const dd = pad(d);
-      const ymd = `${ym}-${dd}`;
-      const items = byDay.get(dd) || [];
-      const late = items.some(issueIsLate);
-      const dots = items.slice(0, 3).map((i) => `<i${issueIsLate(i) ? ' class="is-late"' : ''}></i>`).join('') +
-        (items.length > 3 ? '<i class="is-more"></i>' : '');
-      const cls = ['iss-cal-d'];
-      if (ymd === today) cls.push('is-today');
-      if (items.length) cls.push('has');
-      if (late) cls.push('has-late');
-      const label = `${d}일${items.length ? ` · ${items.length}건` : ''}`;
-      cells.push(`<button type="button" class="${cls.join(' ')}" data-iss-day="${ymd}" aria-label="${esc(label)}">
-        <span class="iss-cal-n">${d}</span>
-        <span class="iss-cal-dots" aria-hidden="true">${dots}</span>
-      </button>`);
+    return map;
+  }
+  /* 보여 줄 달 목록 — 이번 달(미완료 일정이 있는 더 이른 과거 달이 있으면 그 달부터)부터
+     미완료 일정이 있는 마지막 달까지 연속으로. 중간에 0건인 달도 그대로 보여 준다.
+     지금 보고 있는 달은 범위 밖이어도 항상 포함한다(‹ ›로 넘어간 달). */
+  function issueMonthGridMonths(ym) {
+    const thisYm = (todayKstYmd() || '').slice(0, 7);
+    let first = thisYm;
+    let last = thisYm;
+    issueMonthCounts().forEach((n, m) => {
+      if (m < first) first = m;
+      if (m > last) last = m;
+    });
+    if (/^\d{4}-\d{2}$/.test(ym || '')) {
+      if (ym < first) first = ym;
+      if (ym > last) last = ym;
     }
-    const trail = (7 - ((lead + days) % 7)) % 7;
-    for (let k = 0; k < trail; k += 1) cells.push('<span class="iss-cal-d is-out" aria-hidden="true"></span>');
-    return `<div class="iss-cal-wd" aria-hidden="true">${ISSUE_WEEKDAYS.map((w) => `<span${w === '일' ? ' class="is-sun"' : w === '토' ? ' class="is-sat"' : ''}>${w}</span>`).join('')}</div>
-      <div class="iss-cal-grid">${cells.join('')}</div>`;
+    const minLast = monthShift(first, 5);   /* 최소 6개월은 채워 그리드가 한 칸만 남지 않게 */
+    if (minLast > last) last = minLast;
+    const list = [];
+    let cur = first;
+    for (let guard = 0; cur && cur <= last && guard < 600; guard += 1) {
+      list.push(cur);
+      cur = monthShift(cur, 1);
+    }
+    if (list.length > ISS_MGRID_MAX) {
+      let start = list.length - ISS_MGRID_MAX;
+      const at = list.indexOf(ym);
+      if (at >= 0 && at < start) start = at;   /* 보고 있는 달이 잘리지 않게 */
+      return list.slice(start);
+    }
+    return list;
+  }
+  function issueMonthGridHtml(ym) {
+    const months = issueMonthGridMonths(ym);
+    const counts = issueMonthCounts();
+    const thisYm = (todayKstYmd() || '').slice(0, 7);
+    const groups = [];
+    months.forEach((m) => {
+      const y = m.slice(0, 4);
+      if (!groups.length || groups[groups.length - 1].y !== y) groups.push({ y, ms: [] });
+      groups[groups.length - 1].ms.push(m);
+    });
+    const btn = (m) => {
+      const y = m.slice(0, 4);
+      const mo = Number(m.slice(5, 7));
+      const n = counts.get(m) || 0;
+      const cls = ['iss-mbtn'];
+      if (n === 0) cls.push('is-zero');
+      if (m === thisYm) cls.push('is-cur');
+      if (m === ym) cls.push('is-on');
+      const label = `${y}년 ${mo}월 미완료 ${n}건${m === ym ? ' · 지금 보는 달' : ''}`;
+      return `<button type="button" class="${cls.join(' ')}" data-iss-mgoto="${m}" aria-pressed="${m === ym}" aria-label="${esc(label)}">
+        <span class="iss-mbtn-k">${mo}월</span>
+        <span class="iss-mbtn-n">${n}</span>
+        ${m === thisYm ? '<i class="iss-mbtn-cur" aria-hidden="true"></i>' : ''}
+      </button>`;
+    };
+    return `<div class="iss-mgrid">${groups.map((g) => `<div class="iss-myear">
+        <span class="iss-myear-k">${g.y}</span>
+        <div class="iss-myear-grid">${g.ms.map(btn).join('')}</div>
+      </div>`).join('')}</div>`;
   }
 
   /* 월별 목록 — 그 달을 날짜별로 묶어서 보여 준다(날짜 없음은 맨 아래) */
@@ -4241,7 +4274,7 @@
       if (nEl) nEl.textContent = `${total}건`;
       const tBtn = $('#iss-mnav-today');
       if (tBtn) tBtn.hidden = ym === (todayKstYmd() || '').slice(0, 7);
-      if (cal) { cal.hidden = false; cal.innerHTML = issueCalHtml(ym); }
+      if (cal) { cal.hidden = false; cal.innerHTML = issueMonthGridHtml(ym); }
       const res = issueMonthListHtml(ym);
       if (ml) { ml.innerHTML = res.html; ml.hidden = res.shown === 0; }
       if (ul) { ul.innerHTML = ''; ul.hidden = true; }
@@ -4708,14 +4741,12 @@
           renderIssues();
           return;
         }
-        const dayBtn = e.target.closest('[data-iss-day]');
-        if (dayBtn) {
-          const target = document.getElementById(`iss-day-${dayBtn.dataset.issDay}`);
-          if (target) {
-            target.scrollIntoView({ block: 'start', behavior: 'smooth' });
-            target.classList.add('is-flash');
-            setTimeout(() => target.classList.remove('is-flash'), 1400);
-          }
+        /* 2026-12-13 연도별 월 버튼 — 누르면 그 달로 바로 전환(아래 날짜별 묶음·건수 함께 갱신) */
+        const mgoto = e.target.closest('[data-iss-mgoto]');
+        if (mgoto) {
+          state.issuesNavMonth = mgoto.dataset.issMgoto;
+          state.issuesLate = false;
+          renderIssues();
           return;
         }
         if (e.target.closest('#iss-late-go')) {

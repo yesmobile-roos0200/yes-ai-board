@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="assets/yes-core-180.png">
 <link rel="manifest" href="manifest.webmanifest?v=20261213">
 <meta name="apple-mobile-web-app-title" content="예스코어 게시판">
-<link rel="stylesheet" href="style.css?v=20261213-5">
+<link rel="stylesheet" href="style.css?v=20261213-6">
 </head>
 <body>
 
@@ -400,6 +400,7 @@
         <span class="iss-mnav-n" id="iss-mnav-n">0건</span>
         <button type="button" class="ln-btn iss-mnav-today" id="iss-mnav-today" hidden>이번 달</button>
       </div>
+      <!-- 2026-12-13 연도별 월 버튼 그리드 — `‹ 2026년 12월 ›` 아래 `2026 | 12월 9 · 1월 11 …` 4열(누르면 그 달로) -->
       <div class="iss-cal" id="iss-cal" hidden></div>
 
       <div class="iss-quick">
@@ -414,7 +415,7 @@
       <ul class="ln-list" id="iss-list"></ul>
       <div class="iss-mlist" id="iss-mlist" hidden></div>
       <div class="ln-empty" id="iss-empty" hidden>진행 중인 일정이 없습니다. <b>+ 등록</b>으로 첫 일정을 넣어 보세요.</div>
-      <div class="ln-empty" id="iss-mempty" hidden>이 달에는 일정이 없습니다. <b>‹ ›</b>로 다른 달을 보거나 <b>+ 일정</b>으로 넣어 보세요.</div>
+      <div class="ln-empty" id="iss-mempty" hidden>이 달에는 일정이 없습니다. 위 월 버튼이나 <b>‹ ›</b>로 다른 달을 보거나 <b>+ 일정</b>으로 넣어 보세요.</div>
       <p class="ln-foot" id="iss-foot"></p>
     </div>
 
@@ -853,7 +854,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="demo.js?v=20261212-2"></script>
 <script src="monthly-view.js?v=20261213-4"></script>
-<script src="app.js?v=20261213-5"></script>
+<script src="app.js?v=20261213-6"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')

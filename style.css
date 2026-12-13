@@ -1291,23 +1291,25 @@ body.modal-open{overflow:hidden}
 .iss-mnav-n{flex:none;font-size:11.6px;font-weight:700;color:#666d80;font-variant-numeric:tabular-nums;padding:0 3px;white-space:nowrap}
 .iss-mnav-today{flex:none;height:30px!important;padding:0 9px;font-size:11.8px;font-weight:700;background:#ffffff}
 
-/* 한 달 달력 — 날짜 숫자 + 점(지연은 빨강), 누르면 그 날 묶음으로 내려간다 */
-.iss-cal{margin:0 0 11px;padding:7px 5px 5px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);min-width:0;overflow:hidden}
-.iss-cal-wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-bottom:1px}
-.iss-cal-wd span{text-align:center;font-size:10.8px;font-weight:700;color:#8a90a1;padding:2px 0}
-.iss-cal-wd span.is-sun{color:#b5707a}
-.iss-cal-wd span.is-sat{color:#5a7fae}
-.iss-cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-width:0}
-.iss-cal-d{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;height:44px;padding:4px 0 3px;border:0;background:none;border-radius:8px;font-family:inherit;color:#2c3242;cursor:default}
-.iss-cal-d.is-out{visibility:hidden}
-.iss-cal-d.has{cursor:pointer}
-.iss-cal-d.has:hover{background:#f3f6fb}
-.iss-cal-n{font-size:12.6px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;justify-content:center;min-width:21px;height:21px;border-radius:999px}
-.iss-cal-d.is-today .iss-cal-n{background:#334378;color:#ffffff}
-.iss-cal-dots{display:flex;align-items:center;gap:2px;height:5px}
-.iss-cal-dots i{display:block;width:4px;height:4px;border-radius:50%;background:#7f8db4}
-.iss-cal-dots i.is-late{background:#c0392b}
-.iss-cal-dots i.is-more{width:3px;height:3px;background:none;border:1px solid #a7b0c6}
+/* 연도별 월 버튼 그리드 — `2026 | 12월 9 · 1월 11 …` 4열 (2026-12-13 종훈 님 고객일정 화면 캡처 기준)
+   이번 달은 작은 점, 지금 보는 달은 네이비로 채운다. 0건인 달은 흐리게. */
+.iss-cal{margin:0 0 11px;padding:9px 9px 10px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);min-width:0;overflow:hidden}
+.iss-mgrid{display:flex;flex-direction:column;gap:6px}
+.iss-myear{display:flex;align-items:center;gap:8px;min-width:0}
+.iss-myear-k{flex:0 0 34px;font-size:11.4px;font-weight:800;color:#8a90a1;font-variant-numeric:tabular-nums;letter-spacing:-.1px}
+.iss-myear-grid{flex:1 1 auto;min-width:0;max-width:520px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.iss-mbtn{position:relative;display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;height:34px;padding:0 4px;border:1px solid var(--line);border-radius:9px;background:#ffffff;font-family:inherit;color:#2c3242;cursor:pointer;letter-spacing:-.2px;transition:background .12s,border-color .12s,color .12s}
+.iss-mbtn:hover{background:#f3f6fb;border-color:#c9d3e8;color:#334378}
+.iss-mbtn-k{font-size:12.4px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.iss-mbtn-n{font-size:11.6px;font-weight:700;color:#7c8496;font-variant-numeric:tabular-nums;white-space:nowrap}
+.iss-mbtn.is-zero{border-color:var(--line-soft)}
+.iss-mbtn.is-zero .iss-mbtn-k{color:#a8aebd}
+.iss-mbtn.is-zero .iss-mbtn-n{color:#bcc1cd}
+.iss-mbtn.is-on{border-color:#334378;background:#334378;color:#ffffff;box-shadow:0 1px 3px rgba(51,67,120,.28)}
+.iss-mbtn.is-on .iss-mbtn-n{color:#d7def1}
+.iss-mbtn.is-on:hover{background:#2b3968;border-color:#2b3968;color:#ffffff}
+.iss-mbtn-cur{position:absolute;top:4px;right:5px;width:5px;height:5px;border-radius:50%;background:#334378}
+.iss-mbtn.is-on .iss-mbtn-cur{background:#ffffff}
 
 /* 월별 목록 — 날짜별 묶음 */
 .iss-mlist{min-width:0}
@@ -1330,9 +1332,14 @@ body.modal-open{overflow:hidden}
   .iss-monthnav{gap:3px;padding:4px 5px}
   .iss-mnav-label{font-size:13.4px}
   .iss-mnav-btn{width:30px}
-  .iss-cal{padding:6px 3px 4px}
-  .iss-cal-d{height:42px;gap:2px}
-  .iss-cal-n{font-size:12.2px;min-width:20px;height:20px}
+  .iss-cal{padding:8px 7px 9px}
+  .iss-myear{gap:6px}
+  .iss-myear-k{flex:0 0 30px;font-size:10.8px}
+  .iss-myear-grid{gap:4px}
+  .iss-mbtn{height:33px;gap:4px;border-radius:8px}
+  .iss-mbtn-k{font-size:12px}
+  .iss-mbtn-n{font-size:11.2px}
+  .iss-mbtn-cur{top:3px;right:4px;width:4px;height:4px}
   .iss-dayhead{padding:0 12px;margin:0 0 6px}
   .iss-daygroup .ln-list{border-radius:0}
 }
