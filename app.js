@@ -118,8 +118,9 @@
   /* 2026-12-10 종훈 님 승인(#214 통합안): 고객예약 중요도는 두 단계 — 필수(누락 금지)/참고 */
   const ISSUE_IMPORTANCES = ['필수', '참고'];
   /* 할 일 종류 — 빠른 입력·노션 이관이 같은 낱말을 쓰게 한 곳에서 정한다. */
-  const ISSUE_TASK_TYPES = ['요금제 변경', '부가서비스 삭제', '정지', '선약 종료', '할인 등록', '기기', '개통', '수리', '기타'];
+  const ISSUE_TASK_TYPES = ['요금제 변경', '부가서비스 삭제', '정지', '선약 종료', '할인 등록', '기기', '개통', '수리', '방문 예약', '기타'];
   const ISSUE_TASK_RULES = [
+    { type: '방문 예약', re: /^(?!.*(?:취소|보류|연기|미방문|택배|비대면)).*(내방|방문)/ },
     { type: '요금제 변경', re: /요금제|플랜|mno|요금\s*변경/ },
     { type: '부가서비스 삭제', re: /스마트콜픽|부가|보험|필수팩|부가서비스|콜픽|링투유|벨소리|컬러링/ },
     { type: '선약 종료', re: /선약|약정|선택약정/ },
@@ -1306,7 +1307,7 @@
   async function checkMembership() {
     const { data, error } = await db.rpc('ai_board_whoami');
     if (error) {
-      state.member = false;
+      state.member = false; resetTileCounts();
       $('#setup-error-detail').textContent = errText(error);
       showScreen('#screen-setup');
       return false;
@@ -1332,7 +1333,7 @@
   async function enter(session) {
     state.session = session || null;
     if (!session) {
-      state.member = false;
+      state.member = false; resetTileCounts();
       $('#who-email').textContent = '';
       showScreen('#screen-login');
       setTimeout(() => $('#login-email') && $('#login-email').focus(), 60);
@@ -1361,15 +1362,15 @@
      그리드 아이콘은 모두 24px 모노톤 라인 SVG — 색은 CSS(currentColor)가 정한다. */
   const PP_ICONS = {
     list: '<path d="M4 6h16M4 12h16M4 18h16"/>',
-    archive: '<path d="M3.5 8h17v11.5h-17z"/><path d="M3.5 8 5 4.5h14L20.5 8"/><path d="M9.5 12h5"/>',
-    signal: '<path d="M5 19v-4.5M9.7 19V9.5M14.3 19V6M19 19v-8"/>',
-    calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3.2v3.6M16 3.2v3.6"/>',
-    chart: '<path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+    archive: '<path d="M2 7V5a1 1 0 0 1 1-1h6l2.5 3H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7Z"/><path d="M2 10h20"/>',
+    signal: '<path d="M5 8 11 2h6a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2Z"/><rect x="8.5" y="10" width="7" height="8" rx="1.4"/><path d="M12 10v8M9 14h6"/>',
+    calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3.2v3.6M16 3.2v3.6"/><path d="m9 14 2 2 4-4"/>',
+    chart: '<path d="M3 3v17h18M7 16v-5m5 5V5m5 11V8" stroke-width="2.1"/>',
     briefcase: '<rect x="3" y="7.5" width="18" height="12" rx="2"/><path d="M8.5 7.5V5.5h7v2M3 12.5h18"/>',
-    user: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.9-3.4 3.7-5.2 7-5.2s6.1 1.8 7 5.2"/>',
-    receipt: '<path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8z"/><path d="M9 8h6M9 12h6"/>',
+    user: '<circle cx="9" cy="7.5" r="3.6"/><path d="M2 20a7 7 0 0 1 9-6.7"/><circle cx="17.3" cy="16.3" r="5.1"/><path d="M17.3 13.6v3l1.8 1"/>',
+    receipt: '<rect x="4" y="4.5" width="16" height="17" rx="2.5"/><rect x="8" y="2" width="8" height="5" rx="1.6" fill="white"/><path d="m8 13 3 3 5-5"/>',
     doc: '<path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4M9.5 12h5M9.5 15.5h5"/>',
-    report: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 15.5v-3.5M12 15.5V9M16 15.5v-5"/>',
+    report: '<path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm8 0v5h5"/><path d="m8 16 3-3 2 1 3-3"/>',
     box: '<path d="M12 3.2 3.8 7.4v9.2L12 20.8l8.2-4.2V7.4z"/><path d="M3.8 7.4 12 11.7l8.2-4.3M12 11.7v9.1"/>',
     news: '<path d="M3.5 5.5h12.5v13H4.8a1.3 1.3 0 0 1-1.3-1.3z"/><path d="M16 8.5h3.2a1.3 1.3 0 0 1 1.3 1.3v7.4a1.3 1.3 0 0 1-1.3 1.3H3.5"/><path d="M6.8 8.8h6M6.8 12h6M6.8 15.2h4"/>',
     blog: '<path d="M4 20h4.2L20 8.2a2.3 2.3 0 0 0-3.2-3.2L5 16.8V20z"/><path d="M14.6 6.4l3.2 3.2M4 20h16"/>'
@@ -1438,12 +1439,74 @@
     }).join('');
   }
 
+  // 일정 화면과 같은 한국 날짜 기준. 방문은 오늘 일정의 부분집합이다.
+  const VISIT_RE = /내방|방문/;
+  function isStoreVisit(i) {
+    if (i.category !== '고객예약') return false;
+    const kind = String(i.task_type || '').trim();
+    const label = !kind || kind === '기타' ? i.title : kind;
+    return VISIT_RE.test(label || '') && !/비대면|미방문|취소|방문\s*없|내방\s*없|택배|보류|연기/.test(label + ' ' + (i.title || ''));
+  }
+  function countToday(rows, day) {
+    const active = rows.filter(i => !issueIsDone(i) && issueWhen(i) === day);
+    return { issues: active.length, 고객예약: active.filter(isStoreVisit).length };
+  }
+  const tileHints = { issues: '오늘 미완료 일정', 고객예약: '오늘 남은 방문 예약', 업무: '오늘 마감 및 기한 초과 업무' };
+  let tileCounts = {}, tileStamp = 0, tileEpoch = 0, tileDay = '';
+  function resetTileCounts() {
+    tileEpoch++;
+    tileStamp = 0;
+    tileCounts = {};
+    paintTileCounts();
+  }
+  function paintTileCounts() {
+    $$('#nav-grid .pp-tile').forEach(button => {
+      const key = button.dataset.nav;
+      if (!Object.hasOwn(tileHints, key)) return;
+      const count = tileCounts[key];
+      const badge = button.querySelector('.pp-count');
+      if (!badge) return;
+      badge.hidden = !(count > 0);
+      badge.textContent = count > 99 ? '99+' : count > 0 ? String(count) : '';
+      const hint = tileHints[key] + (count == null ? ' · 집계 전' : ' ' + count + '건');
+      button.title = hint;
+      button.setAttribute('aria-label', key === 'issues' ? hint : key + ' · ' + hint);
+    });
+    const link = $('#visit-shortcut');
+    if (link) {
+      link.hidden = !(state.view === 'list' && state.category === '고객예약' && tileCounts.고객예약 > 0);
+      link.textContent = link.hidden ? '' : '오늘 방문 예약 ' + tileCounts.고객예약 + '건 · 일정에서 보기 ›';
+    }
+  }
+  async function refreshTileCounts(force = false) {
+    if (!state.member || !state.session || !db || DEMO || document.hidden || $('#nav-grid')?.hidden) return;
+    const day = todayKstYmd();
+    if (tileDay !== day) { resetTileCounts(); tileDay = day; }
+    if (!force && Date.now() - tileStamp < 55000) return;
+    const epoch = ++tileEpoch;
+    tileStamp = Date.now();
+    const start = new Date(day + 'T00:00:00+09:00');
+    const end = new Date(start.getTime() + 86400000);
+    const [schedule, jobs] = await Promise.allSettled([
+      db.from('issues').select('category,status,scheduled_at,due_date,task_type,title')
+        .or(`due_date.eq.${day},and(scheduled_at.gte.${start.toISOString()},scheduled_at.lt.${end.toISOString()})`),
+      db.from('ai_board_posts').select('id', { count: 'exact', head: true })
+        .eq('category','업무').lte('due_date',day).or('status.is.null,status.not.in.(완료,보류)')
+    ]);
+    if (epoch !== tileEpoch || !state.member || todayKstYmd() !== day) return;
+    const s = schedule.value, j = jobs.value;
+    tileCounts = s && !s.error && Array.isArray(s.data) ? countToday(s.data,day) : {};
+    if (j && !j.error) tileCounts.업무 = j.count;
+    paintTileCounts();
+  }
+
   function renderPpNav(gridEl, tabEl) {
     gridEl.innerHTML = PP_GRID.map((d) => {
       const on = ppOn(d.key);
       return `<button type="button" class="pp-tile${on ? ' on' : ''}" data-nav="${esc(d.key)}" aria-pressed="${on}">
-          <span class="pp-tile-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${PP_ICONS[d.icon] || ''}</svg></span>
+          <span class="pp-tile-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${PP_ICONS[d.icon] || ''}</svg></span>
           <span class="pp-tile-label">${esc(d.label)}</span>
+          <span class="pp-count" hidden aria-hidden="true"></span>
         </button>`;
     }).join('');
     /* 탭 옆 배지 — 결정필요는 미완료 건수, 최신글은 아직 안 읽은 새 글·새 댓글 건수 (2026-12-07) */
@@ -1510,7 +1573,7 @@
     if (subDefs) renderSubcatRow(subDefs);
     if (gridEl && tabEl) {
       gridEl.hidden = !pp;
-      if (pp) renderPpNav(gridEl, tabEl);
+      if (pp) { renderPpNav(gridEl, tabEl); paintTileCounts(); refreshTileCounts(); }
     }
     /* 2026-11-28 펨코 스타일: 윗줄 = 큰 기능(진한 강조 칩), 아랫줄 = 말머리(연한 테두리 칩) — 2026-11-29 S27 네이비 */
     const mainParts = [
@@ -2409,7 +2472,7 @@
       cleanupBusy = false;
     }
     closeModal('#cleanup-modal');
-    state.dashDirty = true; state.dirty = true; state.archDirty = true;
+    state.dashDirty = true; tileStamp = 0; state.dirty = true; state.archDirty = true;
     await loadDashboard(true);
     const msg = `${done.length}건 완료 처리${fail ? ` · ${fail}건 실패` : ''}`;
     if (!done.length) { toast(msg); return; }
@@ -2418,7 +2481,7 @@
         if (x.cid) await db.from('ai_board_comments').delete().eq('id', x.cid);
         await db.from('ai_board_posts').update({ status: x.prev }).eq('id', x.id);
       }
-      state.dashDirty = true; state.dirty = true; state.archDirty = true;
+      state.dashDirty = true; tileStamp = 0; state.dirty = true; state.archDirty = true;
       await loadDashboard(true);
     });
   }
@@ -3883,6 +3946,7 @@
     const f = state.issuesFilter || '전체';
     if (f === '전체') return true;
     const n = issueDaysLeft(i);
+    if (f === '오늘 방문') return n === 0 && isStoreVisit(i);
     if (f === '오늘') return n === 0;
     if (f === '7일 이내') return n != null && n >= 0 && n <= 7;
     return i.category === f;
@@ -4204,6 +4268,7 @@
     const active = issueStore().list.filter((i) => !issueIsDone(i));
     const counts = {
       '전체': active.length,
+      '오늘 방문': countToday(active, todayKstYmd()).고객예약,
       '오늘': active.filter((i) => issueDaysLeft(i) === 0).length,
       '7일 이내': active.filter((i) => { const n = issueDaysLeft(i); return n != null && n >= 0 && n <= 7; }).length
     };
@@ -4473,7 +4538,7 @@
       /* 월별로 보고 있었으면 저장한 일정의 달로 이동 — 저장했는데 안 보이는 일을 막는다 (2026-12-13) */
       const jumpYmd = payload.scheduled_at ? kstYmd(payload.scheduled_at) : payload.due_date;
       if (issViewGet() === '월별' && jumpYmd) state.issuesNavMonth = jumpYmd.slice(0, 7);
-      state.issuesDirty = true;
+      state.issuesDirty = true; refreshTileCounts(true);
       await loadIssues(true, true); /* 화면은 그대로 둔다 — 결산·자료실 › 완료 기록에서 수정할 수도 있다 (2026-11-28) */
     } catch (err) {
       showIssueFormError(lineDbError(err));
@@ -4514,7 +4579,7 @@
       if (error) throw error;
       toast('완료 처리했습니다.');
       closeModal('#issue-complete-modal');
-      state.issuesDirty = true;
+      state.issuesDirty = true; refreshTileCounts(true);
       await loadIssues(true, true);
     } catch (ex) {
       errEl.textContent = lineDbError(ex);
@@ -4685,7 +4750,7 @@
       state.issueQuickDup = false;
       state.issueQuick = null;
       renderIssueQuick();
-      state.issuesDirty = true;
+      state.issuesDirty = true; refreshTileCounts(true);
       await loadIssues(true, true);
       input.focus();
     } catch (err) {
@@ -4713,7 +4778,7 @@
         completed_at: new Date().toISOString()
       }).eq('id', id);
       if (error) throw error;
-      state.issuesDirty = true;
+      state.issuesDirty = true; refreshTileCounts(true);
       await loadIssues(true, true);
       toastUndo(`완료: ${String(i.title || '').slice(0, 30)}`, async () => {
         const { error: undoErr } = await db.from('issues').update({
@@ -4722,7 +4787,7 @@
           completed_at: prev.completed_at
         }).eq('id', id);
         if (undoErr) throw undoErr;
-        state.issuesDirty = true;
+        state.issuesDirty = true; refreshTileCounts(true);
         await loadIssues(true, true);
       }, 6000);
     } catch (err) {
@@ -4937,7 +5002,8 @@
     return p ? { post: p, comments: postCommentsMap().get(pid) || [] } : null;
   }
   async function refreshAfterDecide() {
-    state.dirty = true; state.dashDirty = true; state.archDirty = true;
+    refreshTileCounts(true);
+    state.dirty = true; state.dashDirty = true; tileStamp = 0; state.archDirty = true;
     if (state.view === 'detail' && state.postId) await loadDetail(state.postId);
     else if (state.view === 'dashboard') await loadDashboard(true);
   }
@@ -5171,7 +5237,7 @@
       return;
     }
     await loadComments(state.postId);
-    state.dashDirty = true;
+    state.dashDirty = true; tileStamp = 0;
     state.archDirty = true;
     toast('댓글을 수정했습니다.');
   }
@@ -5352,7 +5418,7 @@
     const id = (row && row.id) || state.postId;
     state.dirty = true;
     state.loaded = false;
-    state.dashDirty = true;
+    state.dashDirty = true; tileStamp = 0;
     state.archDirty = true;
     toast(state.editing ? '수정했습니다.' : '저장했습니다.');
     if (!id) { location.hash = '#/list'; return; }
@@ -5485,7 +5551,15 @@
 
     /* #/issues = 일정 — 러버블 yescom-game-hq /missions·/history 의 issues 를 그대로 쓴다 */
     if (path === '/issues' || path === '/issues/') {
-      await loadIssues();
+      if (params.get('filter') === 'visits') {
+        state.issuesFilter = '오늘 방문';
+        state.issuesMonth = '전체';
+        state.issuesNavMonth = todayKstYmd().slice(0, 7);
+        state.issuesLate = false;
+        state.issuesQ = '';
+        $('#iss-q').value = '';
+        await loadIssues(true);
+      } else await loadIssues();
       return;
     }
 
@@ -5548,16 +5622,16 @@
     toast('로그인이 만료됐습니다. 다시 로그인해 주세요.');
     db.auth.signOut().catch(() => {});
     state.session = null;
-    state.member = false;
+    state.member = false; resetTileCounts();
     state.loaded = false;
     state.dash = null;
-    state.dashDirty = true;
+    state.dashDirty = true; tileStamp = 0;
     state.arch = null;
     state.archDirty = true;
     state.lines = null;
     state.linesDirty = true;
     state.issues = null;
-    state.issuesDirty = true;
+    state.issuesDirty = true; refreshTileCounts(true);
     showScreen('#screen-login');
   }
 
@@ -5781,7 +5855,8 @@
     });
 
     /* 2026-12-12 개선 3: 돌아오면 자동 새로고침 · 새 소식 줄은 누르면 지운다 */
-    document.addEventListener('visibilitychange', () => { autoRefreshOnReturn(); });
+    document.addEventListener('visibilitychange', () => { autoRefreshOnReturn(); refreshTileCounts(true); });
+    setInterval(() => refreshTileCounts(), 60000);
     window.addEventListener('pageshow', (e) => { if (e.persisted) autoRefreshOnReturn(); });
     $('#home-fresh').addEventListener('click', () => { state.fresh = null; renderFreshBanner(); });
 
@@ -5909,7 +5984,7 @@
         return;
       }
       state.dirty = true;
-      state.dashDirty = true;
+      state.dashDirty = true; tileStamp = 0;
       state.archDirty = true;
       state.post = null;
       toast('삭제했습니다.');
@@ -5941,7 +6016,7 @@
       el.value = '';
       await loadComments(state.postId);
       state.dirty = true;
-      state.dashDirty = true;
+      state.dashDirty = true; tileStamp = 0;
       state.archDirty = true;
       toast('댓글을 남겼습니다.');
     });
@@ -5974,7 +6049,7 @@
       if (error) { toast('삭제하지 못했습니다: ' + (error.message || '')); return; }
       await loadComments(state.postId);
       state.dirty = true;
-      state.dashDirty = true;
+      state.dashDirty = true; tileStamp = 0;
       state.archDirty = true;
       toast('댓글을 삭제했습니다.');
     });
@@ -6001,10 +6076,10 @@
     if (DEMO) { leaveDemo(); return; }
     await db.auth.signOut().catch(() => {});
     state.session = null;
-    state.member = false;
+    state.member = false; resetTileCounts();
     state.loaded = false;
     state.dash = null;
-    state.dashDirty = true;
+    state.dashDirty = true; tileStamp = 0;
     state.arch = null;
     state.archDirty = true;
     state.post = null;
@@ -6014,7 +6089,7 @@
     state.lineOpenId = null;
     state.lineFormId = null;
     state.issues = null;
-    state.issuesDirty = true;
+    state.issuesDirty = true; refreshTileCounts(true);
     state.issueFormId = null;
     history.replaceState(null, '', location.pathname);
     showScreen('#screen-login');
@@ -6153,7 +6228,7 @@
     db.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
         state.session = null;
-        state.member = false;
+        state.member = false; resetTileCounts();
         state.loaded = false;
         showScreen('#screen-login');
       }

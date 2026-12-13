@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="assets/yes-core-180.png">
 <link rel="manifest" href="manifest.webmanifest?v=20261213">
 <meta name="apple-mobile-web-app-title" content="예스코어 게시판">
-<link rel="stylesheet" href="style.css?v=20261213-10">
+<link rel="stylesheet" href="style.css?v=20261213-12">
 </head>
 <body>
 
@@ -121,6 +121,7 @@
         <div class="ln-filters" id="iss-filters" role="group" aria-label="일정 필터">
           <button type="button" class="ln-filter active" data-iss-filter="전체" aria-pressed="true">전체 <span class="ln-n">0</span></button>
           <button type="button" class="ln-filter" data-iss-filter="오늘" aria-pressed="false">오늘 <span class="ln-n">0</span></button>
+          <button type="button" class="ln-filter" data-iss-filter="오늘 방문" aria-pressed="false">오늘 방문 <span class="ln-n">0</span></button>
           <button type="button" class="ln-filter" data-iss-filter="7일 이내" aria-pressed="false">7일 이내 <span class="ln-n">0</span></button>
           <button type="button" class="ln-filter" data-iss-filter="고객예약" aria-pressed="false">고객예약 <span class="ln-n">0</span></button>
           <button type="button" class="ln-filter" data-iss-filter="금전" aria-pressed="false">금전 <span class="ln-n">0</span></button>
@@ -427,6 +428,7 @@
 
     <!-- 목록 — 2026-12-06 네이버 뉴스 피드식(카드·표 없이 흰 바탕 + 얇은 가로 구분선) -->
     <div id="view-list">
+      <a id="visit-shortcut" href="#/issues?filter=visits" hidden></a>
       <!-- 2026-12-07 뽐뿌 스타일: 탭 바로 아래 공지·고정 글 한 줄 -->
       <div class="pp-notices" id="notice-list" hidden></div>
       <!-- 목록 제목 줄 — 글 수(왼쪽) · 정렬(오른쪽). 2026-12-07 뽐뿌 피드에서는 공지 줄 아래로 옮겼다. -->
@@ -744,6 +746,7 @@
         <label class="ln-fld"><span>할 일 종류</span><input id="iss-f-task" maxlength="60" list="iss-task-types" placeholder="예: 요금제 변경" autocomplete="off"></label>
       </div>
       <datalist id="iss-task-types">
+        <option value="방문 예약"></option>
         <option value="요금제 변경"></option><option value="부가서비스 삭제"></option><option value="정지"></option>
         <option value="선약 종료"></option><option value="할인 등록"></option><option value="기기"></option>
         <option value="개통"></option><option value="수리"></option><option value="기타"></option>
@@ -854,7 +857,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="demo.js?v=20261212-2"></script>
 <script src="monthly-view.js?v=20261213-4"></script>
-<script src="app.js?v=20261213-8"></script>
+<script src="app.js?v=20261213-12"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')
