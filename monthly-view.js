@@ -1148,8 +1148,8 @@
   /* 손대지 않은 카드는 상태가 새로 오면 지금 값으로 다시 채운다(저장 직후 반영). 입력 중인 카드는 그대로 둔다. */
   function fillSetDrafts_(explicit){
     resetSetMonth_();
-    if (explicit || !PPS.draft) { const p = postpaidSetValues_(); PPS.draft = { n: String(p.n), w: String(p.w) }; PPS.dirty = false; }
-    if (explicit || !EXS.draft) { const e = expenseSetValues_(); EXS.draft = {}; EXP_SET.forEach(f => { EXS.draft[f.field] = String(e.vals[f.field] || 0); }); EXS.dirty = false; }
+    if (explicit || !PPS.dirty) { const p = postpaidSetValues_(); PPS.draft = { n: String(p.n), w: String(p.w) }; PPS.dirty = false; }
+    if (explicit || !EXS.dirty) { const e = expenseSetValues_(); EXS.draft = {}; EXP_SET.forEach(f => { EXS.draft[f.field] = String(e.vals[f.field] || 0); }); EXS.dirty = false; }
   }
   function setRowHtml_(which, key, label, unit, value, disabled){
     return '<label class="fixed-row"><span class="fixed-label">' + escapeHtml(label) + '</span><span class="fixed-value">' +
