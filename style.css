@@ -1312,7 +1312,7 @@ body.modal-open{overflow:hidden}
 /* 월별 목록 — 날짜별 묶음 */
 .iss-mlist{min-width:0}
 .iss-mlist .ln-loading{list-style:none;padding:22px 4px;text-align:center;color:#7c8496;font-size:12.6px}
-.iss-daygroup{margin:0 0 14px;scroll-margin-top:76px}
+.iss-daygroup{margin:0 0 14px;scroll-margin-top:92px}
 .iss-daygroup:last-child{margin-bottom:0}
 .iss-dayhead{display:flex;align-items:center;gap:6px;margin:0 0 6px;padding:0 2px;min-width:0}
 .iss-daydate{font-size:13.2px;font-weight:800;color:#1b1f2c;font-variant-numeric:tabular-nums;letter-spacing:-.2px}
