@@ -15,7 +15,7 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261211-4';
+  const VER = '20261213-1';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, todayEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
@@ -954,19 +954,6 @@
     if (lm) return '시트 반영됨 · 최근 ' + kst(lm).hh + ':' + kst(lm).mi;
     return '시트 반영 대기 없음';
   }
-  function dbiExpenseAmount_(c){
-    const st = IN.dbi && IN.dbi.state;
-    if (st && Array.isArray(st.expenses)) {
-      const it = st.expenses.find(x => x.sourceSheet === c.s && x.sourceField === c.f);
-      if (it) return Math.abs(Number(it.amount) || 0);
-    }
-    return Math.abs(curInputVal(c.s, c.f));
-  }
-  function curInputVal(sheet, field){
-    const T = S.raw && S.raw[sheet]; if (!T) return 0;
-    const ix = T.headers.indexOf(field), im = T.headers.indexOf('월'); if (ix < 0) return 0;
-    const row = T.rows.find(c => normMonth(c[im]) === curMonth()); return row ? n_(row[ix]) : 0;
-  }
 
   /* 고정비 8칸 — 순서는 시트 `후불판매_월간` 열 순서(월세·관리비·세무사·세콤·자동이체·이자·건강보험·국민연금) */
   const FIXED_FIELDS_V58 = ['월세','관리비','세무사','세콤','자동이체','이자','건강보험','국민연금'];
@@ -1014,6 +1001,11 @@
     R.querySelectorAll('.in-go,.fixed-reload,.fixed-money').forEach(el=>{el.disabled=busy;});
     const save=R.getElementById('fixed-save');if(save)save.disabled=busy||!FI.form||FI.conflict;
     R.querySelectorAll('.fixed-money').forEach(el=>{el.disabled=busy||!FI.form;});
+    /* 2026-12-13: 후불·지출 카드는 상태(monthly_input_state)를 불러온 뒤에만 저장할 수 있다 */
+    const has=!!(IN.dbi&&IN.dbi.state);
+    const ppSave=R.getElementById('pp-save');if(ppSave)ppSave.disabled=busy||!has;
+    const exSave=R.getElementById('ex-save');if(exSave)exSave.disabled=busy||!has;
+    R.querySelectorAll('.set-money').forEach(el=>{el.disabled=busy||!has;});
   }
   function fixedMessageV58_(msg,err){
     FI.msg=msg||'';FI.err=err||'';
@@ -1102,112 +1094,176 @@
 
   function renderInput(){
     const m = curMonth(), mm = Number(m.slice(5, 7));
-    const ppNow = postpaidNow_(), ppN = ppNow.n, ppW = ppNow.w;
-    const chips = EXP_CATS.map((c, i) => '<button type="button" class="in-chip' + (i === IN.cat ? ' on' : '') + '" data-cat="' + i + '" aria-pressed="' + (i === IN.cat) + '">' + c.t + '</button>').join('');
-    const sums = EXP_CATS.map(c => ({ t: c.t, v: dbiExpenseAmount_(c) })).filter(x => x.v).map(x => '<span>' + x.t + ' ' + formatWonClient_(x.v) + '</span>').join('');
-    /* 이번 달 변동지출 합계는 입력 상태의 재계산값(monthly_calc totals.variable)을 쓴다 — 종합 탭의 `변동지출`과 같은 숫자 */
-    const exTotal = (() => { const t = IN.dbi && IN.dbi.state && IN.dbi.state.totals; const v = t ? Number(String(t.variable === undefined || t.variable === null ? '' : t.variable).replace(/,/g, '')) : NaN; return Number.isFinite(v) ? Math.abs(v) : 0; })();
+    fillSetDrafts_(false);
     const mirror = IN.dbi && IN.dbi.state ? mirrorStatusText_() : '';
     const mirrorPending = !!(IN.dbi && IN.dbi.state && Number(IN.dbi.state.pending || 0) > 0);
     const pastHint = (S.month && S.month !== m) ? '<div class="in-hint">' + escapeHtml(S.month) + ' 화면이야 · 입력은 항상 이번 달(' + mm + '월)에 들어가</div>' : '';
     const closedHint = (S.close && S.close.closed && S.close.month === m) ? '<div class="in-hint">' + escapeHtml(m) + '은 마감됐어 · 입력하려면 <b>관리</b> 탭에서 마감을 먼저 풀어 줘</div>' : '';
     paint(
       closedHint + pastHint +
-      '<section class="section in-card"><div class="section-head"><div class="section-title">후불 개통</div><div class="in-sum">' + mm + '월 ' + ppN + '대 · ' + formatWonClient_(ppW) + '</div></div>' +
-        '<div class="in-row"><div class="in-step"><button type="button" class="in-stepb" data-step="-1" aria-label="한 대 빼기">−</button><span id="in-pp-n">1</span><em>대</em><button type="button" class="in-stepb" data-step="1" aria-label="한 대 더하기">+</button></div>' +
-        '<input id="in-pp-w" class="in-money" inputmode="numeric" placeholder="세후 순이익" aria-label="후불 개통 세후 순이익" autocomplete="off">' +
-        '<button type="button" class="in-go" id="in-pp-go">더하기</button></div></section>' +
-      '<section class="section in-card"><div class="section-head"><div class="section-title">지출</div>' + (exTotal > 0 ? '<div class="in-sum">이번 달 ' + formatWonClient_(exTotal) + '</div>' : '') + '</div>' +
-        '<div class="in-chips">' + chips + '</div>' +
-        '<div class="in-row"><input id="in-ex-w" class="in-money" inputmode="numeric" placeholder="지출 금액" aria-label="지출 금액" autocomplete="off">' +
-        '<button type="button" class="in-go" id="in-ex-go">더하기</button></div>' +
-        (sums ? '<div class="in-sums">' + sums + '</div>' : '<div class="in-none">이번 달 입력 없음 · 케이스·부자재는 예스물류가 넣어</div>') + '</section>' +
+      postpaidSetHtml_(mm) +
+      expenseSetHtml_() +
       fixedHtmlV58_() +
       (mirror ? '<div class="in-mirror page' + (mirrorPending ? ' pending' : '') + '"><span>' + escapeHtml(mirror) + '</span></div>' : '') +
       '<div class="in-msg' + (IN.err ? ' err' : '') + '" id="in-msg"' + (IN.msg || IN.err ? '' : ' hidden') + '>' + escapeHtml(IN.err || IN.msg) + '</div>');
-    const R = S.root, $i = (id) => R.getElementById(id);
-    const money = (el) => el && el.addEventListener('input', () => { const d = el.value.replace(/[^0-9]/g, ''); el.value = d ? Number(d).toLocaleString('ko-KR') : ''; });
-    money($i('in-pp-w')); money($i('in-ex-w'));
-    R.querySelectorAll('.in-stepb').forEach(b => b.addEventListener('click', () => { const s = $i('in-pp-n'); s.textContent = String(Math.max(0, Math.min(20, Number(s.textContent) + Number(b.dataset.step)))); }));
-    R.querySelectorAll('.in-chip').forEach(b => b.addEventListener('click', () => { IN.cat = Number(b.dataset.cat); R.querySelectorAll('.in-chip').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); }));
-    $i('in-pp-go').addEventListener('click', () => {
-      const n = Number($i('in-pp-n').textContent) || 0, w = n_($i('in-pp-w').value);
-      const adds = []; if (n) adds.push({ sourceSheet: '후불판매_월간', sourceField: '판매댓수', amount: n }); if (w) adds.push({ sourceSheet: '후불판매_월간', sourceField: '순이익세후', amount: w });
-      if (!adds.length) return showInMsg('', '대수나 금액을 넣어 주세요');
-      sendInput(adds, '후불 ' + (n ? n + '대' : '') + (n && w ? ' · ' : '') + (w ? formatWonClient_(w) : ''));
-    });
-    $i('in-ex-go').addEventListener('click', () => {
-      const w = n_($i('in-ex-w').value), c = EXP_CATS[IN.cat];
-      if (!w) return showInMsg('', '금액을 넣어 주세요');
-      sendInput([{ sourceSheet: c.s, sourceField: c.f, amount: w }], c.t + ' ' + formatWonClient_(w));
-    });
+    bindSetCards_();
     bindFixedV58_();
     setInputBusyV58_(IN.busy);
   }
   function showInMsg(msg, err){ IN.msg = msg || ''; IN.err = err || ''; const el = S.root && S.root.getElementById('in-msg'); if (el) { el.textContent = IN.err || IN.msg; el.className = 'in-msg' + (IN.err ? ' err' : ''); el.hidden = !(IN.err || IN.msg); } }
-  function isExpenseAdd_(adds){ return adds.length>0 && adds.every(a => EXP_CATS.some(c => c.s===a.sourceSheet && c.f===a.sourceField)); }
-  function isPostpaidAdd_(adds){ return adds.length>0 && adds.every(a => a.sourceSheet==='후불판매_월간' && (a.sourceField==='판매댓수' || a.sourceField==='순이익세후')); }
-  /* 후불 개통 현재값: DB 상태(monthly_input_state.postpaid)를 먼저 보고, 없으면 시트 복사본을 쓴다 */
-  function postpaidNow_(){
-    const st = IN.dbi && IN.dbi.state;
-    if (st && Array.isArray(st.postpaid)) {
-      const c = st.postpaid.find(x => x.sourceField === '판매댓수'), w = st.postpaid.find(x => x.sourceField === '순이익세후');
-      if (c || w) return { n: Number((c && c.amount) || 0), w: Number((w && w.amount) || 0) };
-    }
-    return { n: curInputVal('후불판매_월간', '판매댓수'), w: curInputVal('후불판매_월간', '순이익세후') };
+
+  /* ---------- 2026-12-13: 후불 개통·지출도 '총합 직접 입력' (종훈 요청) ----------
+     - 후불 개통: [− 1대 +]·더하기 대신 판매댓수·순이익세후 두 칸에 이번 달 지금 값을 채우고, 고쳐서 저장하면 덮어쓴다.
+     - 지출: 칩 선택·더하기 대신 5칸(식대·매장용품·가개통·보증보험·기타)을 한눈에 보여주고, 고쳐서 저장하면 덮어쓴다.
+       (케이스·부자재는 예스물류가 넣는 칸이라 여기 없다.)
+     - 저장은 DB 함수 monthly_input_apply kind='postpaid_set' / 'expense_set'. 두 종류 모두 expectedRevision 이 필수이고,
+       상태 응답의 postpaid_revision·expense_revision 을 그대로 돌려준다(고정비 revision 은 고정비 8칸만 봐서 서로 막히지 않는다). */
+  const EXP_SET = EXP_CATS.map(c => ({ sheet: c.s, field: c.f, label: c.t }));
+  const PPS = { draft: null, dirty: false, loading: false, msg: '', err: '', month: '' };
+  const EXS = { draft: null, dirty: false, loading: false, msg: '', err: '', month: '' };
+  function setNum_(v){ return Number(String(v === null || v === undefined ? '' : v).replace(/[^0-9]/g, '')) || 0; }
+  /* 빈칸은 0원. 정수가 아니거나 상한을 넘으면 null */
+  function setParse_(v, max){
+    const s = String(v === null || v === undefined ? '' : v).trim().replace(/,/g, '');
+    if (s === '') return 0;
+    if (!/^\d+$/.test(s)) return null;
+    const n = Number(s);
+    return Number.isSafeInteger(n) && n <= max ? n : null;
   }
-  async function sendInput(adds, label){
+  function resetSetMonth_(){
+    const m = curMonth();
+    if (PPS.month !== m) Object.assign(PPS, { draft: null, dirty: false, loading: false, msg: '', err: '', month: m });
+    if (EXS.month !== m) Object.assign(EXS, { draft: null, dirty: false, loading: false, msg: '', err: '', month: m });
+  }
+  function postpaidSetValues_(){
+    const st = IN.dbi && IN.dbi.state, rows = (st && Array.isArray(st.postpaid)) ? st.postpaid : [];
+    const pick = f => Math.abs(Number((rows.find(x => x.sourceField === f) || {}).amount) || 0);
+    return { n: pick('판매댓수'), w: pick('순이익세후'), rev: String((st && st.postpaid_revision) || '') };
+  }
+  function expenseSetValues_(){
+    const st = IN.dbi && IN.dbi.state, rows = (st && Array.isArray(st.expenses)) ? st.expenses : [], vals = {};
+    EXP_SET.forEach(f => { const it = rows.find(x => x.sourceSheet === f.sheet && x.sourceField === f.field); vals[f.field] = Math.abs(Number((it && it.amount) || 0)); });
+    return { vals, rev: String((st && st.expense_revision) || '') };
+  }
+  /* 손대지 않은 카드는 상태가 새로 오면 지금 값으로 다시 채운다(저장 직후 반영). 입력 중인 카드는 그대로 둔다. */
+  function fillSetDrafts_(explicit){
+    resetSetMonth_();
+    if (explicit || !PPS.draft) { const p = postpaidSetValues_(); PPS.draft = { n: String(p.n), w: String(p.w) }; PPS.dirty = false; }
+    if (explicit || !EXS.draft) { const e = expenseSetValues_(); EXS.draft = {}; EXP_SET.forEach(f => { EXS.draft[f.field] = String(e.vals[f.field] || 0); }); EXS.dirty = false; }
+  }
+  function setRowHtml_(which, key, label, unit, value, disabled){
+    return '<label class="fixed-row"><span class="fixed-label">' + escapeHtml(label) + '</span><span class="fixed-value">' +
+      '<input class="in-money fixed-money set-money" data-set="' + which + '" data-set-field="' + escapeAttr(key) + '" aria-label="' + escapeAttr(label) + '" inputmode="numeric" autocomplete="off" placeholder="' + (unit === '대' ? '대수' : '금액') + '" value="' + escapeAttr(value) + '"' + (disabled ? ' disabled' : '') + '>' +
+      '<span>' + unit + '</span></span></label>';
+  }
+  function postpaidSetHtml_(mm){
+    resetSetMonth_();
+    const ready = !!(IN.dbi && IN.dbi.state), disabled = IN.busy || !ready, d = PPS.draft || { n: '', w: '' };
+    const nv = ready ? d.n : '', wv = ready ? d.w : '';
+    return '<section class="section in-card fixed-card set-card"><div class="section-head"><div class="section-title">후불 개통</div><div class="in-sum" id="pp-sum">' + (ready ? mm + '월 ' + setNum_(nv) + '대 · ' + formatWonClient_(setNum_(wv)) : '불러오는 중…') + '</div></div>' +
+      setRowHtml_('pp', 'n', '판매댓수', '대', nv, disabled) +
+      setRowHtml_('pp', 'w', '순이익세후', '원', wv, disabled) +
+      '<div class="fixed-note">이번 달 합계를 그대로 고쳐 저장해 · 더하지 않고 이 값으로 덮어써</div>' +
+      '<div class="fixed-actions"><button type="button" class="in-go" id="pp-save"' + (disabled ? ' disabled' : '') + '>저장</button><button type="button" class="fixed-reload" id="pp-reload"' + (IN.busy || PPS.loading ? ' disabled' : '') + '>최신 값 불러오기</button></div>' +
+      '<div class="fixed-status' + (PPS.err ? ' err' : '') + '" role="status" id="pp-status">' + escapeHtml(PPS.err || PPS.msg) + '</div></section>';
+  }
+  function expenseSetHtml_(){
+    resetSetMonth_();
+    const ready = !!(IN.dbi && IN.dbi.state), disabled = IN.busy || !ready, d = EXS.draft || {};
+    const total = EXP_SET.reduce((s, f) => s + setNum_(d[f.field]), 0);
+    return '<section class="section in-card fixed-card set-card"><div class="section-head"><div class="section-title">지출</div><div class="in-sum" id="ex-total">' + (ready ? '합계 ' + formatWonClient_(total) : '불러오는 중…') + '</div></div>' +
+      EXP_SET.map(f => setRowHtml_('ex', f.field, f.label, '원', ready && d[f.field] !== undefined ? d[f.field] : '', disabled)).join('') +
+      '<div class="fixed-note">이번 달 합계를 그대로 고쳐 저장해 · 빈칸은 0원, 케이스·부자재는 예스물류가 넣어</div>' +
+      '<div class="fixed-actions"><button type="button" class="in-go" id="ex-save"' + (disabled ? ' disabled' : '') + '>저장</button><button type="button" class="fixed-reload" id="ex-reload"' + (IN.busy || EXS.loading ? ' disabled' : '') + '>최신 값 불러오기</button></div>' +
+      '<div class="fixed-status' + (EXS.err ? ' err' : '') + '" role="status" id="ex-status">' + escapeHtml(EXS.err || EXS.msg) + '</div></section>';
+  }
+  function setCardMsg_(which, msg, err){
+    const C = which === 'pp' ? PPS : EXS;
+    C.msg = msg || ''; C.err = err || '';
+    const el = S.root && S.root.getElementById(which + '-status');
+    if (el) { el.textContent = C.err || C.msg; el.className = 'fixed-status' + (C.err ? ' err' : ''); }
+  }
+  function updatePPSum_(){
+    const el = S.root && S.root.getElementById('pp-sum'); if (!el) return;
+    const d = PPS.draft || {};
+    el.textContent = Number(curMonth().slice(5, 7)) + '월 ' + setNum_(d.n) + '대 · ' + formatWonClient_(setNum_(d.w));
+  }
+  function updateEXTotal_(){
+    const el = S.root && S.root.getElementById('ex-total'); if (!el) return;
+    const d = EXS.draft || {};
+    el.textContent = '합계 ' + formatWonClient_(EXP_SET.reduce((s, f) => s + setNum_(d[f.field]), 0));
+  }
+  async function reloadSet_(which){
     if (IN.busy) return;
-    setInputBusyV58_(true); showInMsg('', '');
-    if (isExpenseAdd_(adds)) {
-      try {
-        const reqId='b'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
-        const j=await inputRpc_('monthly_input_apply',{p:{month:curMonth(),kind:'expense_add',req_id:reqId,
-          adds:adds.map(a=>({sourceSheet:a.sourceSheet,sourceField:a.sourceField,amount:a.amount}))}});
-        if(j&&j.state)IN.dbi={state:j.state,at:Date.now()};
-        IN.msg='더했어: '+label+' '+dbiPendingText_(); IN.err='';
-        setInputBusyV58_(false);
-        await load(true);
-      } catch (e) {
-        setInputBusyV58_(false);
-        showInMsg('', (e && e.message) || String(e));
-      }
-      return;
-    }
-    if (isPostpaidAdd_(adds)) {
-      let dbErr = null, dbOk = false;
-      try {
-        const reqId = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-        const j = await inputRpc_('monthly_input_apply', { p: { month: curMonth(), kind: 'postpaid_add', req_id: reqId,
-          adds: adds.map(a => ({ sourceSheet: a.sourceSheet, sourceField: a.sourceField, amount: a.amount })) } });
-        if (!j || j.status !== 'success') throw Error((j && j.message) || '저장 실패');
-        if (j.state) IN.dbi = { state: j.state, at: Date.now() };
-        IN.msg = '더했어: ' + label + ' ' + dbiPendingText_(); IN.err = '';
-        dbOk = true;
-      } catch (e) { dbErr = e; }
-      if (dbOk) { setInputBusyV58_(false); if (S.tab === 'input') renderInput(); await load(true); return; }
-      /* 함수가 아직 없거나 권한이 없을 때만 기존 중계로 폴백한다.
-         응답을 못 받은 경우(네트워크)는 이미 더해졌을 수 있어 중계로 다시 보내지 않는다. */
-      const dm = String((dbErr && dbErr.message) || dbErr || '');
-      if (!/could not find|does not exist|not allowed|permission|schema cache|function/i.test(dm)) {
-        setInputBusyV58_(false); showInMsg('', dm || '저장 실패'); return;
-      }
-    }
+    const C = which === 'pp' ? PPS : EXS;
+    if (C.loading) return;
+    C.loading = true; setInputBusyV58_(true); setCardMsg_(which, '불러오는 중…', '');
     try {
-      const { data } = await S.db.auth.getSession();
-      const tok = data && data.session && data.session.access_token;
-      if (!tok) throw new Error('로그인이 필요합니다');
-      const reqId = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-      const r = await fetch(INPUT_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: tok, month: curMonth(), adds: adds, reqId: reqId }) });
-      const j = await r.json();
-      if (!j || j.status !== 'success') throw new Error((j && j.message) || '저장 실패');
-      IN.msg = j.copied === false ? '시트 저장됨·화면 복사 지연: ' + label : '더했어: ' + label; IN.err = '';
-      setInputBusyV58_(false);
-      await load(true);
-    } catch (e) {
-      setInputBusyV58_(false);
-      showInMsg('', (e && e.message) || String(e));
+      const st = await inputRpc_('monthly_input_state', { p_month: curMonth() });
+      if (!st || !Array.isArray(st.expenses)) throw Error('값을 불러오지 못했어');
+      IN.dbi = { state: st, at: Date.now() };
+      if (which === 'pp') { const p = postpaidSetValues_(); PPS.draft = { n: String(p.n), w: String(p.w) }; PPS.dirty = false; }
+      else { const e = expenseSetValues_(); EXS.draft = {}; EXP_SET.forEach(f => { EXS.draft[f.field] = String(e.vals[f.field] || 0); }); EXS.dirty = false; }
+      C.msg = '최신 값으로 채웠어'; C.err = '';
+    } catch (err) { setCardMsg_(which, '', String((err && err.message) || err)); }
+    finally { C.loading = false; setInputBusyV58_(false); if (S.tab === 'input') renderInput(); }
+  }
+  async function savePPSet_(){
+    if (IN.busy || PPS.loading) return;
+    const st = IN.dbi && IN.dbi.state, rev = String((st && st.postpaid_revision) || '');
+    if (!st || !rev) { setCardMsg_('pp', '', '최신 값을 먼저 불러줘'); return; }
+    const d = PPS.draft || {}, n = setParse_(d.n, 50000), w = setParse_(d.w, 50000000);
+    if (n === null) { setCardMsg_('pp', '', '판매댓수를 0대 이상 정수로 넣어줘'); return; }
+    if (w === null) { setCardMsg_('pp', '', '순이익세후를 0원 이상 원 단위로 넣어줘'); return; }
+    PPS.loading = true; setInputBusyV58_(true); setCardMsg_('pp', '저장 중…', '');
+    try {
+      const reqId = 'pp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      const j = await inputRpc_('monthly_input_apply', { p: { month: curMonth(), kind: 'postpaid_set', req_id: reqId, expectedRevision: rev, values: { '판매댓수': n, '순이익세후': w } } });
+      if (!j || j.status !== 'success') throw Error((j && j.message) || '저장 결과를 확인하지 못했어');
+      if (j.state) IN.dbi = { state: j.state, at: Date.now() };
+      const p = postpaidSetValues_(); PPS.draft = { n: String(p.n), w: String(p.w) }; PPS.dirty = false;
+      PPS.msg = '후불 개통 저장됐어 ' + dbiPendingText_(); PPS.err = '';
+      IN.msg = ''; IN.err = '';
+    } catch (e) { setCardMsg_('pp', '', String((e && e.message) || e)); }
+    finally { PPS.loading = false; setInputBusyV58_(false); if (S.tab === 'input') renderInput(); await load(true); }
+  }
+  async function saveEXSet_(){
+    if (IN.busy || EXS.loading) return;
+    const st = IN.dbi && IN.dbi.state, rev = String((st && st.expense_revision) || '');
+    if (!st || !rev) { setCardMsg_('ex', '', '최신 값을 먼저 불러줘'); return; }
+    const d = EXS.draft || {}, values = {};
+    for (const f of EXP_SET) {
+      const v = setParse_(d[f.field], 50000000);
+      if (v === null) { setCardMsg_('ex', '', f.label + ' 금액을 0원 이상 원 단위로 넣어줘'); return; }
+      values[f.field] = v;
     }
+    EXS.loading = true; setInputBusyV58_(true); setCardMsg_('ex', '저장 중…', '');
+    try {
+      const reqId = 'ex' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      const j = await inputRpc_('monthly_input_apply', { p: { month: curMonth(), kind: 'expense_set', req_id: reqId, expectedRevision: rev, values } });
+      if (!j || j.status !== 'success') throw Error((j && j.message) || '저장 결과를 확인하지 못했어');
+      if (j.state) IN.dbi = { state: j.state, at: Date.now() };
+      const e = expenseSetValues_(); EXS.draft = {}; EXP_SET.forEach(f => { EXS.draft[f.field] = String(e.vals[f.field] || 0); }); EXS.dirty = false;
+      EXS.msg = '지출 저장됐어 ' + dbiPendingText_(); EXS.err = '';
+      IN.msg = ''; IN.err = '';
+    } catch (e) { setCardMsg_('ex', '', String((e && e.message) || e)); }
+    finally { EXS.loading = false; setInputBusyV58_(false); if (S.tab === 'input') renderInput(); await load(true); }
+  }
+  function bindSetCards_(){
+    const R = S.root; if (!R) return;
+    R.querySelectorAll('[data-set]').forEach(el => el.addEventListener('input', () => {
+      if (IN.busy) return;
+      const digits = el.value.replace(/[^0-9]/g, ''), shown = digits ? Number(digits).toLocaleString('ko-KR') : '';
+      if (el.value !== shown) el.value = shown;
+      const which = el.dataset.set, key = el.dataset.setField;
+      if (which === 'pp') { if (!PPS.draft) PPS.draft = { n: '', w: '' }; PPS.draft[key] = shown; PPS.dirty = true; updatePPSum_(); }
+      else { if (!EXS.draft) EXS.draft = {}; EXS.draft[key] = shown; EXS.dirty = true; updateEXTotal_(); }
+    }));
+    const on = (id, fn) => { const el = R.getElementById(id); if (el) el.addEventListener('click', fn); };
+    on('pp-save', savePPSet_);
+    on('pp-reload', () => reloadSet_('pp'));
+    on('ex-save', saveEXSet_);
+    on('ex-reload', () => reloadSet_('ex'));
   }
 
   /* ---------- 관리: 월 마감(경고형 잠금) · 2026-12-06 3단계 ----------
