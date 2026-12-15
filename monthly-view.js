@@ -15,7 +15,7 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261213-3';
+  const VER = '20261215-1';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, todayEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
@@ -712,6 +712,7 @@
       month, isCur, totalProfit, totalProfitText: formatWon_(totalProfit), profitDiff: diff, profitDiffText: formatSignedWon_(diff),
       postpaidTotal, postpaidTotalText: formatWon_(postpaidTotal), usedTotal, usedTotalText: formatWon_(usedTotal), usedLinkMissing: false,
       fixedExpenseText: formatWon_(fixedExpense), variableExpenseText: formatWon_(variableExpense),
+      postpaidCount, usedCashIncome: row['현금매출합계'] === '' ? null : row['현금매출합계'],
       postpaidCountText: postpaidCount + '대', usedCountText: usedCount + '대',
       dailyProfitText: formatWon_(dailySales), dailyCostText: formatWon_(dailyCost),
       monthCloseStatus: closeStatus, syncTime, postpaidLastInput
@@ -1373,6 +1374,55 @@
     }
   }
 
+  // 종합의 두 카드만 정돈한다. 원본 코어와 대체 화면에서 같은 표시 규칙을 쓴다.
+  function refineHome(d) {
+    const hero = S.root.querySelector('#content .hero');
+    const summary = S.root.getElementById('summary');
+    if (!hero || !summary) return;
+    const p = n_(d.postpaidTotal), u = n_(d.usedTotal);
+    hero.classList.add('mv-balance');
+    const split = hero.querySelector('.hero-donut, .split-note');
+    if (split && !d.usedLinkMissing && p >= 0 && u >= 0 && p + u > 0) {
+      const tenths = Math.round(1000 * p / (p + u));
+      const share = v => (v / 10).toFixed(1) + '%';
+      split.outerHTML = `<div class="mv-share">
+        <div><span>후불 <b>${share(tenths)}</b></span><span>중고·현금 <b>${share(1000-tenths)}</b></span></div>
+        <div class="mv-track" aria-hidden="true"><i style="width:${share(tenths)}"></i></div>
+      </div>`;
+    }
+    const meta = hero.querySelector('.hero-meta');
+    if (meta && meta.textContent.trim()) {
+      const label = meta.firstChild;
+      if (label && label.nodeType === 3) {
+        const caption = document.createElement('span');
+        caption.textContent = label.textContent.replace('중고·현금 지난달','중고·현금 수익 · 지난달').replace('일보다','일 대비');
+        label.replaceWith(caption);
+      }
+      meta.classList.add('mv-delta');
+      hero.appendChild(meta);
+    }
+    summary.classList.add('mv-kpis');
+    const count = n_(d.postpaidCount);
+    const extras = [count > 0 ? '대당 ' + formatWon_(p / count) : '',
+      !d.usedLinkMissing && d.usedCashIncome != null ? '현금 ' + formatWon_(d.usedCashIncome) : ''];
+    summary.querySelectorAll('.stat-card').forEach((card, i) => {
+      const btn = card.querySelector('.more-mini');
+      const title = card.querySelector('.stat-title');
+      if (btn && btn.hasAttribute('onclick')) {
+        btn.setAttribute('aria-label', title.textContent + ' 상세보기');
+        btn.textContent = '›';
+        card.querySelector('.stat-top').appendChild(btn);
+      } else if (btn) btn.remove();
+      if (extras[i]) {
+        const line = document.createElement('div');
+        line.textContent = extras[i];
+        card.querySelector('.stat-meta').appendChild(line);
+      }
+    });
+    const more = summary.querySelector('.more-btn');
+    if (more && !more.hasAttribute('onclick')) more.remove();
+  }
+
   async function renderMonth(){
     /* 3단계: 이번 달·DB 마감월은 DB 계산기 값을 요약행에 앉힌 뒤 그린다 */
     try { await syncCalcMonth_(S.month); } catch (e) { console.warn('월간 DB 계산기', e); }
@@ -1400,6 +1450,7 @@
           let a = null; try { a = core.server.analysis(month); } catch (e) { console.warn('월간 분석', e); }
           if (a && a.status === 'success') core.client.patchNow(d, a);
         }
+        refineHome(d);
         wireClicks();
         paintCloseBadge_();
         try { await mountCompare(month); } catch (e) { console.warn('월간 비교', e); }
@@ -1441,6 +1492,7 @@
       <div class="section-head"><div><div class="section-title">월 매장 현황</div></div></div>
       <div class="ops-grid">${op('↗','일일수익',d.dailyProfitText)}${op('↘','일일비용',d.dailyCostText)}</div>
     </section>`);
+    refineHome(d);
     if (d.isCur) { try { await mountCompare(d.month); } catch (e) { console.warn('월간 비교', e); } }
     paintCloseBadge_();
     paintNav(d);
