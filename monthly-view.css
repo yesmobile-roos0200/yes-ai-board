@@ -2124,3 +2124,50 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
   .sheet-panel.input-sheet{max-height:min(86vh,820px);padding-bottom:0}
 }
 @keyframes mvSheetIn{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:none}}
+
+/* 종합 · 순이익 구성과 핵심 지표 */
+#content .mv-balance, #summary.mv-kpis {
+  background:#fff!important;border:1px solid #e4e8ed!important;box-shadow:0 2px 8px #17263a06!important;
+  border-radius:20px!important;font-variant-numeric:tabular-nums;
+}
+#content .mv-balance{display:flex!important;flex-direction:column;align-items:stretch;gap:13px;padding:18px!important}
+.mv-balance .hero-left{text-align:left}
+#content .mv-balance .hero-value{font-size:clamp(25px,7.6vw,36px)!important;color:#171c25!important;line-height:1.24;letter-spacing:-.04em}
+.mv-balance .hero-meta:empty{display:none}
+.mv-share>div:first-child,.mv-balance .mv-delta{display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap}
+.mv-share{font-size:13px;color:#505965;font-weight:550}
+.mv-share b{color:#232c38}
+.mv-share span:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;background:#ea904e;vertical-align:2px}
+.mv-share span+span:before,.mv-share .mv-track{background:#40968b}
+.mv-share .mv-track{height:6px;overflow:hidden;border-radius:6px;margin-top:7px}
+.mv-track i{display:block;height:100%;background:#ea904e}
+#content .mv-balance .mv-delta{border-top:1px solid #edf0f4;padding-top:11px;margin:0;color:#616b78;font-weight:500;font-size:12px;white-space:normal}
+.mv-delta span+span{font-size:14px;color:#222b36!important;font-weight:700;white-space:nowrap;margin-left:auto}
+#summary.mv-kpis{padding:14px!important}
+#summary.mv-kpis .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#summary.mv-kpis .stat-card{background:white!important;border:1px solid #e2e7eb!important;box-shadow:none!important;border-radius:15px;min-width:0;padding:12px!important;min-height:0}
+#summary.mv-kpis .stat-top{display:flex;align-items:center;gap:5px;padding:0!important}
+#summary.mv-kpis .stat-card .more-mini{position:static!important;margin-left:auto;padding:0!important;border:none!important;background:none!important;min-width:0;width:15px;height:22px;line-height:19px;font-size:22px!important;color:#737e8d!important}
+#summary.mv-kpis .stat-card .stat-value{font-size:clamp(16px,4.7vw,23px)!important;letter-spacing:-.04em;color:#171c25!important;white-space:normal;overflow-wrap:anywhere}
+#summary.mv-kpis .stat-title{font-size:14px!important;letter-spacing:-.045em}
+#summary.mv-kpis .stat-meta{font-size:12.5px!important;line-height:1.5;padding:0!important;white-space:normal}
+#summary.mv-kpis .more-btn{background:none;border:0;padding:4px;color:#626c79}
+#summary.mv-kpis .more-btn:after{content:' ›'}
+#summary.mv-kpis .stat-card.income .ico{color:#d97938!important}
+#summary.mv-kpis .stat-card.expense .ico{color:#258579!important}
+@media(max-width:380px){
+ #summary.mv-kpis{padding:10px!important}
+ #summary.mv-kpis .stat-card{padding:9px!important}
+ #summary.mv-kpis .stat-title{font-size:13px!important}
+ #summary.mv-kpis .stat-top{gap:3px}
+ #summary.mv-kpis .ico{width:16px!important}
+ #content .mv-balance{padding:14px!important}
+}
+
+#summary.mv-kpis .stat-title{white-space:normal;overflow-wrap:anywhere}
+#summary.mv-kpis .stat-card .stat-meta{display:block;overflow-wrap:anywhere}
+@media(max-width:349px){
+ #summary.mv-kpis .stat-top .ico{display:none!important}
+ #summary.mv-kpis .stat-title{font-size:12px!important}
+ #summary.mv-kpis .stat-card .stat-value{font-size:15px!important}
+}
