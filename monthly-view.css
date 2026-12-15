@@ -2185,3 +2185,8 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
  #content .hero.mv-balance{grid-template-columns:minmax(0,1fr) 108px}
  .mv-gauge svg{width:108px}
 }
+
+/* 2026-12-16 빈 틀(처음 불러올 때)을 지금 종합 카드와 같은 모양으로 */
+.mv-sk-gauge{width:100%}
+.mv-sk-gauge .mv-sk{border-radius:64px 64px 10px 10px}
+#summary.mv-kpis .mv-sk-card{background:#fff;border:1px solid #e2e7eb;border-radius:15px;min-height:84px}

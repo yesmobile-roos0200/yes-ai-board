@@ -15,7 +15,7 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261215-5';
+  const VER = '20261216-1';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, todayEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
@@ -1630,8 +1630,9 @@
   function skeletonHtml(){
     const bar = (w, h) => '<div class="mv-sk" style="width:' + w + ';height:' + (h || 14) + 'px"></div>';
     const card = (inner) => '<div class="mv-sk-card">' + inner + '</div>';
-    return '<section class="hero"><div class="hero-left">' + bar('46%') + bar('64%', 34) + bar('52%') + '</div></section>' +
-      '<section class="section" id="summary"><div class="section-head">' + bar('30%', 20) + '</div><div class="grid2">' + [1, 2, 3, 4].map(() => card(bar('55%') + bar('70%', 22) + bar('40%'))).join('') + '</div></section>' +
+    /* 2026-12-16: 빈 틀도 지금 화면과 같은 흰 카드(mv-balance·mv-kpis)로 — 예전 주황 순이익 카드가 잠깐 보였다가 바뀌던 것 */
+    return '<section class="hero mv-balance mv-sk-hero"><div class="hero-left">' + bar('46%') + bar('64%', 34) + bar('52%') + '</div><div class="mv-sk-gauge">' + bar('100%', 64) + '</div></section>' +
+      '<section class="section mv-kpis" id="summary"><div class="section-head">' + bar('30%', 20) + '</div><div class="grid2">' + [1, 2, 3, 4].map(() => card(bar('55%') + bar('70%', 22) + bar('40%'))).join('') + '</div></section>' +
       '<section class="section" id="board"><div class="section-head">' + bar('34%', 20) + '</div><div class="ops-grid">' + card(bar('50%') + bar('66%', 22)) + card(bar('50%') + bar('66%', 22)) + '</div></section>';
   }
 
