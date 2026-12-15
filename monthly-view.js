@@ -15,7 +15,7 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261215-1';
+  const VER = '20261215-2';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, todayEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
@@ -473,9 +473,10 @@
     let vc = null;
     try { vc = await fetchViewCalc(month); } catch (e) { console.warn('월간 DB 계산기', e); S.calcApplied = false; return false; }
     if (!vc) { S.calcApplied = false; return false; }
+    if (month !== S.month) return false;
     S.close = vc.close || null;
     if (vc.source !== 'monthly_t1_copy+db_input' && vc.source !== 'db_close') { S.calcApplied = false; return false; }
-    const sig = applyCalcRow_(vc, month, (S.liveApplied && S.live) ? S.live : null);
+    const sig = applyCalcRow_(vc, month, (!vc.closed && !vc.frozen && !vc.close?.closed && vc.source !== 'db_close' && month === curMonth() && S.liveApplied && S.live) ? S.live : null);
     if (sig && sig !== S.calcSig) { S.calcSig = sig; S.core = null; }
     S.calcApplied = !!sig;
     return !!sig;
@@ -622,7 +623,7 @@
     const box = document.createElement('div');
     box.className = 'pf-daily';
     const row = (name, perDay, actual) => '<div class="pf-daily-row"><span class="pf-daily-name">' + name + '</span><span class="pf-daily-per">하루 ' + formatWonClient_(perDay) + '</span><span class="pf-daily-cmp">' + day + '일까지 목표 ' + formatWonClient_(perDay * day) + ' · 실제 ' + formatWonClient_(actual) + '</span></div>';
-    box.innerHTML = '<div class="pf-daily-head">하루치 목표 <em>' + pm.slice(5).replace(/^0/, '') + '월 기준</em></div>' + row('고정비', fDay, fixedNow) + row('변동비', vDay, varNow);
+    box.innerHTML = '<div class="pf-daily-head">하루치 목표 <em>' + pm.slice(5).replace(/^0/, '') + '월 기준</em></div>' + row('고정비', fDay, d0.period ? d0.period.amount : fixedNow) + row('변동비', vDay, varNow);
     const anchor = S.root.querySelector('.pf-mix') || bep;
     if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor);
   }
@@ -635,8 +636,65 @@
     coreLoading = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'monthly-core.js?v=' + VER; s.onload = () => ok(); s.onerror = () => { coreLoading = null; no(new Error('monthly-core.js 불러오기 실패')); }; document.head.appendChild(s); });
     return coreLoading;
   }
-  function getCore(){
-    if (!S.core && window.YesMonthlyCore) S.core = window.YesMonthlyCore({ sheets: S.raw, usedItems: S.usedItems, usedCash: S.usedCash, usedReturns: S.usedReturns, highAge: S.highAge, get seenHighStock(){ return seenHs(); }, root: S.root });
+  // 월액과 마감 원본은 유지하고, 미마감 당월 화면에서만 누적액을 한 번 반올림한다.
+  function fixedPeriod_(month, row, today, closed){
+    if (closed || month !== today.slice(0,7) || !row || !n_(row['고정비용'])) return null;
+    const full = Math.abs(n_(row['고정비용']));
+    const day = Number(today.slice(8,10)), days = daysIn(month);
+    const amount = roundWon_(full * day / days);
+    const profit = n_(row['이달순이익'] || row['표준순이익']) + full - amount;
+    const values = {
+      '고정비용': amount, '이달순이익': profit, '표준순이익': profit, '기준일수': day,
+      '일일비용': roundWon_((amount + Math.abs(n_(row['변동지출']))) / day)
+    };
+    return { month, day, days, full, amount, values };
+  }
+
+  function displaySheets_(sheets, period){
+    if (!period) return sheets;
+    const key = '월별요약_표준', sheet = sheets[key], mi = sheet.headers.indexOf('월');
+    const rows = sheet.rows.map(r => {
+      if (normMonth(r[mi]) !== period.month) return r;
+      const copy = r.slice();
+      sheet.headers.forEach((k,i) => { if (Object.hasOwn(period.values,k)) copy[i] = period.values[k]; });
+      return copy;
+    });
+    return { ...sheets, [key]: { ...sheet, rows } };
+  }
+
+  function fixedPeriodCard_(period){
+    if (!period) return;
+    const card = S.root.querySelector('#summary .stat-card:nth-child(3) .stat-meta');
+    if (card) card.innerHTML = '월 ' + formatWon_(period.full) + '<div>' + period.day + '일 / ' + period.days + '일 반영</div>';
+    const top = S.root.querySelector('#costTop .section-title');
+    if (top) top.textContent += ' · 입력액 기준';
+  }
+
+  function fixedProfitNote_(d, period){
+    if (!period) return;
+    const label = S.root.querySelector('.pf-profit-label');
+    if (label) label.textContent = '이달 순이익 · 고정비 ' + period.day + '/' + period.days + '일 반영';
+    // 손익분기 기준선만 월 전액 기준으로 유지한다.
+    const bep = S.root.querySelector('.pf-bep');
+    if (!bep) return;
+    const revenue = n_(d.postpaidTotal) + n_(d.usedTotal);
+    const rate = Math.max(0, Math.min(1, revenue / period.full));
+    const gap = period.full - revenue;
+    const title = bep.querySelector('.pf-bep-head b'), bar = bep.querySelector('.pf-bep-track span'), foot = bep.querySelector('.pf-bep-foot');
+    if (!title || !bar || !foot) return;
+    title.textContent = formatWon_(period.full);
+    bep.classList.toggle('over',gap <= 0);
+    bar.style.width = (rate * 100) + '%';
+    foot.innerHTML = gap <= 0 ? '<span class="pf-bep-rate">고정비 넘어 +' + formatWon_(-gap) + '</span>'
+      : '<span class="pf-bep-rate">회수 ' + Math.round(rate*100) + '%</span><span class="pf-bep-left">남은 ' + formatWon_(gap) + '</span>';
+  }
+
+  function getCore(period){
+    if (arguments.length) {
+      const key = JSON.stringify(period);
+      if (key !== S.periodKey) { S.core = null; S.periodKey = key; }
+    }
+    if (!S.core && window.YesMonthlyCore) S.core = window.YesMonthlyCore({ sheets: displaySheets_(S.raw, period), usedItems: S.usedItems, usedCash: S.usedCash, usedReturns: S.usedReturns, highAge: S.highAge, get seenHighStock(){ return seenHs(); }, root: S.root });
     return S.core;
   }
   /* 원본 화면의 onclick="openMore('x')" 를 그림자 DOM 안에서 동작하게 바꾼다 */
@@ -645,7 +703,12 @@
     S.root.querySelectorAll('[onclick]').forEach(el => {
       const code = el.getAttribute('onclick') || ''; el.removeAttribute('onclick');
       const m = code.match(/openMore\('([A-Za-z]+)'\)/);
-      if (m) el.addEventListener('click', (e) => { e.stopPropagation(); core.client.openMore(m[1]); });
+      if (m) el.addEventListener('click', (e) => { e.stopPropagation(); core.client.openMore(m[1]);
+        if (m[1] === 'fixed' || m[1] === 'costAll') {
+          const f = buildData(S.month)?.period;
+          const body = S.root.getElementById('sheetBody');
+          if (f && body) body.insertAdjacentHTML('afterbegin','<div class="fixed-note">월 고정비 ' + formatWon_(f.full) + ' 중 ' + f.day + '/' + f.days + '일분 ' + formatWon_(f.amount) + ' 반영 · 아래는 월 입력액</div>');
+        } });
     });
   }
 
@@ -673,7 +736,13 @@
     let raw = findRow(T['월별요약_표준'], month);
     if (!raw && month === curMonth()) raw = { '월': month };
     if (!raw) return null;
-    const row = applyOverride(T, raw, month);
+    const baseRow = applyOverride(T, raw, month);
+    const state = S.calc && S.calc.month === month ? S.calc.data : null;
+    const snap = lastRow(T['월마감스냅샷'], month);
+    const closed = state ? (state.closed || state.frozen || state.close?.closed || state.source === 'db_close' || state.source === 'frozen_row')
+      : (S.close?.closed || /^(마감|마감완료|확정|closed)$/i.test(String(snap?.['마감상태'] || baseRow['마감상태'] || '').trim()));
+    const period = fixedPeriod_(month, baseRow, kstYmd(new Date()), closed);
+    const row = period ? { ...baseRow, ...period.values } : baseRow;
     const totalProfit = n_(row['이달순이익'] || row['표준순이익']);
     const postpaidTotal = n_(row['후불수익']);
     const usedTotal = n_(row['중고수익']);
@@ -709,7 +778,7 @@
       }
     }
     return {
-      month, isCur, totalProfit, totalProfitText: formatWon_(totalProfit), profitDiff: diff, profitDiffText: formatSignedWon_(diff),
+      month, isCur, period, totalProfit, totalProfitText: formatWon_(totalProfit), profitDiff: diff, profitDiffText: formatSignedWon_(diff),
       postpaidTotal, postpaidTotalText: formatWon_(postpaidTotal), usedTotal, usedTotalText: formatWon_(usedTotal), usedLinkMissing: false,
       fixedExpenseText: formatWon_(fixedExpense), variableExpenseText: formatWon_(variableExpense),
       postpaidCount, usedCashIncome: row['현금매출합계'] === '' ? null : row['현금매출합계'],
@@ -903,6 +972,13 @@
     if (!visible() || !S.data) return;
     if (kstYmd(new Date()) !== S.lastDay || Date.now() - S.at > 10 * 60 * 1000) load(true);
   }
+  // 열려 있는 화면은 한국 자정에 갱신하고, 절전 중에는 복귀 시 tick으로 보완한다.
+  function scheduleKstDay_(){
+    const now = Date.now();
+    const remaining = 86400000 - ((now + 9 * 3600000) % 86400000);
+    setTimeout(() => { tick(); scheduleKstDay_(); }, remaining + 100);
+  }
+  scheduleKstDay_();
   document.addEventListener('visibilitychange', tick);
   setInterval(tick, 60 * 1000);
 
@@ -992,7 +1068,7 @@
       return '<label class="fixed-row"><span class="fixed-label">'+escapeHtml(f)+tag+'</span><span class="fixed-value"><input class="in-money fixed-money" data-fixed-field="'+escapeAttr(f)+'" aria-label="고정비 '+escapeAttr(f)+'" inputmode="numeric" autocomplete="off" placeholder="금액" value="'+escapeAttr(shown)+'"'+(disabled?' disabled':'')+'><span>원</span></span></label>';
     }).join('');
     return '<section class="section in-card fixed-card"><div class="section-head"><div class="section-title">고정비용</div><div class="in-sum" id="fixed-total">합계 '+formatWonClient_(fixedTotalV58_())+'</div></div>'+rows+
-      '<div class="fixed-note">빈칸만 지난달 값으로 채웠어 · 저장하면 바로 반영, 시트에는 1분 안에</div>'+
+      '<div class="fixed-note">월 전체 금액을 입력해 줘. 종합·손익에는 오늘까지 일할 반영해. 빈칸은 지난달 값으로 채웠어.</div>'+
       '<div class="fixed-actions"><button type="button" class="in-go" id="fixed-save"'+(disabled||FI.conflict?' disabled':'')+'>저장</button><button type="button" class="fixed-reload" id="fixed-reload"'+(IN.busy||FI.loading?' disabled':'')+'>최신 값 불러오기</button></div>'+
       '<div class="fixed-status'+(FI.err?' err':'')+'" role="status" id="fixed-status">'+escapeHtml(FI.err||FI.msg||(FI.loading?'고정비를 불러오는 중…':''))+'</div></section>';
   }
@@ -1314,9 +1390,9 @@
               : '<div class="mg-actions"><button type="button" class="mg-btn ghost" id="mg-reopen">마감 풀기</button></div>')
           : '<div class="mg-note">시트 마감 기록으로 잠긴 달이라 여기서는 못 풀어. 시트에서 풀어야 해.</div>');
     } else {
-      const early = (isCur && today < dim) ? '이번 달이 아직 안 끝났어. 지금 마감하면 오늘(' + today + '일)까지 값으로 고정돼.' : '';
+      const early = (isCur && today < dim) ? '이번 달이 아직 안 끝났어. 지금 마감하면 월 고정비 전액을 반영한 금액으로 확정돼.' : '';
       body =
-        '<div class="mg-profit">' + formatWonClient_(st.profitNow) + ' <em>지금 계산</em></div>' +
+        '<div class="mg-profit">' + formatWonClient_(st.profitNow) + ' <em>월 고정비 전액 반영</em></div>' +
         '<div class="mg-note">마감하면 이 달 숫자를 고정하고 저장을 막아. 시트가 나중에 바뀌어도 화면·계산은 마감 값으로 보여.</div>' +
         (early ? '<div class="mg-note warn">' + escapeHtml(early) + '</div>' : '') +
         (CL.mode === 'close'
@@ -1425,7 +1501,9 @@
 
   async function renderMonth(){
     /* 3단계: 이번 달·DB 마감월은 DB 계산기 값을 요약행에 앉힌 뒤 그린다 */
-    try { await syncCalcMonth_(S.month); } catch (e) { console.warn('월간 DB 계산기', e); }
+    const selectedMonth = S.month;
+    try { await syncCalcMonth_(selectedMonth); } catch (e) { console.warn('월간 DB 계산기', e); }
+    if (S.month !== selectedMonth) return;
     if (S.tab === 'input') { renderInput(); paintNav(buildData(S.month)); return; }
     if (S.tab === 'manage') { renderManage(); paintNav(buildData(S.month)); return; }
     const d0 = buildData(S.month);
@@ -1435,22 +1513,25 @@
     try {
       await loadCoreScript();
       if (S.month !== month) return;
-      const core = getCore();
+      const core = getCore(d0.period);
       if (core && findRow(S.data.tables['월별요약_표준'], month)) {
         const d = core.server.dashboard(month);
+        // 상세 항목과 순위는 월 입력액, 손익 합계는 오늘까지의 누적액이다.
+        if (d0.period && d.costDetails) d.costDetails.fixedTotalText = formatWon_(d0.period.full);
         paint('');
         if (S.tab === 'used') {
           let a = null; if (d0.isCur) { try { a = core.server.analysis(month); } catch (e) { console.warn('월간 분석', e); } }
           core.client.renderUsed(tweakUsedData(d, d0, a && a.status === 'success' ? a : null)); afterUsedRender(d, core);
           wireClicks(); paintNav(d0); saveSnap(); return;
         }
-        if (S.tab === 'profit') { core.client.renderProfit(d); try { afterProfitRender(d0); } catch (e) { console.warn('월간 손익 보조', e); } wireClicks(); paintCloseBadge_(); paintNav(d0); saveSnap(); return; }
+        if (S.tab === 'profit') { core.client.renderProfit(d); try { afterProfitRender(d0); fixedProfitNote_(d, d0.period); } catch (e) { console.warn('월간 손익 보조', e); } wireClicks(); paintCloseBadge_(); paintNav(d0); saveSnap(); return; }
         core.client.render(d);
         if (d0.isCur) {
           let a = null; try { a = core.server.analysis(month); } catch (e) { console.warn('월간 분석', e); }
-          if (a && a.status === 'success') core.client.patchNow(d, a);
+          if (a && a.status === 'success') core.client.patchNow(d0.period ? { ...d, fixedExpense: d0.period.full } : d, a);
         }
         refineHome(d);
+        fixedPeriodCard_(d0.period);
         wireClicks();
         paintCloseBadge_();
         try { await mountCompare(month); } catch (e) { console.warn('월간 비교', e); }
@@ -1493,6 +1574,7 @@
       <div class="ops-grid">${op('↗','일일수익',d.dailyProfitText)}${op('↘','일일비용',d.dailyCostText)}</div>
     </section>`);
     refineHome(d);
+    fixedPeriodCard_(d.period);
     if (d.isCur) { try { await mountCompare(d.month); } catch (e) { console.warn('월간 비교', e); } }
     paintCloseBadge_();
     paintNav(d);
@@ -1515,12 +1597,12 @@
     return cssLoading;
   }
   function saveSnap(){
-    try { const main = S.root.querySelector('.app'); if (main) localStorage.setItem(SNAP_KEY, JSON.stringify({ v: VER, month: S.month, tab: S.tab, html: main.outerHTML })); } catch (_) {}
+    try { const main = S.root.querySelector('.app'); if (main) localStorage.setItem(SNAP_KEY, JSON.stringify({ v: VER, day: kstYmd(new Date()), month: S.month, tab: S.tab, html: main.outerHTML })); } catch (_) {}
   }
   function showSnapOrSkeleton(){
     let snap = null;
     try { snap = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null'); } catch (_) {}
-    if (snap && snap.v === VER && snap.html && snap.month === curMonth() && snap.tab === (S.tab || 'home')) {
+    if (snap && snap.v === VER && snap.day === kstYmd(new Date()) && snap.html && snap.month === curMonth() && snap.tab === (S.tab || 'home')) {
       S.root.innerHTML = '<style>' + S.css + '</style>' + snap.html;
       S.root.querySelectorAll('.sheet-backdrop.open').forEach(el => el.classList.remove('open'));
       return;
@@ -1537,7 +1619,7 @@
 
   async function load(force){
     if (S.loading) return S.loading;
-    if (!force && S.data && Date.now() - S.at < 60 * 1000) return renderMonth();
+    if (!force && S.data && S.lastDay === kstYmd(new Date()) && Date.now() - S.at < 60 * 1000) return renderMonth();
     S.loading = (async () => {
       try {
         loadCoreScript().catch(() => {});
