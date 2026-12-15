@@ -783,7 +783,7 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
   .topbar-inner{padding:8px 12px;gap:8px}
   .brand{gap:6px}
   .brand .brand-logo{height:clamp(20px,7.2vw,28px)}
-  .login-head .brand-logo-lg{height:auto;width:min(100%,188px)}
+  .login-head .brand-logo-lg{height:auto;width:min(100%,224px)}
   .top-search-strip{padding:7px 12px}
   .top-search{max-width:none}
   .top-search input{height:36px;font-size:13.6px;padding:0 40px 0 11px}
