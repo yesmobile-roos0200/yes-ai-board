@@ -15,7 +15,7 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261215-4';
+  const VER = '20261215-5';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, todayEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
@@ -364,8 +364,8 @@
       if (!S.root || !c || S.month !== month || S.tab !== 'home') return;
       const host = S.root.getElementById('content');
       if (!host || host.querySelector('#cmp-card')) return;
-      /* 핵심 지표(#summary) 바로 아래 — 없으면(옛 코어·단순 화면) 히어로 아래에 둔다 */
-      const anchor = host.querySelector('#summary') || host.querySelector('.hero');
+      /* 2026-12-15 종훈 요청: 월 매장 현황(#board)을 한 칸 올려 비교 카드는 그 아래에 둔다 — 없으면 핵심 지표(#summary)·히어로 아래 */
+      const anchor = host.querySelector('#board') || host.querySelector('#summary') || host.querySelector('.hero');
       if (!anchor) return;
       anchor.insertAdjacentHTML('afterend', compareHtml(c));
     };
