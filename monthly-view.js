@@ -15,7 +15,7 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261215-3';
+  const VER = '20261215-4';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, todayEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
@@ -1489,10 +1489,10 @@
       const g = document.createElement('div');
       g.className = 'mv-gauge';
       g.setAttribute('role', 'img');
-      g.setAttribute('aria-label', '후불 ' + pi + '% 중고 ' + (100 - pi) + '%');
+      g.setAttribute('aria-label', '후불 ' + pi + ' 중고 ' + (100 - pi));
       g.innerHTML = gaugeSvg_(ratio, prev) +
-        '<div class="mv-gauge-ends"><div class="pp"><b>' + pi + '<small>%</small></b><span>후불</span></div>' +
-        '<div class="us"><b>' + (100 - pi) + '<small>%</small></b><span>중고</span></div></div>';
+        '<div class="mv-gauge-ends"><div class="pp"><span>후불</span><b>' + pi + '</b></div>' +
+        '<div class="us"><span>중고</span><b>' + (100 - pi) + '</b></div></div>';
       split.replaceWith(g);
     }
     summary.classList.add('mv-kpis');

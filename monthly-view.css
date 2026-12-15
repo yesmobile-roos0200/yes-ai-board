@@ -2176,11 +2176,10 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
 #content .hero.mv-balance{display:grid!important;grid-template-columns:minmax(0,1fr) 126px;align-items:center;gap:8px;padding:16px 14px 14px 16px!important}
 #content .hero.mv-balance .hero-value{white-space:nowrap;font-size:clamp(22px,7.2vw,36px)!important}
 .mv-gauge svg{display:block;width:126px;height:auto}
-.mv-gauge-ends{display:flex;justify-content:space-between;margin-top:-9px;padding:0 1px;font-variant-numeric:tabular-nums}
-.mv-gauge-ends div{display:flex;flex-direction:column;align-items:center;line-height:1.1;min-width:30px}
+.mv-gauge-ends{display:flex;justify-content:space-between;margin-top:-7px;padding:0;font-variant-numeric:tabular-nums}
+.mv-gauge-ends div{display:flex;align-items:baseline;gap:2px;line-height:1.1}
 .mv-gauge-ends b{font-size:17px;font-weight:800;letter-spacing:-.03em}
-.mv-gauge-ends b small{font-size:11px;font-weight:700;margin-left:1px}
-.mv-gauge-ends span{font-size:11.5px;font-weight:600;color:#6b7482;margin-top:2px}
+.mv-gauge-ends span{font-size:12px;font-weight:600;color:#6b7482}
 .mv-gauge-ends .pp b{color:#01113C}.mv-gauge-ends .us b{color:#FF761D}
 @media(max-width:349px){
  #content .hero.mv-balance{grid-template-columns:minmax(0,1fr) 108px}
