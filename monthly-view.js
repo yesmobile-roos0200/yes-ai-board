@@ -15,7 +15,7 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261215-2';
+  const VER = '20261215-3';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, todayEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
@@ -1450,6 +1450,24 @@
     }
   }
 
+  /* 반원 게이지 — 왼쪽(0)=후불 끝, 오른쪽(1)=중고 끝, 바늘은 후불 비율 지점 */
+  function gaugeSvg_(f, prev){
+    const NAVY = '#01113C', ORANGE = '#FF761D', GHOST = '#B9C0CA', cx = 63, cy = 60, r = 50, sw = 9, gap = .012;
+    const pt = (v, rad) => { const a = Math.PI * (1 - v); return [(cx + rad * Math.cos(a)).toFixed(2), (cy - rad * Math.sin(a)).toFixed(2)]; };
+    const arc = (a, b) => { const p0 = pt(a, r), p1 = pt(b, r); return 'M' + p0[0] + ' ' + p0[1] + 'A' + r + ' ' + r + ' 0 0 1 ' + p1[0] + ' ' + p1[1]; };
+    const line = (a, b, c, w) => '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + c + '" stroke-width="' + w + '" stroke-linecap="round"/>';
+    const dot = (a, rr, fill, stroke) => '<circle cx="' + a[0] + '" cy="' + a[1] + '" r="' + rr + '" fill="' + fill + '"' + (stroke ? ' stroke="' + stroke + '" stroke-width="1.3"' : '') + '/>';
+    let s = '<svg viewBox="0 0 126 76" aria-hidden="true">';
+    if (f - gap > 0) s += '<path d="' + arc(0, f - gap) + '" fill="none" stroke="' + NAVY + '" stroke-width="' + sw + '"/>';
+    if (f + gap < 1) s += '<path d="' + arc(f + gap, 1) + '" fill="none" stroke="' + ORANGE + '" stroke-width="' + sw + '"/>';
+    for (let i = 0; i <= 10; i++) { const big = i % 5 === 0; s += line(pt(i / 10, r - sw / 2 - 3), pt(i / 10, r - sw / 2 - (big ? 10 : 6)), big ? '#8A94A6' : '#C9CED6', big ? 1.4 : 1); }
+    const c = [String(cx), String(cy)];
+    if (prev !== null && prev !== undefined) { const g = pt(prev, r - 12); s += line(c, g, GHOST, 1.3) + dot(g, 2.2, '#fff', GHOST); }
+    const tip = pt(f, r - 8), tail = pt(f, -11);
+    s += line(tail, tip, NAVY, 1.7) + dot(tail, 2.7, NAVY) + dot(tip, 2.6, ORANGE) + '<circle cx="' + cx + '" cy="' + cy + '" r="3.6" fill="#fff" stroke="' + NAVY + '" stroke-width="1.6"/>';
+    return s + '</svg>';
+  }
+
   // 종합의 두 카드만 정돈한다. 원본 코어와 대체 화면에서 같은 표시 규칙을 쓴다.
   function refineHome(d) {
     const hero = S.root.querySelector('#content .hero');
@@ -1457,25 +1475,25 @@
     if (!hero || !summary) return;
     const p = n_(d.postpaidTotal), u = n_(d.usedTotal);
     hero.classList.add('mv-balance');
+    /* 2026-12-15 종훈 확정: 순이익 옆 반원 게이지(초침형). 후불 네이비 · 중고 주황, 지난달은 흐린 바늘만, 설명 문구 없음 */
+    const label = hero.querySelector('.hero-label');
+    if (label) label.textContent = '순이익';
+    hero.querySelectorAll('.hero-meta:not(.mv-close-tag)').forEach(el => el.remove());
     const split = hero.querySelector('.hero-donut, .split-note');
     if (split && !d.usedLinkMissing && p >= 0 && u >= 0 && p + u > 0) {
-      const tenths = Math.round(1000 * p / (p + u));
-      const share = v => (v / 10).toFixed(1) + '%';
-      split.outerHTML = `<div class="mv-share">
-        <div><span>후불 <b>${share(tenths)}</b></span><span>중고·현금 <b>${share(1000-tenths)}</b></span></div>
-        <div class="mv-track" aria-hidden="true"><i style="width:${share(tenths)}"></i></div>
-      </div>`;
-    }
-    const meta = hero.querySelector('.hero-meta');
-    if (meta && meta.textContent.trim()) {
-      const label = meta.firstChild;
-      if (label && label.nodeType === 3) {
-        const caption = document.createElement('span');
-        caption.textContent = label.textContent.replace('중고·현금 지난달','중고·현금 수익 · 지난달').replace('일보다','일 대비');
-        label.replaceWith(caption);
-      }
-      meta.classList.add('mv-delta');
-      hero.appendChild(meta);
+      const T = (S.data && S.data.tables && S.data.tables['월별요약_표준']) || [];
+      const pr = findRow(T, prevMonthOf(S.month));
+      const pp = pr ? n_(pr['후불수익']) : 0, pu = pr ? n_(pr['중고수익']) : 0;
+      const prev = (pr && pp >= 0 && pu >= 0 && pp + pu > 0) ? pp / (pp + pu) : null;
+      const ratio = p / (p + u), pi = Math.round(ratio * 100);
+      const g = document.createElement('div');
+      g.className = 'mv-gauge';
+      g.setAttribute('role', 'img');
+      g.setAttribute('aria-label', '후불 ' + pi + '% 중고 ' + (100 - pi) + '%');
+      g.innerHTML = gaugeSvg_(ratio, prev) +
+        '<div class="mv-gauge-ends"><div class="pp"><b>' + pi + '<small>%</small></b><span>후불</span></div>' +
+        '<div class="us"><b>' + (100 - pi) + '<small>%</small></b><span>중고</span></div></div>';
+      split.replaceWith(g);
     }
     summary.classList.add('mv-kpis');
     const count = n_(d.postpaidCount);
