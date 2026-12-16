@@ -2190,3 +2190,50 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
 .mv-sk-gauge{width:100%}
 .mv-sk-gauge .mv-sk{border-radius:64px 64px 10px 10px}
 #summary.mv-kpis .mv-sk-card{background:#fff;border:1px solid #e2e7eb;border-radius:15px;min-height:84px}
+
+/* ===== 2026-12-16 월간 전체 카드 통일 — 종합 위 순이익·핵심 지표 카드 기준 (종훈 요청) =====
+   큰 카드: 흰 바탕 · #e4e8ed 테두리 · 20px 모서리 · 아주 옅은 그림자
+   안쪽 카드: 흰 바탕 · #e2e7eb 테두리 · 15px 모서리 · 그림자 없음
+   큰 숫자 #171c25(진한 검정) · 보조 줄 회색 · 알약 표시는 흰 바탕+회색 테두리(주황 바탕 없앰)
+   숫자·계산·구조는 그대로 두고 겉모양만. 되돌리기: 이 블록만 지우면 이전 모양. */
+#content .section,#content .used-hero,#content .used-section,#content .pf-card,#content .cmp-card{
+  background:#fff!important;border:1px solid #e4e8ed!important;box-shadow:0 2px 8px #17263a06!important;border-radius:20px!important;font-variant-numeric:tabular-nums}
+#content .section,#content .used-section,#content .pf-card,#content .cmp-card{padding:14px!important}
+#content .section-title,#content .insight-title,#content .used-section-title,#content .pf-card-title,#content .cmp-title{font-size:19px!important;font-weight:850!important;letter-spacing:-.25px!important;color:#171c25!important}
+#content .section-sub,#content .used-section-sub,#content .cmp-range{color:#6b7280!important}
+
+/* 안쪽 카드 */
+#content .op-card,#content .board-panel,#content .cmp-cell,#content .used-today-item,#content .used-kpi,#content .pf-duo-box,#content .pf-flow-item,#content .pf-daily,#content .top3-card,#content .mv-sk-card{
+  background:#fff!important;border:1px solid #e2e7eb!important;box-shadow:none!important;border-radius:15px!important}
+#content .op-card,#content .board-panel,#content .cmp-cell,#content .used-today-item,#content .used-kpi,#content .pf-duo-box,#content .pf-daily{padding:12px!important}
+#content #costTop>div:not(.section-head){border:1px solid #e2e7eb;border-radius:15px!important}
+
+/* 큰 숫자는 진한 검정, 보조 줄은 회색 (더하기·빼기 차이는 초록·빨강 그대로) */
+#content .op-value,#content .op-card .op-value,#content #board .op-card.income .op-value,#content #board .op-card.expense .op-value,
+#content .cmp-val,#content .used-today-value,#content .used-kpi-value,#content .pf-duo-box strong,#content .pf-flow-value,#content .board-stock-value,#content .compare-value,#content .compare-value.income{color:#171c25!important;letter-spacing:-.04em}
+#content .cmp-val.pos,#content .used-today-margin.pos{color:var(--green)!important}
+#content .pf-flow-value.negative{color:#b42318!important}
+#content .used-kpi-value.neg{color:var(--red)!important}
+#content .cmp-val.neg,#content .used-today-margin.neg{color:var(--red)!important}
+#content .op-title,#content #board .op-title,#content .cmp-lab,#content .used-today-label,#content .used-kpi-label,#content .pf-duo-label,#content .pf-flow-month{color:#4b5563!important}
+#content .op-card .op-title span:first-child{color:#737e8d!important}
+#content .op-card.income .op-title span:first-child{color:#d97938!important}
+#content .op-card.expense .op-title span:first-child{color:#258579!important}
+#content .op-card>div:last-child:not(.op-value){color:#6b7280;opacity:1!important}
+
+/* 중고 탭 맨 위 요약 = 순이익 카드와 같은 모양 */
+#content .used-hero{padding:16px 14px 14px 16px!important}
+#content .used-title{font-size:15px!important;font-weight:800!important;color:#171c25!important;letter-spacing:-.2px}
+#content .used-profit-value{color:#171c25!important;font-size:clamp(25px,7.6vw,36px)!important;font-weight:880!important;letter-spacing:-.04em!important;line-height:1.24}
+#content .used-profit-sub{color:#6b7280!important}
+
+/* 알약 표시: 주황 바탕 → 흰 바탕+회색 테두리 (핵심 지표 '더보기'와 같은 결) */
+#content .in-sum,#content .used-status,#content .pf-more,#content .cmp-lab em,#content .pf-daily-head em{
+  background:#fff!important;border:1px solid #e2e7eb!important;color:#626c79!important;box-shadow:none!important}
+#content .used-status.ok{color:var(--green)!important}
+#content .used-hs-toggle{background:#fff!important;border:1px solid #e2e7eb!important;color:#374151!important}
+
+/* 상세 창: 합계 숫자는 검정, 보조 줄은 회색 */
+.sheet-body .cost-detail-card{border-color:#e2e7eb!important;border-radius:15px!important}
+.sheet-body .cost-detail-sum{color:#171c25!important}
+.sheet-body .cost-detail-note{color:#6b7280!important}
