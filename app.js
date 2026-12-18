@@ -4305,7 +4305,10 @@
       ? `<span class="iss-task">${esc(task)}</span>`
       : `<span class="ic-chip ${catCls}">${esc(i.category || '기타')}</span>`;
     const keyImp = imp === '필수' ? '<span class="iss-imp is-must">필수</span>' : '';
-    const detail = `<div class="iss-detail" hidden>
+    const did = `iss-detail-${esc(i.id)}`;
+    /* 2026-12-18 종훈 님 추가 지시 — `[수정]·[완료]`를 상세와 같은 줄에 두면 보려다 잘못 눌린다.
+       카드(제목·본문)를 누르면 상세가 열리고, `[수정]·[완료]`는 **펼친 상세 맨 아래**에만 둔다. */
+    const detail = `<div class="iss-detail" id="${did}" hidden>
         <div class="iss-detail-row">
           ${cust ? `<span class="iss-cust">${esc(cust)}</span>` : ''}
           <span class="ic-chip ${catCls}">${esc(i.category || '기타')}</span>
@@ -4315,22 +4318,26 @@
           ${i.amount != null ? `<span class="iss-amount iss-detail-amt">${esc(won(i.amount))}</span>` : ''}
         </div>
         ${i.next_action ? `<div class="iss-next">${issueMemoHtml(i.next_action)}</div>` : ''}
+        <div class="iss-actions iss-detail-actions">
+          <button type="button" class="ln-btn ln-btn-xs" data-iss-edit="${esc(i.id)}">수정</button>
+          <button type="button" class="ln-btn ln-btn-xs ok" data-iss-done="${esc(i.id)}">완료</button>
+        </div>
       </div>`;
-    return `<li class="ln-item ${cls}${late ? ' is-late' : ''}">
+    return `<li class="ln-item ${cls}${late ? ' is-late' : ''}" data-iss-card="${esc(i.id)}">
       <div class="ln-item-head">
         <h3 class="iss-title">${esc(i.title || '(제목 없음)')}</h3>
-        ${badge}
+        <span class="iss-head-side">
+          ${badge}
+          <button type="button" class="iss-toggle" data-iss-more="${esc(i.id)}" aria-expanded="false" aria-controls="${did}" aria-label="상세 펼치기">
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </span>
       </div>
       <div class="ln-item-meta">
         <span class="iss-chips">${keyTask}${keyImp}</span>
         <span class="iss-when"><span class="iss-due">${esc(when)}</span></span>
       </div>
       ${detail}
-      <div class="iss-actions">
-        <button type="button" class="ln-btn ln-btn-xs" data-iss-more="${esc(i.id)}" aria-expanded="false">상세</button>
-        <button type="button" class="ln-btn ln-btn-xs" data-iss-edit="${esc(i.id)}">수정</button>
-        <button type="button" class="ln-btn ln-btn-xs ok" data-iss-done="${esc(i.id)}">완료</button>
-      </div>
     </li>`;
   }
 
@@ -4821,24 +4828,33 @@
         if (quick) { openIssueForm(null, quick.dataset.issQuick); return; }
         const f = e.target.closest('[data-iss-filter]');
         if (f) { state.issuesFilter = f.dataset.issFilter; renderIssues(); return; }
-        /* 2026-12-18 — 기본은 접힌 카드, [상세]를 누르면 그 카드만 펼친다(다시 누르면 접힘) */
-        const more = e.target.closest('[data-iss-more]');
-        if (more) {
-          const li = more.closest('.ln-item');
-          const box = li ? li.querySelector('.iss-detail') : null;
-          if (box) {
-            const open = box.hidden;
-            box.hidden = !open;
-            li.classList.toggle('is-open', open);
-            more.textContent = open ? '접기' : '상세';
-            more.setAttribute('aria-expanded', open ? 'true' : 'false');
-          }
-          return;
-        }
+        /* 2026-12-18 — 카드(제목·본문)를 누르면 상세가 펼쳐지고 다시 누르면 접힌다.
+           [수정]·[완료]는 펼친 상세 안에만 있으니 보려다 잘못 눌릴 일이 없다. */
         const ed = e.target.closest('[data-iss-edit]');
         if (ed) { openIssueForm(ed.dataset.issEdit); return; }
         const done = e.target.closest('[data-iss-done]');
-        if (done) { fastCompleteIssue(done.dataset.issDone); }
+        if (done) { fastCompleteIssue(done.dataset.issDone); return; }
+        const more = e.target.closest('[data-iss-more]');
+        const card = e.target.closest('[data-iss-card]');
+        if (card && (more || !e.target.closest('.iss-detail'))) {
+          const box = card.querySelector('.iss-detail');
+          const btn = card.querySelector('[data-iss-more]');
+          if (box) {
+            const open = box.hidden;
+            box.hidden = !open;
+            card.classList.toggle('is-open', open);
+            if (btn) {
+              btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+              btn.setAttribute('aria-label', open ? '상세 접기' : '상세 펼치기');
+            }
+            /* 펼친 카드가 화면 밖으로 넘어가면 살짝만 끌어올린다 */
+            if (open) {
+              const r = card.getBoundingClientRect();
+              if (r.bottom > window.innerHeight - 8) card.scrollIntoView({ block: 'nearest' });
+            }
+          }
+          return;
+        }
       });
       const pick = $('#iss-month-pick');
       if (pick) pick.addEventListener('change', () => {
