@@ -1452,6 +1452,7 @@
   }
   const tileHints = { issues: '오늘 미완료 후속관리', 고객예약: '오늘 남은 방문 예약', 업무: '오늘 마감 및 기한 초과 업무' };
   let tileCounts = {}, tileStamp = 0, tileEpoch = 0, tileDay = '';
+  const TILE_POLL_MS = 5 * 60 * 1000;
   function resetTileCounts() {
     tileEpoch++;
     tileStamp = 0;
@@ -1481,7 +1482,8 @@
     if (!state.member || !state.session || !db || DEMO || document.hidden || $('#nav-grid')?.hidden) return;
     const day = todayKstYmd();
     if (tileDay !== day) { resetTileCounts(); tileDay = day; }
-    if (!force && Date.now() - tileStamp < 55000) return;
+    /* 2026-12-19 최적화: 1분마다 세던 걸 5분으로 — 돌아올 때·저장한 뒤에는 force로 바로 센다 */
+    if (!force && Date.now() - tileStamp < TILE_POLL_MS - 5000) return;
     const epoch = ++tileEpoch;
     tileStamp = Date.now();
     const start = new Date(day + 'T00:00:00+09:00');
@@ -1967,6 +1969,9 @@
   /* ---------- 대시보드 (#/) ----------
      기존 ai_board_posts · ai_board_comments만으로 프론트에서 계산한다(DB 변경 없음).
      ① 지금 처리할 일 ② 영역별 칸 ③ 확정 기준 보관함 ④ 최근 활동 */
+  const HOME_POST_SELECT = 'id,category,author,title,is_pinned,created_at,updated_at,status,priority,owner,due_date';
+  const HOME_POST_LIMIT = 500;
+  const HOME_OLDER_LIMIT = 300;
   async function loadDashboard(force) {
     showView('dashboard');
     if (state.dash && !force && !state.dashDirty) {
@@ -1979,9 +1984,9 @@
     }
 
     const { data, error } = await db.from('ai_board_posts')
-      .select('id,category,author,title,is_pinned,created_at,updated_at,status,priority,owner,due_date')
+      .select(HOME_POST_SELECT)
       .order('created_at', { ascending: false })
-      .limit(500);
+      .limit(HOME_POST_LIMIT);
 
     if (error) {
       if (isAuthError(error)) return forceLogin();
@@ -2000,6 +2005,19 @@
     }
 
     const posts = data || [];
+    /* 2026-12-19 최적화 4: 글이 500건을 넘으면 최근 500건 밖의 '안 끝난 글'도 따로 받아 결정필요·오늘매장·개발 판정에 넣는다.
+       (`전체` 탭 작성순 목록에는 넣지 않는다 — 거기는 지금처럼 `이전 게시글 보기`로 넘긴다) */
+    const capped = posts.length >= HOME_POST_LIMIT;
+    if (capped) {
+      const oldest = posts[posts.length - 1].created_at;
+      const older = await db.from('ai_board_posts')
+        .select(HOME_POST_SELECT)
+        .lt('created_at', oldest)
+        .or('status.is.null,status.neq.완료')
+        .order('created_at', { ascending: false })
+        .limit(HOME_OLDER_LIMIT);
+      if (older && !older.error) (older.data || []).forEach((p) => { p._older = true; posts.push(p); });
+    }
     let cmts = [];
     const ids = posts.map((p) => p.id);
     if (ids.length) {
@@ -2017,20 +2035,22 @@
         }
         return { data: rows };
       };
-      let res = await pageRows(() => db.from('ai_board_comments')
-        .select('id,post_id,author,created_at')
-        .in('post_id', ids)
-        .order('created_at', { ascending: false })
-        .order('id', { ascending: false }));
-      let bodies = null;
-      if (!res.error) {
-        const br = await pageRows(() => db.from('ai_board_comments')
+      /* 2026-12-19 최적화 3: 댓글 목록과 판정용 본문을 차례로 받지 않고 동시에 받는다 */
+      const [lightRes, br] = await Promise.all([
+        pageRows(() => db.from('ai_board_comments')
+          .select('id,post_id,author,created_at')
+          .in('post_id', ids)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })),
+        pageRows(() => db.from('ai_board_comments')
           .select('id,content')
           .in('post_id', ids)
           .or('content.match.^\\s*완료,content.match.^\\s*승인,content.match.^\\s*보류,content.match.^\\s*\\[\\s*결정필요')
-          .order('id', { ascending: false }));
-        if (!br.error) { bodies = new Map(br.data.map((r) => [r.id, r.content])); }
-      }
+          .order('id', { ascending: false }))
+      ]);
+      let res = lightRes;
+      let bodies = null;
+      if (!res.error && !br.error) { bodies = new Map(br.data.map((r) => [r.id, r.content])); }
       if (res.error || !bodies) {
         /* 어느 한쪽이 실패하면 예전 방식(본문 포함 전체)으로 한 번 더 읽는다 */
         res = await db.from('ai_board_comments')
@@ -2048,7 +2068,7 @@
       }
     }
 
-    state.dash = { posts, cmts, at: new Date() };
+    state.dash = { posts, cmts, capped, at: new Date() };
     state.dashDirty = false;
     renderHome();
   }
@@ -2211,7 +2231,7 @@
         return ['진행', '검수대기', '결정필요'].includes(p.status) && !isDonePost(byPost.get(p.id));
       }).sort(byAct);
     }
-    return base.sort((a,b)=>msOf(b.created_at)-msOf(a.created_at)||b.id-a.id);
+    return base.filter((p)=>!p._older).sort((a,b)=>msOf(b.created_at)-msOf(a.created_at)||b.id-a.id);
   }
 
   const HOME_TAB_HINT = {
@@ -2377,7 +2397,7 @@
     }else{
       body=visible.slice(0,forumLimit).map(row).join('')+forumMore(visible.length);
     }
-    if(posts.length===500 && visible.length<=forumLimit && tab==='all'&&!forumWriter)
+    if(d.capped && visible.length<=forumLimit && tab==='all'&&!forumWriter)
       body+='<li class="home-more"><a href="#/list?sort=new">이전 게시글 보기</a></li>';
     const unreadN=unread;
     $('#home-rows').innerHTML = body;
@@ -3788,12 +3808,33 @@
     });
   }
 
+  const MONTHLY_VIEW_VER = '20261218-14';
   /* ---------- 월간 (#/monthly) ----------
      2026-12-04 사장님 요청: 일정 옆 '월간' 탭. 읽기 전용 · 화면과 계산은 monthly-view.js 에 따로 둔다. */
+  let monthlyScript = null;
+  function loadMonthlyScript() {
+    if (window.YesMonthly) return Promise.resolve();
+    if (!monthlyScript) {
+      monthlyScript = new Promise((ok) => {
+        const s = document.createElement('script');
+        s.src = 'monthly-view.js?v=' + MONTHLY_VIEW_VER;
+        s.onload = ok;
+        s.onerror = () => { monthlyScript = null; ok(); };
+        document.head.appendChild(s);
+      });
+    }
+    return monthlyScript;
+  }
   async function loadMonthly(force) {
     showView('monthly');
     const host = $('#view-monthly');
     if (!host) return;
+    /* 2026-12-19 최적화: monthly-view.js(121KB)는 월간을 처음 열 때만 받는다 */
+    if (!DEMO && !window.YesMonthly) {
+      if (!host.firstChild) host.innerHTML = '<p class="muted" style="padding:16px">불러오는 중…</p>';
+      await loadMonthlyScript();
+      if (state.view !== 'monthly') return;
+    }
     if (DEMO || !window.YesMonthly) {
       host.innerHTML = '<p class="muted" style="padding:16px">' + (DEMO ? '체험 모드에서는 월간 화면을 볼 수 없습니다.' : '월간 화면을 불러오지 못했습니다. 새로고침해 주세요.') + '</p>';
       return;
@@ -5957,7 +5998,7 @@
 
     /* 2026-12-12 개선 3: 돌아오면 자동 새로고침 · 새 소식 줄은 누르면 지운다 */
     document.addEventListener('visibilitychange', () => { autoRefreshOnReturn(); refreshTileCounts(true); });
-    setInterval(() => refreshTileCounts(), 60000);
+    setInterval(() => refreshTileCounts(), TILE_POLL_MS);
     window.addEventListener('pageshow', (e) => { if (e.persisted) autoRefreshOnReturn(); });
     $('#home-fresh').addEventListener('click', () => { state.fresh = null; renderFreshBanner(); });
 
@@ -6307,7 +6348,7 @@
       if (!window.YES_DEMO) {
         await new Promise((ok) => {
           const s = document.createElement('script');
-          s.src = 'demo.js?v=20261212-2';
+          s.src = 'demo.js?v=20261219-1';
           s.onload = s.onerror = ok;
           document.head.appendChild(s);
         });

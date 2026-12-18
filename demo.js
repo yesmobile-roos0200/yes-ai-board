@@ -521,6 +521,7 @@
       delete() { this.op = 'delete'; return this; }
       eq(col, val) { this.filters.push({ k: 'eq', col, val }); return this; }
       in(col, list) { this.filters.push({ k: 'in', col, val: list || [] }); return this; }
+      lt(col, val) { this.filters.push({ k: 'lt', col, val }); return this; }
       or(expr) { this.orExprs.push(String(expr)); return this; }
       order(col, opts) { this.orders.push({ col, asc: !(opts && opts.ascending === false) }); return this; }
       limit(n) { this.limitN = n; return this; }
@@ -536,10 +537,11 @@
           const v = row[f.col];
           if (f.k === 'eq') { if (String(v) !== String(f.val)) return false; }
           else if (f.k === 'in') { if (!f.val.some((x) => String(x) === String(v))) return false; }
+          else if (f.k === 'lt') { if (!(cmpVal(v, f.val) < 0)) return false; }
         }
         if (this.orExprs.length) {
           const ok = this.orExprs.some((expr) => expr.split(',').some((part) => {
-            const m = part.trim().match(/^([A-Za-z0-9_]+)\.(ilike|like|eq|match)\.(.*)$/);
+            const m = part.trim().match(/^([A-Za-z0-9_]+)\.(ilike|like|eq|neq|is|match)\.(.*)$/);
             if (!m) return false;
             const col = m[1];
             const op = m[2];
@@ -552,6 +554,9 @@
             if (op === 'ilike') return raw.toLowerCase().includes(needle.toLowerCase());
             if (op === 'like') return raw.includes(needle);
             /* 2026-12-12: 실제 게시판의 `content.match.^\s*완료` 같은 정규식 조건(#235)도 데모에서 똑같이 걸리게 */
+            /* 2026-12-19: 홈 500건 밖 안 끝난 글 조회(status.is.null,status.neq.완료)도 데모에서 */
+            if (op === 'is') return needle === 'null' ? row[col] == null : String(row[col]) === needle;
+            if (op === 'neq') return row[col] != null && raw !== needle;
             if (op === 'match') { try { return new RegExp(needle).test(raw); } catch (e) { return false; } }
             return raw === needle;
           }));
