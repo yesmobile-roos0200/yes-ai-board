@@ -1318,7 +1318,9 @@ body.modal-open{overflow:hidden}
 .iss-monthhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:0 2px;min-width:0}
 .iss-monthhead-k{font-size:15.6px;font-weight:800;color:#1b1f2c;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
 .iss-monthhead-n{flex:none;display:inline-flex;align-items:center;height:28px;padding:0 11px;border-radius:999px;background:#dff0fb;color:#0068a8;font-size:12.2px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
-.iss-tools{margin-top:16px;padding-top:12px;border-top:1px solid var(--line-soft);min-width:0}
+/* 2026-12-18 (3) 종훈 님 요청(고객할일 검색은 위로 올려줘) — 검색·보기 전환·분류 필터를
+   당월 리스트 아래에서 요약 카드 바로 아래 상단으로 올렸다. 아래와의 구분선은 없앤다. */
+.iss-tools{margin:0 0 10px;min-width:0}
 .iss-tools .iss-search-row input{height:40px;font-size:16px}
 .iss-tools .ln-filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:1px 0 3px}
 .iss-tools .ln-filters::-webkit-scrollbar{display:none}
