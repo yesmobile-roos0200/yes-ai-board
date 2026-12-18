@@ -802,7 +802,9 @@
     if (d.isCur) {
       const at = S.data.runAt ? new Date(S.data.runAt) : null;
       const closed = !!(S.close && S.close.closed);
-      const bk = at ? (() => { const k = kst(at); return '시트 백업 ' + k.hh + ':' + k.mi + ((Date.now() - at.getTime()) > 30 * 60 * 1000 ? ' · 30분 넘게 백업 안 됨' : ''); })() : '시트 백업 기록 없음';
+      /* 12/18: 시트 백업(월간 DB복사)은 밤 23시~아침 9시(KST)에 쉼 → 그 사이(9:40까지)는 '30분 넘게' 경고를 안 띄움 */
+      const quietNow = (() => { const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).replace(':', '')); return h >= 2300 || h < 940; })();
+      const bk = at ? (() => { const k = kst(at); return '시트 백업 ' + k.hh + ':' + k.mi + ((Date.now() - at.getTime()) > 30 * 60 * 1000 && !quietNow ? ' · 30분 넘게 백업 안 됨' : ''); })() : '시트 백업 기록 없음';
       if (closed) {
         const st = S.close;
         return { text: '마감 완료' + (closeWhen_(st.closedAt) ? ' · ' + closeWhen_(st.closedAt) : '') + (st.profitAtClose !== null && st.profitAtClose !== undefined ? ' · ' + formatWonClient_(st.profitAtClose) + ' 고정' : '') + ' · ' + bk, short: '마감', tone: 'mute' };
