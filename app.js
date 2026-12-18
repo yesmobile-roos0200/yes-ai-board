@@ -202,7 +202,10 @@
       { label: '사입', cat: '사입', re: /사입|알리|쿠팡|물류|택배|송장|배송|도착|공구|묶음|쿠폰/ }
     ],
     '고객예약': [
-      { label: '개통·상담', re: /개통|상담|견적|가입|번호이동|MNP|신규|해지|자급제|예약|내방|방문/i },
+      { label: '개통·상담', re: /개통|상담|가입|번호이동|MNP|신규|해지|자급제|예약|내방|방문/i },
+      /* 2026-12-18 종훈 님 확정: `견적서` 말머리 글을 `고객예약` 화면에 합친다 —
+         견적서 글은 제목과 상관없이 `견적서` 탭, 제목에 견적이 든 다른 글도 `견적서` 탭. */
+      { label: '견적서', cat: '견적서', re: /견적서?/ },
       { label: 'A/S·수리', re: /A\/S|수리|교환|반품|입고|액정|배터리|보험|삭제/ }
     ],
     /* 2026-12-08 종훈 님 1안 확정: 블로그 3곳을 다루는 독립 화면의 소제목.
@@ -224,6 +227,9 @@
   const CATEGORY_VIEW_MERGE = {
     '뉴스': { cats: ['뉴스'], titleRe: /뉴스|시세|모비고|큐레이션/ },
     '일일보고': { cats: ['일일보고', '사입'], titleRe: null },
+    /* 2026-12-18 종훈 님 확정: `고객예약` 화면 = 고객예약 글 + `견적서` 말머리 글 전부.
+       소제목 탭 `전체 | 개통·상담 | 견적서 | A/S·수리 | 기타`로 나눠 본다. */
+    '고객예약': { cats: ['고객예약', '견적서'], titleRe: null },
     /* 2026-12-08: `블로그` 화면은 새 말머리 블로그 글 + 제목에 `블로그`가 든 기존 글(지금 `업무` 말머리로
        올라와 있는 #184·#23 등)을 함께 모은다 — 말머리 이전 전에도 화면이 비지 않는다. */
     '블로그': { cats: ['블로그'], titleRe: /블로그/ }
@@ -459,7 +465,7 @@
     linesQ: '',           // 이름·번호·관리명 검색
     lineOpenId: null,     // 상세 모달에 열린 회선 id
     lineFormId: null,     // 수정 중인 회선 id (신규면 null)
-    issues: null,         // 일정 { list, at }
+    issues: null,         // 후속관리 { list, at }
     issuesDirty: true,
     issuesFilter: '전체',
     issuesMonth: '전체',   // 2026-12-10 #214 월별 필터 — 전체 · 이번 달 · 다음 달 · YYYY-MM
@@ -472,7 +478,7 @@
     archTab: 'core',      // core = 핵심 결산 · daily = 일일 브리핑·일일결산 · history = 완료 기록 (2026-12-01)
     archHistCat: '전체',
     archHistQ: '',
-    issueFormId: null     // 수정 중인 일정 id (신규면 null)
+    issueFormId: null     // 수정 중인 후속관리 id (신규면 null)
   };
 
   let db = null;
@@ -1179,7 +1185,7 @@
     }
     if (state.view === 'archive') return '자료실';
     if (state.view === 'lines') return '회선';
-    if (state.view === 'issues') return '일정';
+    if (state.view === 'issues') return '후속관리';
     if (state.view === 'monthly') return '월간';
     if (state.view === 'org') return '조직도';
     if (state.view === 'detail') return '글 읽기';
@@ -1379,15 +1385,17 @@
   /* 2026-12-07 종훈 님 확정: 윗줄 `자료실·회선·일정·월간·뉴스` / 아랫줄 `업무·고객예약·일일보고·블로그·리포트`.
      그리드의 `전체 글`은 아래 `전체` 탭과 겹쳐서 빼고, 그 자리에 `사입`을 넣었다가
      2026-12-07 두 번째 확정으로 `사입` → `뉴스` 로 바꿨다(사입 글은 `일일보고` 화면에 합침).
-     2026-12-08 1안 확정: 아랫줄 넷째칸 `정책` → `블로그`(정책은 말머리 선택으로 내림). */
+     2026-12-08 1안 확정: 아랫줄 넷째칸 `정책` → `블로그`(정책은 말머리 선택으로 내림).
+     2026-12-18 종훈 님 확정: `일정` → `후속관리` 이름 변경,
+       윗줄 `자료실 · 회선 · 고객예약 · 후속관리 · 월간` / 아랫줄 `업무 · 뉴스 · 일일보고 · 블로그 · 리포트`. */
   const PP_GRID = [
     { key: 'archive', label: '자료실', icon: 'archive' },
     { key: 'lines', label: '회선', icon: 'signal' },
-    { key: 'issues', label: '일정', icon: 'calendar' },
-    { key: 'monthly', label: '월간', icon: 'chart' },
-    { key: '뉴스', label: '뉴스', icon: 'news' },
-    { key: '업무', label: '업무', icon: 'briefcase' },
     { key: '고객예약', label: '고객예약', icon: 'user' },
+    { key: 'issues', label: '후속관리', icon: 'calendar' },
+    { key: 'monthly', label: '월간', icon: 'chart' },
+    { key: '업무', label: '업무', icon: 'briefcase' },
+    { key: '뉴스', label: '뉴스', icon: 'news' },
     { key: '일일보고', label: '일일보고', icon: 'receipt' },
     /* 2026-12-08 종훈 님 1안 확정: 최근 글이 1건뿐인 `정책` 타일을 탭 옆 말머리 선택으로 내리고
        그 자리에 `블로그` 독립 섹션을 놓았다(그리드는 5×2 그대로). `정책` 화면(#/c/정책)은 그대로 열린다. */
@@ -1452,7 +1460,7 @@
     const active = rows.filter(i => !issueIsDone(i) && issueWhen(i) === day);
     return { issues: active.length, 고객예약: active.filter(isStoreVisit).length };
   }
-  const tileHints = { issues: '오늘 미완료 일정', 고객예약: '오늘 남은 방문 예약', 업무: '오늘 마감 및 기한 초과 업무' };
+  const tileHints = { issues: '오늘 미완료 후속관리', 고객예약: '오늘 남은 방문 예약', 업무: '오늘 마감 및 기한 초과 업무' };
   let tileCounts = {}, tileStamp = 0, tileEpoch = 0, tileDay = '';
   function resetTileCounts() {
     tileEpoch++;
@@ -1476,7 +1484,7 @@
     const link = $('#visit-shortcut');
     if (link) {
       link.hidden = !(state.view === 'list' && state.category === '고객예약' && tileCounts.고객예약 > 0);
-      link.textContent = link.hidden ? '' : '오늘 방문 예약 ' + tileCounts.고객예약 + '건 · 일정에서 보기 ›';
+      link.textContent = link.hidden ? '' : '오늘 방문 예약 ' + tileCounts.고객예약 + '건 · 후속관리에서 보기 ›';
     }
   }
   async function refreshTileCounts(force = false) {
@@ -1581,7 +1589,7 @@
       { key: 'all', label: '전체 글', on: listOn },
       { key: 'archive', label: '자료실', on: archOn },
       { key: 'lines', label: '회선', on: linesOn },
-      { key: 'issues', label: '일정', on: issOn },
+      { key: 'issues', label: '후속관리', on: issOn },
       { key: 'monthly', label: '월간', on: monOn }
     ].map((d) => `<button type="button" class="chip chip-main${d.on ? ' on' : ''}" data-nav="${d.key}" aria-pressed="${d.on}">${d.label}</button>`);
     const catParts = CATEGORIES.map((c) => {
@@ -4005,7 +4013,8 @@
   /* ---------- 2026-12-13 일정 월별 보기 (예스매장·종훈비서 합의안 · 종훈 님 승인) ----------
      `[목록 | 월별]` 전환 · `‹ 2026년 12월 ›` 달 이동 + 그 달 건수 · 연도별 월 버튼 그리드 ·
      지연 배너 `먼저 보기` · 원클릭 완료 후 `되돌리기` 토스트. DB(`issues`)·board-api는 그대로 — 화면만 바꾼다. */
-  const ISS_VIEW_KEY = 'yab_iss_view_v1';
+  /* 2026-12-18: 월별이 1순위(화면 맨 위)가 되면서 저장 키를 v2로 올려 예전 `목록` 선택이 남아도 월별부터 보이게 */
+  const ISS_VIEW_KEY = 'yab_iss_view_v2';
   function issViewGet() {
     if (state.issuesView !== '목록' && state.issuesView !== '월별') {
       let v = '';
@@ -4052,9 +4061,13 @@
     }
     return state.issuesNavMonth;
   }
-  /* 그 달(날짜 없는 건은 따로) 미완료 일정 수 — 검색·분류 필터와 무관한 달 전체 건수 */
+  /* 그 달(날짜 없는 건은 따로) 미완료 후속관리 수 — 검색·분류 필터와 무관한 달 전체 건수 */
   function issueMonthCount(ym) {
     return issueStore().list.filter((i) => !issueIsDone(i) && issueMonthOf(i) === ym).length;
+  }
+  /* 그 달 전체 건수(완료 포함) — 화면에 `남은 N / 전체 M`으로 함께 보여 준다 (2026-12-18) */
+  function issueMonthTotal(ym) {
+    return issueStore().list.filter((i) => issueMonthOf(i) === ym).length;
   }
 
   /* 연도별 월 버튼 그리드 — 한 달 날짜 달력(1~31일) 대신 (2026-12-13 종훈 님 고객일정 화면 캡처 기준)
@@ -4065,6 +4078,16 @@
     const map = new Map();
     issueStore().list.forEach((i) => {
       if (issueIsDone(i)) return;
+      const m = issueMonthOf(i);
+      if (!/^\d{4}-\d{2}$/.test(m)) return;
+      map.set(m, (map.get(m) || 0) + 1);
+    });
+    return map;
+  }
+  /* 달별 전체 건수(완료 포함) — 월 버튼의 `남은 N / 전체 M`에 쓴다 */
+  function issueMonthTotals() {
+    const map = new Map();
+    issueStore().list.forEach((i) => {
       const m = issueMonthOf(i);
       if (!/^\d{4}-\d{2}$/.test(m)) return;
       map.set(m, (map.get(m) || 0) + 1);
@@ -4105,6 +4128,7 @@
   function issueMonthGridHtml(ym) {
     const months = issueMonthGridMonths(ym);
     const counts = issueMonthCounts();
+    const totals = issueMonthTotals();
     const thisYm = (todayKstYmd() || '').slice(0, 7);
     const groups = [];
     months.forEach((m) => {
@@ -4116,14 +4140,15 @@
       const y = m.slice(0, 4);
       const mo = Number(m.slice(5, 7));
       const n = counts.get(m) || 0;
+      const all = totals.get(m) || 0;
       const cls = ['iss-mbtn'];
       if (n === 0) cls.push('is-zero');
       if (m === thisYm) cls.push('is-cur');
       if (m === ym) cls.push('is-on');
-      const label = `${y}년 ${mo}월 미완료 ${n}건${m === ym ? ' · 지금 보는 달' : ''}`;
+      const label = `${y}년 ${mo}월 남은 ${n}건 / 전체 ${all}건${m === ym ? ' · 지금 보는 달' : ''}`;
       return `<button type="button" class="${cls.join(' ')}" data-iss-mgoto="${m}" aria-pressed="${m === ym}" aria-label="${esc(label)}">
         <span class="iss-mbtn-k">${mo}월</span>
-        <span class="iss-mbtn-n">${n}</span>
+        <span class="iss-mbtn-n"><b>남은 ${n}</b><i>/ 전체 ${all}</i></span>
         ${m === thisYm ? '<i class="iss-mbtn-cur" aria-hidden="true"></i>' : ''}
       </button>`;
     };
@@ -4248,7 +4273,7 @@
     const task = String(i.task_type || '').trim();
     const when = i.scheduled_at
       ? `예약 ${fmtKstDateTime(i.scheduled_at)}`
-      : issueDueYmd(i) ? `목표 ${fmtMd(issueDueYmd(i))}` : '일정 없음';
+      : issueDueYmd(i) ? `목표 ${fmtMd(issueDueYmd(i))}` : '날짜 없음';
     const badge = (late ? '<span class="iss-late">지연</span>' : '') +
       (n == null ? '' : `<span class="ln-dday ${ddayClass(n)}">${esc(ddayText(n))}</span>`);
     return `<li class="ln-item ${cls}${late ? ' is-late' : ''}">
@@ -4408,7 +4433,7 @@
       const ln = $('#iss-latebar-n');
       if (ln) ln.textContent = `${s.over}건`;
       const lt = $('#iss-latebar-t');
-      if (lt) lt.textContent = state.issuesLate ? '지연된 일정만 보는 중' : '기한이 지난 미완료 일정';
+      if (lt) lt.textContent = state.issuesLate ? '지연된 후속관리만 보는 중' : '기한이 지난 미완료 후속관리';
       const go = $('#iss-late-go');
       if (go) go.textContent = state.issuesLate ? '전체 보기' : '먼저 보기';
     }
@@ -4421,25 +4446,34 @@
     const pick = $('#iss-month-pick');
     const navRow = $('#iss-monthnav');
     const cal = $('#iss-cal');
+    const mhead = $('#iss-monthhead');
     const q = (state.issuesQ || '').trim();
     const stamp = state.issues && state.issues.at ? fmtFull(state.issues.at.toISOString()) : '';
     const foot = $('#iss-foot');
 
     if (view === '월별') {
-      /* 월별 — 이번 달(또는 마지막으로 보던 달)을 날짜별로 묶어 보여 주고,
-         `‹ ›`로 옮길 때마다 그 달 건수를 다시 센다. 목록 전용 필터 칩은 숨긴다. */
+      /* 월별 — 이번 달(또는 마지막으로 보던 달)을 날짜별로 묶어 맨 위에 보여 주고,
+         `‹ ›`로 옮길 때마다 그 달 남은(미완료)/전체 건수를 다시 센다. 목록 전용 필터 칩은 숨긴다. */
       const ym = issueNavMonth();
       if (monRow) monRow.hidden = true;
       if (pick) pick.hidden = true;
       if (navRow) navRow.hidden = false;
-      const total = issueMonthCount(ym);
+      const remaining = issueMonthCount(ym);
+      const totalAll = issueMonthTotal(ym);
       const lab = $('#iss-mnav-label');
       if (lab) lab.textContent = issueMonthLabel(ym);
       const nEl = $('#iss-mnav-n');
-      if (nEl) nEl.textContent = `${total}건`;
+      if (nEl) nEl.textContent = `남은 ${remaining} / 전체 ${totalAll}`;
       const tBtn = $('#iss-mnav-today');
       if (tBtn) tBtn.hidden = ym === (todayKstYmd() || '').slice(0, 7);
       if (cal) { cal.hidden = false; cal.innerHTML = issueMonthGridHtml(ym); }
+      if (mhead) {
+        mhead.hidden = false;
+        const mhLab = $('#iss-monthhead-label');
+        if (mhLab) mhLab.textContent = issueMonthLabel(ym);
+        const mhN = $('#iss-monthhead-n');
+        if (mhN) mhN.textContent = `남은 ${remaining}건 / 전체 ${totalAll}건`;
+      }
       const res = issueMonthListHtml(ym);
       if (ml) { ml.innerHTML = res.html; ml.hidden = res.shown === 0; }
       if (ul) { ul.innerHTML = ''; ul.hidden = true; }
@@ -4455,14 +4489,15 @@
       if (pick) pick.hidden = false;
       if (navRow) navRow.hidden = true;
       if (cal) { cal.hidden = true; cal.innerHTML = ''; }
+      if (mhead) mhead.hidden = true;
       const list = issuesForFilter();
       if (ul) { ul.innerHTML = list.map(issueItemHtml).join(''); ul.hidden = list.length === 0; }
       if (ml) { ml.innerHTML = ''; ml.hidden = true; }
       if (empty) {
         empty.hidden = list.length > 0;
         empty.innerHTML = state.issuesLate
-          ? '지연된 일정이 없습니다.'
-          : '진행 중인 일정이 없습니다. <b>+ 등록</b>으로 첫 일정을 넣어 보세요.';
+          ? '지연된 후속관리가 없습니다.'
+          : '진행 중인 후속관리가 없습니다. <b>+ 후속관리</b>로 첫 항목을 넣어 보세요.';
       }
       if (mempty) mempty.hidden = true;
       const monKey = state.issuesMonth || '전체';
@@ -4497,9 +4532,9 @@
     if (error) {
       if (isAuthError(error)) return forceLogin();
       const msg = (error.code === '42501' || error.code === 'PGRST301')
-        ? '일정 데이터에 접근할 권한이 없습니다. (Supabase RLS)'
+        ? '후속관리 데이터에 접근할 권한이 없습니다. (Supabase RLS)'
         : (error.message || String(error));
-      showLoading(`<div class="ln-loading">일정을 불러오지 못했습니다: ${esc(msg)}</div>`);
+      showLoading(`<div class="ln-loading">후속관리를 불러오지 못했습니다: ${esc(msg)}</div>`);
       return;
     }
     state.issues = { list: data || [], at: new Date() };
@@ -4539,7 +4574,7 @@
   function openIssueForm(id, presetCat) {
     const i = id ? issueById(id) : null;
     state.issueFormId = i ? String(i.id) : null;
-    $('#issue-form-title').textContent = i ? '일정 수정' : '새 일정';
+    $('#issue-form-title').textContent = i ? '후속관리 수정' : '후속관리 등록';
     const cat = i ? i.category : (ISSUE_CATEGORIES.includes(presetCat) ? presetCat : '기타');
     const status = i ? (i.status || '대기') : '대기';
     const priority = i ? (i.priority || '보통') : '보통';
@@ -4609,11 +4644,11 @@
       if (state.issueFormId) {
         const { error } = await db.from('issues').update(payload).eq('id', state.issueFormId);
         if (error) throw error;
-        toast('일정을 수정했습니다.');
+        toast('후속관리를 수정했습니다.');
       } else {
         const { error } = await db.from('issues').insert(payload);
         if (error) throw error;
-        toast('일정을 등록했습니다.');
+        toast('후속관리를 등록했습니다.');
       }
       closeModal('#issue-form-modal');
       state.issueFormId = null;
@@ -4671,178 +4706,6 @@
     }
   }
 
-  /* ---------- 2026-12-10 #214 빠른 한 줄 입력 ----------
-     "12/15 김OO 요금제 변경" 한 줄을 날짜·고객 구분값·할 일 종류로 나눠 **저장 전에 미리보기**로 보여 준다.
-     같은 고객·할 일 종류·기한이 이미 있으면 "이미 있어, 그래도 넣을까?"만 묻는다(DB에서 막지 않는다). */
-  function inferIssueTaskType(text) {
-    const t = String(text || '');
-    const hit = ISSUE_TASK_RULES.find((r) => r.re.test(t));
-    return hit ? hit.type : '기타';
-  }
-
-  /* 날짜 — 2027-03-04 · 3월 4일 · 3/4 · 오늘·내일·모레. 연도 없는 날짜는 오늘 이후 가장 가까운 날로 본다. */
-  function parseIssueQuickDate(text) {
-    const today = todayKstYmd();
-    const todayD = ymdDate(today);
-    if (!todayD) return null;
-    const mk = (y, m, d) => {
-      if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31)) return null;
-      const ymd = `${y}-${pad(m)}-${pad(d)}`;
-      const dt = ymdDate(ymd);
-      return dt && dt.getMonth() === m - 1 ? ymd : null;
-    };
-    const near = (m, d) => {
-      let y = todayD.getFullYear();
-      let v = mk(y, m, d);
-      if (!v) return null;
-      if (ymdDate(v) < todayD) { const v2 = mk(y + 1, m, d); if (v2) v = v2; }
-      return v;
-    };
-    let m;
-    if ((m = text.match(/(20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})/))) {
-      const v = mk(+m[1], +m[2], +m[3]); if (v) return { due: v, matched: m[0] };
-    }
-    if ((m = text.match(/(\d{2})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일?/))) {
-      const v = mk(2000 + +m[1], +m[2], +m[3]); if (v) return { due: v, matched: m[0] };
-    }
-    if ((m = text.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일?/))) {
-      const v = near(+m[1], +m[2]); if (v) return { due: v, matched: m[0] };
-    }
-    if ((m = text.match(/(?:^|\s)(\d{1,2})\s*[\/.]\s*(\d{1,2})(?![\d])/))) {
-      const v = near(+m[1], +m[2]); if (v) return { due: v, matched: m[0] };
-    }
-    if (/오늘|금일/.test(text)) return { due: today, matched: (text.match(/오늘|금일/) || [''])[0] };
-    if (/내일/.test(text)) return { due: addDaysYmd(today, 1), matched: '내일' };
-    if (/모레/.test(text)) return { due: addDaysYmd(today, 2), matched: '모레' };
-    return null;
-  }
-
-  function parseIssueQuick(raw) {
-    const text = String(raw || '').replace(/\s+/g, ' ').trim();
-    if (!text) return null;
-    const dateHit = parseIssueQuickDate(text);
-    const due = dateHit ? dateHit.due : null;
-    let rest = dateHit ? text.replace(dateHit.matched, ' ') : text;
-    rest = rest.replace(/\s+/g, ' ').replace(/^[-–:·,()\s]+/, '').trim();
-    if (!rest) return null;
-    const tokens = rest.split(' ').filter(Boolean);
-    const isTaskStart = (t) => inferIssueTaskType(t) !== '기타' || ISSUE_CARRIER_RE.test(t);
-    const taskAt = tokens.findIndex(isTaskStart);
-    let customer = '';
-    let taskText = rest;
-    if (taskAt > 0) {
-      customer = tokens.slice(0, taskAt).join(' ');
-      taskText = tokens.slice(taskAt).join(' ');
-    } else if (taskAt < 0 && tokens.length > 1) {
-      customer = tokens[0];
-      taskText = tokens.slice(1).join(' ');
-    }
-    customer = customer.replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
-    const taskType = inferIssueTaskType(taskText || rest);
-    const title = [customer, taskText].filter(Boolean).join(' ').trim().slice(0, 200);
-    return { raw: text, due, customer, taskType, title, taskText };
-  }
-
-  /* 중복 후보 — 고객 구분값 · 할 일 종류 · 기한 3개가 모두 같을 때만(진짜 2건일 수도 있어 막지는 않는다) */
-  function issueDupCandidates(draft) {
-    if (!draft || !draft.due) return [];
-    // 고객 칸이 비어 있으면 중복 후보로 보지 않는다(빈 고객끼리 같은 날짜·종류로 잡히는 것 방지)
-    if (!String(draft.customer || '').trim()) return [];
-    const key = (s) => String(s || '').replace(/\s+/g, '').toLowerCase();
-    return issueStore().list.filter((i) => !issueIsDone(i)
-      && issueWhen(i) === draft.due
-      && key(i.customer) === key(draft.customer)
-      && (i.task_type || inferIssueTaskType(i.title)) === draft.taskType);
-  }
-
-  function renderIssueQuick() {
-    const box = $('#iss-qi-preview');
-    if (!box) return;
-    const input = $('#iss-qi');
-    const raw = input ? input.value : '';
-    const d = parseIssueQuick(raw);
-    state.issueQuick = d;
-    if (!String(raw || '').trim()) {
-      box.hidden = true; box.innerHTML = ''; state.issueQuickDup = false; return;
-    }
-    if (!d) {
-      box.hidden = false;
-      box.innerHTML = '<span class="iss-qi-err">못 읽었어. 예: <b>12/15 김OO 요금제 변경</b></span>';
-      return;
-    }
-    const imp = ($('#iss-qi-imp') || {}).value || '필수';
-    const dayInfo = d.due
-      ? `${fmtDot(d.due)} <span class="iss-qi-dday">${esc(ddayText(daysUntil(d.due)))}</span>`
-      : '<b class="iss-qi-err">날짜 없음 — 12/15 처럼 넣어 줘</b>';
-    if (!d.due) state.issueQuickDup = false;
-    box.hidden = false;
-    box.innerHTML = `<div class="iss-qi-line">
-        <span class="iss-qi-k">날짜</span><span class="iss-qi-v">${dayInfo}</span>
-        <span class="iss-qi-k">고객</span><span class="iss-qi-v">${esc(d.customer || '—')}</span>
-        <span class="iss-qi-k">종류</span><span class="iss-qi-v">${esc(d.taskType)}</span>
-        <span class="iss-qi-k">분류</span><span class="iss-qi-v">고객예약 · ${esc(imp)}</span>
-      </div>
-      <div class="iss-qi-title">${esc(d.title)}</div>
-      ${state.issueQuickDup ? `<div class="iss-qi-dup">
-        <b>이미 있어, 그래도 넣을까?</b>
-        <span>${issueDupCandidates(d).map((i) => esc(i.title)).join(' / ')}</span>
-        <button type="button" class="ln-btn ln-btn-xs ok" data-iss-qi-force="1">그래도 넣기</button>
-        <button type="button" class="ln-btn ln-btn-xs" data-iss-qi-cancel="1">취소</button>
-      </div>` : ''}`;
-  }
-
-  async function submitIssueQuick(force) {
-    const input = $('#iss-qi');
-    if (!input) return;
-    const d = parseIssueQuick(input.value);
-    if (!d) { renderIssueQuick(); return; }
-    if (!d.due) {
-      const box = $('#iss-qi-preview');
-      if (box) { box.hidden = false; box.innerHTML = '<span class="iss-qi-err">날짜가 없어서 못 넣어. 예: <b>12/15 김OO 요금제 변경</b></span>'; }
-      return;
-    }
-    const dups = issueDupCandidates(d);
-    if (dups.length && !force) {
-      state.issueQuickDup = true;
-      renderIssueQuick();
-      return;
-    }
-    const imp = ISSUE_IMPORTANCES.includes(($('#iss-qi-imp') || {}).value) ? $('#iss-qi-imp').value : '필수';
-    const btn = $('#iss-qi-go');
-    if (btn) { btn.disabled = true; btn.textContent = '넣는 중…'; }
-    try {
-      const payload = {
-        title: d.title,
-        category: '고객예약',
-        status: '대기',
-        priority: imp === '필수' ? '높음' : '보통',
-        due_date: d.due,
-        scheduled_at: null,
-        customer: d.customer || null,
-        task_type: d.taskType,
-        importance: imp,
-        source: 'quick'
-      };
-      const { error } = await db.from('issues').insert(payload);
-      if (error) throw error;
-      toast(`넣었어: ${d.title} (${fmtMd(d.due)})`);
-      /* 월별로 보고 있었으면 방금 넣은 달로 데려간다 — 넣어도 안 보이는 일이 없게 (2026-12-13) */
-      if (issViewGet() === '월별' && d.due) state.issuesNavMonth = d.due.slice(0, 7);
-      input.value = '';
-      state.issueQuickDup = false;
-      state.issueQuick = null;
-      renderIssueQuick();
-      state.issuesDirty = true; refreshTileCounts(true);
-      await loadIssues(true, true);
-      input.focus();
-    } catch (err) {
-      const box = $('#iss-qi-preview');
-      if (box) { box.hidden = false; box.innerHTML = `<span class="iss-qi-err">등록 실패: ${esc(lineDbError(err))}</span>`; }
-    } finally {
-      if (btn) { btn.disabled = false; btn.textContent = '넣기'; }
-    }
-  }
-
   /* 원클릭 완료 — 목록에서 바로 끝낸다(메모는 수정에서).
      2026-12-13 합의안: 실수로 눌렀을 때를 위해 6초 동안 `되돌리기` 토스트를 띄운다 — 누르면 원래 상태로 되돌린다. */
   async function fastCompleteIssue(id) {
@@ -4882,11 +4745,6 @@
     if (view) {
       view.addEventListener('click', (e) => {
         if (e.target.closest('#btn-issue-new')) { openIssueForm(null); return; }
-        const force = e.target.closest('[data-iss-qi-force]');
-        if (force) { submitIssueQuick(true); return; }
-        const cancelQ = e.target.closest('[data-iss-qi-cancel]');
-        if (cancelQ) { state.issueQuickDup = false; renderIssueQuick(); return; }
-        if (e.target.closest('#iss-qi-go')) { submitIssueQuick(false); return; }
         /* 2026-12-13 월별 보기 — `[목록 | 월별]` 전환 · 달 이동 · 달력 날짜 눌러 내려가기 · 지연 `먼저 보기` */
         const vw = e.target.closest('[data-iss-view]');
         if (vw) {
@@ -4937,14 +4795,6 @@
         const done = e.target.closest('[data-iss-done]');
         if (done) { fastCompleteIssue(done.dataset.issDone); }
       });
-      const qi = $('#iss-qi');
-      if (qi) qi.addEventListener('input', () => { state.issueQuickDup = false; renderIssueQuick(); });
-      if (qi) qi.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); submitIssueQuick(false); }
-        if (e.key === 'Escape') { qi.value = ''; state.issueQuickDup = false; renderIssueQuick(); }
-      });
-      const qiImp = $('#iss-qi-imp');
-      if (qiImp) qiImp.addEventListener('change', renderIssueQuick);
       const pick = $('#iss-month-pick');
       if (pick) pick.addEventListener('change', () => {
         if (pick.value) { state.issuesMonth = pick.value; renderIssues(); }
@@ -6242,7 +6092,7 @@
     if (panel && !$('#demo-exit')) {
       const hint = document.createElement('p');
       hint.className = 'menu-hint menu-demo-hint';
-      hint.textContent = '이 화면은 체험용입니다. 실제 글·회선·일정 데이터와는 완전히 분리되어 있고, 새로고침하면 처음 샘플로 돌아갑니다.';
+      hint.textContent = '이 화면은 체험용입니다. 실제 글·회선·후속관리 데이터와는 완전히 분리되어 있고, 새로고침하면 처음 샘플로 돌아갑니다.';
       panel.insertBefore(hint, panel.firstChild);
       const exit = document.createElement('button');
       exit.type = 'button';

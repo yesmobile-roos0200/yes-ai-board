@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="assets/yes-icon-180.png?v=20261215-6">
 <link rel="manifest" href="manifest.webmanifest?v=20261215-6">
 <meta name="apple-mobile-web-app-title" content="YES CORE">
-<link rel="stylesheet" href="style.css?v=20261218-1">
+<link rel="stylesheet" href="style.css?v=20261218-2">
 </head>
 <body>
 
@@ -126,23 +126,10 @@
         <button type="button" class="btn btn-primary btn-sm sub-add" id="btn-line-new">+ 등록</button>
       </div>
 
-      <!-- 일정(#/issues) 2026-12-07 통일: 그리드 아래 한 줄에 상태·분류 필터 + `+ 일정` -->
-      <div class="pp-navrow sub-row" id="nav-iss-row" hidden>
-        <div class="ln-filters" id="iss-filters" role="group" aria-label="일정 필터">
-          <button type="button" class="ln-filter active" data-iss-filter="전체" aria-pressed="true">전체 <span class="ln-n">0</span></button>
-          <button type="button" class="ln-filter" data-iss-filter="오늘" aria-pressed="false">오늘 <span class="ln-n">0</span></button>
-          <button type="button" class="ln-filter" data-iss-filter="오늘 방문" aria-pressed="false">오늘 방문 <span class="ln-n">0</span></button>
-          <button type="button" class="ln-filter" data-iss-filter="7일 이내" aria-pressed="false">7일 이내 <span class="ln-n">0</span></button>
-          <button type="button" class="ln-filter" data-iss-filter="고객예약" aria-pressed="false">고객예약 <span class="ln-n">0</span></button>
-          <button type="button" class="ln-filter" data-iss-filter="금전" aria-pressed="false">금전 <span class="ln-n">0</span></button>
-          <button type="button" class="ln-filter" data-iss-filter="법무" aria-pressed="false">법무 <span class="ln-n">0</span></button>
-          <button type="button" class="ln-filter" data-iss-filter="매장" aria-pressed="false">매장 <span class="ln-n">0</span></button>
-          <button type="button" class="ln-filter" data-iss-filter="세금·행정" aria-pressed="false">세금·행정 <span class="ln-n">0</span></button>
-          <button type="button" class="ln-filter" data-iss-filter="재고" aria-pressed="false">재고 <span class="ln-n">0</span></button>
-          <button type="button" class="ln-filter" data-iss-filter="물류" aria-pressed="false">물류 <span class="ln-n">0</span></button>
-          <button type="button" class="ln-filter" data-iss-filter="기타" aria-pressed="false">기타 <span class="ln-n">0</span></button>
-        </div>
-        <button type="button" class="btn btn-primary btn-sm sub-add" id="btn-issue-new">+ 일정</button>
+      <!-- 후속관리(#/issues) 2026-12-18 종훈 님 확정: 그리드 아래 한 줄은 `+ 후속관리`만 두고,
+           분류 필터·검색·보기 전환은 화면 안 월별 뷰·당월 리스트 아래(2순위)로 내렸다 -->
+      <div class="pp-navrow sub-row iss-add-row" id="nav-iss-row" hidden>
+        <button type="button" class="btn btn-primary btn-sm sub-add" id="btn-issue-new">+ 후속관리</button>
       </div>
 
       <!-- 2026-12-07: 그리드 말머리 화면(#/c/{말머리})의 소제목 탭 줄 — 설정이 있는 말머리에만 나온다 -->
@@ -358,10 +345,11 @@
       <p class="ln-foot" id="ln-foot"></p>
     </div>
 
-    <!-- 일정 (#/issues) — 2026-11-28 러버블 yescom-game-hq /missions·/history 의 2순위 장기 일정(issues) 통합 -->
+    <!-- 후속관리 (#/issues) — 2026-12-18 종훈 님 확정: 화면 이름 `후속관리`,
+         1순위 월별 달력 뷰(연도별 월 버튼) → 바로 아래 당월 리스트, 2순위 검색·필터.
+         DB(`issues`)·board-api·시트 백업·알림 로직은 그대로, 화면만 바꾼다. -->
     <div id="view-issues" hidden>
-      <section class="ln-summary iss-summary" aria-label="일정 요약">
-        <!-- 2026-12-07 통일: `일정 현황` 제목 줄과 `+ 등록`은 그리드 아래 줄로 올렸다 (`+ 일정`) -->
+      <section class="ln-summary iss-summary" aria-label="후속관리 요약">
         <div class="ln-sum-body">
           <div class="ln-sum-stats iss-sum-stats">
             <div class="ln-sum-item"><span class="ln-sum-k">7일 이내</span><b class="ln-sum-v" id="iss-sum-soon">0</b></div>
@@ -376,61 +364,71 @@
         </div>
       </section>
 
-      <!-- 2026-12-13 월별 보기 합의안: 지연된 미완료 일정은 어느 보기에서나 맨 위에 배너 + `먼저 보기` -->
+      <!-- 2026-12-13 월별 보기 합의안: 지연된 미완료 건은 어느 보기에서나 맨 위에 배너 + `먼저 보기` -->
       <div class="iss-latebar" id="iss-latebar" hidden>
         <span class="iss-latebar-k">지연</span>
         <b class="iss-latebar-n" id="iss-latebar-n">0건</b>
-        <span class="iss-latebar-t" id="iss-latebar-t">기한이 지난 일정이 있어</span>
+        <span class="iss-latebar-t" id="iss-latebar-t">기한이 지난 후속관리가 있어</span>
         <button type="button" class="ln-btn" id="iss-late-go">먼저 보기</button>
       </div>
 
-      <!-- 2026-12-10 #214 종훈 님 승인: 빠른 한 줄 입력 — "12/15 김OO 요금제 변경" → 날짜·고객·종류로 나눠 미리보기 후 저장 -->
-      <div class="iss-quickbar">
-        <div class="iss-qi-row">
-          <input type="text" id="iss-qi" class="iss-qi-input" maxlength="120" autocomplete="off"
-                 placeholder="빠른 입력 — 12/15 김OO 요금제 변경" aria-label="빠른 일정 입력">
-          <select id="iss-qi-imp" class="iss-qi-imp" aria-label="중요도">
-            <option value="필수" selected>필수</option>
-            <option value="참고">참고</option>
-          </select>
-          <button type="button" class="ln-btn blue" id="iss-qi-go">넣기</button>
-        </div>
-        <div class="iss-qi-preview" id="iss-qi-preview" hidden></div>
-      </div>
-
-      <!-- 2026-12-13 월별 보기 합의안: `[목록 | 월별]` 전환 + 달 이동 바(‹ 2026년 12월 › · 그 달 건수) -->
-      <div class="iss-monthbar">
-        <div class="iss-viewtoggle" id="iss-viewtoggle" role="group" aria-label="일정 보기 방식">
-          <button type="button" data-iss-view="목록" aria-pressed="true">목록</button>
-          <button type="button" data-iss-view="월별" aria-pressed="false">월별</button>
-        </div>
-        <div class="ln-filters" id="iss-months" role="group" aria-label="월별 필터"></div>
-        <input type="month" id="iss-month-pick" class="iss-month-pick" aria-label="달 고르기">
-        <input type="search" id="iss-q" class="iss-q" autocomplete="off" placeholder="고객·할 일 검색" aria-label="일정 검색">
-      </div>
+      <!-- 1순위: 월별 달력 뷰 — `‹ 2026년 12월 ›` 달 이동 바 + 연도별 월 버튼 그리드(월마다 남은/전체 건수) -->
       <div class="iss-monthnav" id="iss-monthnav" hidden>
         <button type="button" class="iss-mnav-btn" data-iss-mnav="-1" aria-label="이전 달">‹</button>
         <b class="iss-mnav-label" id="iss-mnav-label">2026년 12월</b>
         <button type="button" class="iss-mnav-btn" data-iss-mnav="1" aria-label="다음 달">›</button>
-        <span class="iss-mnav-n" id="iss-mnav-n">0건</span>
+        <span class="iss-mnav-n" id="iss-mnav-n">남은 0 / 전체 0</span>
         <button type="button" class="ln-btn iss-mnav-today" id="iss-mnav-today" hidden>이번 달</button>
       </div>
-      <!-- 2026-12-13 연도별 월 버튼 그리드 — `‹ 2026년 12월 ›` 아래 `2026 | 12월 9 · 1월 11 …` 4열(누르면 그 달로) -->
       <div class="iss-cal" id="iss-cal" hidden></div>
 
-      <div class="iss-quick">
-        <span class="iss-quick-k">빠른 등록</span>
-        <button type="button" class="ln-btn" data-iss-quick="고객예약">+ 고객예약</button>
-        <button type="button" class="ln-btn" data-iss-quick="금전">+ 금전</button>
-        <button type="button" class="ln-btn" data-iss-quick="법무">+ 법무</button>
-        <button type="button" class="ln-btn" data-iss-quick="물류">+ 물류</button>
-        <button type="button" class="ln-btn" data-iss-quick="기타">+ 일반</button>
+      <!-- 1순위: 선택한 달(기본 당월) 리스트 머리 — 남은(미완료) 건수 / 전체 건수 -->
+      <div class="iss-monthhead" id="iss-monthhead" hidden>
+        <b class="iss-monthhead-k" id="iss-monthhead-label">2026년 12월</b>
+        <span class="iss-monthhead-n" id="iss-monthhead-n">남은 0건 / 전체 0건</span>
+      </div>
+      <div class="iss-mlist" id="iss-mlist" hidden></div>
+      <div class="ln-empty" id="iss-mempty" hidden>이 달에는 후속관리가 없습니다. 위 월 버튼이나 <b>‹ ›</b>로 다른 달을 보거나 <b>+ 후속관리</b>로 넣어 보세요.</div>
+
+      <!-- 2순위: 검색 영역 + 보기 전환·분류 필터·빠른 등록 (월별 뷰·당월 리스트 아래) -->
+      <div class="iss-tools" id="iss-tools">
+        <div class="iss-search-row">
+          <input type="search" id="iss-q" class="iss-q" autocomplete="off" placeholder="고객·할 일 검색" aria-label="후속관리 검색">
+        </div>
+        <div class="iss-monthbar">
+          <div class="iss-viewtoggle" id="iss-viewtoggle" role="group" aria-label="후속관리 보기 방식">
+            <button type="button" data-iss-view="목록" aria-pressed="false">목록</button>
+            <button type="button" data-iss-view="월별" aria-pressed="true">월별</button>
+          </div>
+          <div class="ln-filters" id="iss-months" role="group" aria-label="월별 필터"></div>
+          <input type="month" id="iss-month-pick" class="iss-month-pick" aria-label="달 고르기">
+        </div>
+        <div class="ln-filters iss-filters" id="iss-filters" role="group" aria-label="후속관리 필터">
+          <button type="button" class="ln-filter active" data-iss-filter="전체" aria-pressed="true">전체 <span class="ln-n">0</span></button>
+          <button type="button" class="ln-filter" data-iss-filter="오늘" aria-pressed="false">오늘 <span class="ln-n">0</span></button>
+          <button type="button" class="ln-filter" data-iss-filter="오늘 방문" aria-pressed="false">오늘 방문 <span class="ln-n">0</span></button>
+          <button type="button" class="ln-filter" data-iss-filter="7일 이내" aria-pressed="false">7일 이내 <span class="ln-n">0</span></button>
+          <button type="button" class="ln-filter" data-iss-filter="고객예약" aria-pressed="false">고객예약 <span class="ln-n">0</span></button>
+          <button type="button" class="ln-filter" data-iss-filter="금전" aria-pressed="false">금전 <span class="ln-n">0</span></button>
+          <button type="button" class="ln-filter" data-iss-filter="법무" aria-pressed="false">법무 <span class="ln-n">0</span></button>
+          <button type="button" class="ln-filter" data-iss-filter="매장" aria-pressed="false">매장 <span class="ln-n">0</span></button>
+          <button type="button" class="ln-filter" data-iss-filter="세금·행정" aria-pressed="false">세금·행정 <span class="ln-n">0</span></button>
+          <button type="button" class="ln-filter" data-iss-filter="재고" aria-pressed="false">재고 <span class="ln-n">0</span></button>
+          <button type="button" class="ln-filter" data-iss-filter="물류" aria-pressed="false">물류 <span class="ln-n">0</span></button>
+          <button type="button" class="ln-filter" data-iss-filter="기타" aria-pressed="false">기타 <span class="ln-n">0</span></button>
+        </div>
+        <div class="iss-quick">
+          <span class="iss-quick-k">빠른 등록</span>
+          <button type="button" class="ln-btn" data-iss-quick="고객예약">+ 고객예약</button>
+          <button type="button" class="ln-btn" data-iss-quick="금전">+ 금전</button>
+          <button type="button" class="ln-btn" data-iss-quick="법무">+ 법무</button>
+          <button type="button" class="ln-btn" data-iss-quick="물류">+ 물류</button>
+          <button type="button" class="ln-btn" data-iss-quick="기타">+ 일반</button>
+        </div>
       </div>
 
-      <ul class="ln-list" id="iss-list"></ul>
-      <div class="iss-mlist" id="iss-mlist" hidden></div>
-      <div class="ln-empty" id="iss-empty" hidden>진행 중인 일정이 없습니다. <b>+ 등록</b>으로 첫 일정을 넣어 보세요.</div>
-      <div class="ln-empty" id="iss-mempty" hidden>이 달에는 일정이 없습니다. 위 월 버튼이나 <b>‹ ›</b>로 다른 달을 보거나 <b>+ 일정</b>으로 넣어 보세요.</div>
+      <ul class="ln-list" id="iss-list" hidden></ul>
+      <div class="ln-empty" id="iss-empty" hidden>진행 중인 후속관리가 없습니다. <b>+ 후속관리</b>로 첫 항목을 넣어 보세요.</div>
       <p class="ln-foot" id="iss-foot"></p>
     </div>
 
@@ -742,12 +740,12 @@
   </div>
 </div>
 
-<!-- 일정 등록·수정 (모달) -->
+<!-- 후속관리 등록·수정 (모달) -->
 <div class="ln-modal" id="issue-form-modal" hidden role="dialog" aria-modal="true" aria-labelledby="issue-form-title">
   <div class="ln-sheet">
     <div class="ln-sheet-head">
       <div>
-        <h2 class="ln-sheet-title" id="issue-form-title">새 일정</h2>
+        <h2 class="ln-sheet-title" id="issue-form-title">후속관리 등록</h2>
         
       </div>
       <button type="button" class="ln-x" data-iss-close aria-label="닫기">×</button>
@@ -818,7 +816,7 @@
   </div>
 </div>
 
-<!-- 일정 완료 처리 (모달) -->
+<!-- 후속관리 완료 처리 (모달) -->
 <div class="ln-modal" id="issue-complete-modal" hidden role="dialog" aria-modal="true" aria-labelledby="issue-complete-title">
   <div class="ln-sheet">
     <div class="ln-sheet-head">
@@ -871,7 +869,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="demo.js?v=20261212-2"></script>
 <script src="monthly-view.js?v=20261216-2"></script>
-<script src="app.js?v=20261218-1"></script>
+<script src="app.js?v=20261218-2"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')

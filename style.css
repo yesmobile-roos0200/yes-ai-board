@@ -1292,6 +1292,18 @@ body.modal-open{overflow:hidden}
 .iss-latebar.is-only{background:#fbe9e6;border-color:#efc0ba}
 
 /* 달 이동 바 — ‹ 2026년 12월 › · 그 달 건수 */
+/* ---------- 2026-12-18 후속관리(#/issues) 화면: 월별 달력·당월 리스트 1순위, 검색·필터 2순위 ---------- */
+#tabs .sub-row.iss-add-row{justify-content:flex-end}
+.iss-monthhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:0 2px;min-width:0}
+.iss-monthhead-k{font-size:15.6px;font-weight:800;color:#1b1f2c;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
+.iss-monthhead-n{flex:none;display:inline-flex;align-items:center;height:28px;padding:0 11px;border-radius:999px;background:#dff0fb;color:#0068a8;font-size:12.2px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.iss-tools{margin-top:16px;padding-top:12px;border-top:1px solid var(--line-soft);min-width:0}
+.iss-tools .iss-search-row input{height:40px;font-size:16px}
+.iss-tools .ln-filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:1px 0 3px}
+.iss-tools .ln-filters::-webkit-scrollbar{display:none}
+.iss-tools .ln-filter{flex:none}
+.iss-tools .iss-quick{margin-top:2px}
+.iss-tools .iss-monthbar{margin:8px 0 7px}
 .iss-monthnav{display:flex;align-items:center;gap:4px;margin:0 0 9px;padding:5px 6px;background:#f7f9fd;border:1px solid var(--line-soft);border-radius:11px;min-width:0}
 .iss-mnav-btn{flex:none;width:32px;height:30px;border:1px solid var(--line);border-radius:8px;background:#ffffff;font-family:inherit;font-size:16px;line-height:1;color:#007bc7;cursor:pointer;padding:0}
 .iss-mnav-btn:hover{background:#eef2fa;border-color:#c9d3e8}
@@ -1306,16 +1318,20 @@ body.modal-open{overflow:hidden}
 .iss-myear{display:flex;align-items:center;gap:8px;min-width:0}
 .iss-myear-k{flex:0 0 34px;font-size:11.4px;font-weight:800;color:#8a90a1;font-variant-numeric:tabular-nums;letter-spacing:-.1px}
 .iss-myear-grid{flex:1 1 auto;min-width:0;max-width:520px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-.iss-mbtn{position:relative;display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;height:34px;padding:0 4px;border:1px solid var(--line);border-radius:9px;background:#ffffff;font-family:inherit;color:#2c3242;cursor:pointer;letter-spacing:-.2px;transition:background .12s,border-color .12s,color .12s}
+.iss-mbtn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;min-height:40px;padding:4px 3px;border:1px solid var(--line);border-radius:9px;background:#ffffff;font-family:inherit;color:#2c3242;cursor:pointer;letter-spacing:-.2px;transition:background .12s,border-color .12s,color .12s}
 .iss-mbtn:hover{background:#f3f6fb;border-color:#c9d3e8;color:#007bc7}
-.iss-mbtn-k{font-size:12.4px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
-.iss-mbtn-n{font-size:11.6px;font-weight:700;color:#7c8496;font-variant-numeric:tabular-nums;white-space:nowrap}
+.iss-mbtn-k{font-size:12.2px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+.iss-mbtn-n{display:flex;align-items:baseline;justify-content:center;gap:2px;min-width:0;font-size:9.8px;font-weight:700;line-height:1.2;color:#7c8496;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.3px}
+.iss-mbtn-n b{font-size:10.2px;font-weight:800;color:#007bc7}
+.iss-mbtn-n i{font-style:normal;font-weight:700;color:#8a90a1}
 .iss-mbtn.is-zero{border-color:var(--line-soft)}
 .iss-mbtn.is-zero .iss-mbtn-k{color:#a8aebd}
-.iss-mbtn.is-zero .iss-mbtn-n{color:#bcc1cd}
+.iss-mbtn.is-zero .iss-mbtn-n,.iss-mbtn.is-zero .iss-mbtn-n b,.iss-mbtn.is-zero .iss-mbtn-n i{color:#bcc1cd}
 .iss-mbtn.is-on{border-color:#007bc7;background:#007bc7;color:#ffffff;box-shadow:0 1px 3px rgba(0,123,199,.28)}
 .iss-mbtn.is-on .iss-mbtn-k{color:#ffffff}
 .iss-mbtn.is-on .iss-mbtn-n{color:#d3e8f5}
+.iss-mbtn.is-on .iss-mbtn-n b{color:#ffffff}
+.iss-mbtn.is-on .iss-mbtn-n i{color:#cfe4f3}
 .iss-mbtn.is-on:hover{background:#007bc7;border-color:#007bc7;color:#ffffff}
 .iss-mbtn-cur{position:absolute;top:4px;right:5px;width:5px;height:5px;border-radius:50%;background:#007bc7}
 .iss-mbtn.is-on .iss-mbtn-cur{background:#ffffff}
@@ -1345,10 +1361,13 @@ body.modal-open{overflow:hidden}
   .iss-myear{gap:6px}
   .iss-myear-k{flex:0 0 30px;font-size:10.8px}
   .iss-myear-grid{gap:4px}
-  .iss-mbtn{height:33px;gap:4px;border-radius:8px}
-  .iss-mbtn-k{font-size:12px}
-  .iss-mbtn-n{font-size:11.2px}
+  .iss-mbtn{min-height:40px;border-radius:8px}
+  .iss-mbtn-k{font-size:11.8px}
+  .iss-mbtn-n{font-size:9.4px}
+  .iss-mbtn-n b{font-size:9.8px}
   .iss-mbtn-cur{top:3px;right:4px;width:4px;height:4px}
+  .iss-monthhead-k{font-size:15px}
+  .iss-monthhead-n{height:26px;padding:0 9px;font-size:11.6px}
   .iss-dayhead{padding:0 12px;margin:0 0 6px}
   .iss-daygroup .ln-list{border-radius:0}
 }
