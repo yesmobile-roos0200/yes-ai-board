@@ -6303,6 +6303,15 @@
     }
 
     if (DEMO) {
+      /* 2026-12-18 속도: demo.js(33KB)는 체험 주소(?demo=1)일 때만 받는다. 실제 게시판에서는 안 받음. */
+      if (!window.YES_DEMO) {
+        await new Promise((ok) => {
+          const s = document.createElement('script');
+          s.src = 'demo.js?v=20261212-2';
+          s.onload = s.onerror = ok;
+          document.head.appendChild(s);
+        });
+      }
       if (!window.YES_DEMO || typeof window.YES_DEMO.createClient !== 'function') {
         showScreen('#screen-login');
         const err = $('#login-error');
