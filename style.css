@@ -2851,3 +2851,64 @@ body:not(.is-monthly-view) #tabs.is-pp.has-subrow{background:#ffffff;border-bott
 .flag-status.st-review{background:#eaf5fd;border-color:#a9d6f3;color:#0072bc}
 .flag-status.st-decide{background:#fbf3e2;border-color:#e7c8a3;color:#7c4e10}
 .flag-status.st-done{background:#e8f4ee;border-color:#c6e6d6;color:#17694a}
+
+/* 후속관리 — 요약과 작업 영역 */
+.fu-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:10px}
+.fu-stats>*{min-width:0;text-align:center;background:#f5f8fc;color:#526079;font-size:13px;font-weight:600;line-height:1.5;border:1px solid transparent;border-radius:10px;padding:9px 0;cursor:pointer}
+.fu-stats b{display:block;font-size:24px;font-variant-numeric:tabular-nums;color:#01113c}
+.fu-stats [data-fu=over] b,[data-tone=late] .ln-dday{color:#bd2639;background:#fff1f2}
+.fu-stats [data-fu=today] b,[data-tone=near] .ln-dday{color:#aa4a00;background:#fff4e6}
+.fu-stats [data-fu=soon] b,[data-tone=normal] .ln-dday{color:#0067ad;background:#eaf5ff}
+.fu-stats a b,[data-tone=done] .ln-dday{color:#087757;background:#ecfbf5}
+.fu-stats>* b{background:none!important}
+.fu-stats .zero b{color:#818c9e}
+.fu-stats>*:hover,.fu-stats [aria-pressed=true]{border-color:#0086db;background:#edf7ff}
+#view-issues .iss-search-top{position:sticky;top:var(--bar);background:#f7f9fc;padding:7px 0;z-index:12;display:flex;gap:6px;margin:0 0 8px}
+#iss-q{min-width:0;flex:1;height:42px;font-size:16px}
+#iss-q::placeholder{font-size:14px}
+#fu-clear{flex:none;height:42px}
+#fu-caption{scroll-margin-top:calc(var(--bar) + 62px);font-size:14px;font-weight:700;color:#0067ad;padding:8px 0 14px}
+#iss-monthhead{position:relative;padding-bottom:12px;margin-bottom:16px}
+#iss-monthhead:after{content:"";position:absolute;bottom:0;left:0;right:0;height:5px;border-radius:6px;background:linear-gradient(90deg,#129672 var(--pct),#e4eaf2 var(--pct))}
+#fu-work.split{display:grid;grid-template-columns: minmax(0,55fr) minmax(0,45fr);align-items:start;gap:18px}
+#fu-side{position:sticky;top:calc(var(--bar) + 65px);background:white;border:1px solid #d6e3f0;box-shadow:0 5px 16px #12306108;border-radius:15px;padding:20px;max-height:calc(100dvh - var(--bar) - 90px);overflow:auto}
+.fu-kicker{font-size:12px;font-weight:800;color:#0075bd;margin-bottom:10px}
+#fu-side .iss-detail{padding:0;background:none;border:0}
+.fu-heading{display:block;font-size:17px;line-height:1.5;overflow-wrap:anywhere}
+.fu-date{margin:6px 0 12px;color:#586782;font-size:13px}
+#fu-work .iss-next,#fu-work .iss-result{font-size:14px;line-height:1.65;margin:14px 0}
+#fu-work .ln-item{padding:10px 12px;cursor:pointer;scroll-margin-top:calc(var(--bar) + 64px)}
+#fu-work .ln-item.is-open{background:#eff7ff;box-shadow:inset 3px 0 #0086db}
+#fu-work .ln-item-head{align-items:center;gap:7px}
+#fu-work .iss-title,.fu-summary{min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;display:block}
+#fu-work .iss-title{font-size:15px;flex:0 1 auto;min-width:3em}
+#fu-work .iss-chips{flex-wrap:nowrap;min-width:0;overflow:hidden}
+#fu-work .iss-task{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#34516e;background:#edf1f6}
+#fu-work .iss-head-side{margin-left:auto}
+#fu-work .ln-item-meta{margin-top:2px;flex-wrap:nowrap;justify-content:space-between;gap:6px}
+.fu-summary{color:#53627a;font-size:13px}
+#fu-work .iss-when{flex:none}
+#fu-work .iss-detail{cursor:auto}
+#fu-work.split .iss-toggle svg{transform:rotate(-90deg)}
+#fu-work .iss-detail-actions,.fu-call{display:flex;gap:8px;flex-wrap:wrap}
+.fu-call{margin-top:12px}
+#fu-work .ln-btn,.fu-call>*{display:grid;place-items:center;flex:1;min-height:42px;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.fu-call>*{color:#005b97;background:#fff;border:1px solid #c3daee}
+#fu-work .ln-btn.ok{background:#087757;color:white;border-color:#087757}
+#fu-rows{min-width:0}
+#fu-work .ln-list{margin:0;border-radius:12px;border:1px solid #dce5ef}
+#fu-work .iss-dayhead{padding:0}
+@media(max-width:600px){
+.fu-stats{padding:7px;gap:4px;grid-template-columns:repeat(4,1fr)}
+.fu-stats>*{font-size:12px;padding:6px 0}
+.fu-stats b{font-size:20px}
+.fu-stats a{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:6px;padding:3px;background:white}
+.fu-stats a b{font-size:14px}
+#fu-work .ln-item{padding:9px}
+#fu-work .iss-task{max-width:86px}
+#fu-work .ln-item-head{gap:4px}
+#fu-work .iss-title{font-size:14px}
+#fu-work .iss-toggle{width:24px}
+#fu-work .iss-late{display:none}
+#fu-work .iss-detail{background:white}
+}

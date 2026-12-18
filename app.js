@@ -4146,7 +4146,7 @@
       const label = `${y}년 ${mo}월 남은 ${n}건 / 전체 ${all}건${m === ym ? ' · 지금 보는 달' : ''}`;
       return `<button type="button" class="${cls.join(' ')}" data-iss-mgoto="${m}" aria-pressed="${m === ym}" aria-label="${esc(label)}" title="${esc(label)}">
         <span class="iss-mbtn-k">${newYear ? `${y.slice(2)}.` : ''}${mo}월</span>
-        <span class="iss-mbtn-n"><b>${n}</b></span>
+        <span class="iss-mbtn-n"><b>${!n && all ? '✓' : n}</b></span>
         ${m === thisYm ? '<i class="iss-mbtn-cur" aria-hidden="true"></i>' : ''}
       </button>`;
     };
@@ -4269,6 +4269,71 @@
   /* 2026-12-18 종훈 님 확정 — 목록 카드는 `제목(필수내용) + D-day + 핵심 배지 2개 + [상세][수정][완료]`만.
      고객명·말머리·상태·우선순위·예약일시·금액과 ` / `로 이어 쓴 긴 메모는 기본으로 접어 두고
      [상세]를 누를 때 펼친다 — 카드 높이가 얇고 균일해진다. */
+  const wideIssues = matchMedia('(min-width: 960px)');
+  let selectedIssue = '', savedSearch = null;
+  function contactNumber(i) {
+    const matches = [i.customer,i.title,i.next_action].join(' ').match(/(?<![0-9])010[ .-]?\d{4}[ .-]?\d{4}(?![0-9])/g) || [];
+    const numbers = [...new Set(matches.map(digitsOnly))];
+    return numbers.length === 1 ? numbers[0] : '';
+  }
+  function contactLinks(i) {
+    const phone = contactNumber(i);
+    return phone ? `<div class="fu-call"><a href="tel:${phone}">전화</a><a href="sms:${phone}">문자</a><button data-copy-phone="${phone}">번호 복사</button></div>` : '';
+  }
+  function capturePosition(skip) {
+    const cards = $$('#fu-rows [data-iss-card]');
+    const card = cards.find(c=>c.dataset.issCard!==String(skip) && c.getBoundingClientRect().top >= $('#iss-q').getBoundingClientRect().bottom);
+    return {id:card?.dataset.issCard,top:card?.getBoundingClientRect().top,y:scrollY};
+  }
+  function restorePosition(pos) {
+    if (!pos) return;
+    const c = $$('#fu-rows [data-iss-card]').find(el=>el.dataset.issCard===pos.id);
+    window.scrollTo({top:c ? scrollY+c.getBoundingClientRect().top-pos.top : pos.y,behavior:'instant'});
+  }
+  function syncPane() {
+    const side = $('#fu-side');
+    const cards = $$('#fu-rows [data-iss-card]');
+    let current = cards.find(c=>c.dataset.issCard===selectedIssue);
+    if (!current && wideIssues.matches) current = cards[0];
+    selectedIssue = current?.dataset.issCard || '';
+    side.hidden = !wideIssues.matches || !current;
+    $('#fu-work').classList.toggle('split',!side.hidden);
+    side.innerHTML = '';
+    for (const c of cards) {
+      const on = c===current;
+      const button = c.querySelector('.iss-toggle');
+      const detail = c.querySelector('.iss-detail');
+      c.classList.toggle('is-open',on);
+      detail.hidden = !on || wideIssues.matches;
+      button.setAttribute('aria-expanded',String(on));
+      button.setAttribute('aria-controls',wideIssues.matches ? 'fu-side' : detail.id);
+      button.setAttribute('aria-label',wideIssues.matches?'상세 보기':on?'상세 접기':'상세 펼치기');
+      if (on && wideIssues.matches) side.innerHTML = '<div class="fu-kicker">선택한 후속관리</div><div class="iss-detail">'+detail.innerHTML+'</div>';
+    }
+    side.scrollTop=0;
+  }
+  function selectIssue(card) {
+    const id=card.dataset.issCard;
+    selectedIssue = !wideIssues.matches && id===selectedIssue ? '' : id;
+    syncPane();
+    if (!wideIssues.matches && selectedIssue) card.scrollIntoView({block:'nearest'});
+  }
+  function searchIssues(value) {
+    const q=value.trim();
+    if (q && !savedSearch) savedSearch={pos:capturePosition(),id:selectedIssue};
+    state.issuesQ=value;
+    selectedIssue=q ? '' : savedSearch?.id || '';
+    renderIssues();
+    if (q) {
+      const top=$('.iss-search-top').getBoundingClientRect().top;
+      const bar=$('.topbar').offsetHeight;
+      if (top<=bar+1) $('#fu-caption').scrollIntoView({block:'start'});
+    } else {
+      restorePosition(savedSearch?.pos);
+      savedSearch=null;
+    }
+  }
+
   function issueItemHtml(i) {
     const n = issueDaysLeft(i);
     const cls = n == null ? '' : ddayClass(n);
@@ -4283,7 +4348,8 @@
     const when = i.scheduled_at
       ? `예약 ${fmtKstDateTime(i.scheduled_at)}`
       : issueDueYmd(i) ? `목표 ${fmtMd(issueDueYmd(i))}` : '날짜 없음';
-    const badge = (late ? '<span class="iss-late">지연</span>' : '') +
+    const done = issueIsDone(i);
+    const badge = done ? '<span class="ln-dday is-done">완료</span>' :
       (n == null ? '' : `<span class="ln-dday ${ddayClass(n)}">${esc(ddayText(n))}</span>`);
     /* 카드에 남기는 핵심 배지 2개 — 업무 종류(없으면 말머리) + `필수`만 */
     const keyTask = task
@@ -4294,6 +4360,8 @@
     /* 2026-12-18 종훈 님 추가 지시 — `[수정]·[완료]`를 상세와 같은 줄에 두면 보려다 잘못 눌린다.
        카드(제목·본문)를 누르면 상세가 열리고, `[수정]·[완료]`는 **펼친 상세 맨 아래**에만 둔다. */
     const detail = `<div class="iss-detail" id="${did}" hidden>
+        <strong class="fu-heading">${esc(i.title)}</strong>
+        <p class="fu-date">${esc(i.scheduled_at ? fmtKstDateTime(i.scheduled_at) : i.due_date || '날짜 없음')} · ${esc(task || i.category)}</p>
         <div class="iss-detail-row">
           ${cust ? `<span class="iss-cust">${esc(cust)}</span>` : ''}
           <span class="ic-chip ${catCls}">${esc(i.category || '기타')}</span>
@@ -4303,14 +4371,18 @@
           ${i.amount != null ? `<span class="iss-amount iss-detail-amt">${esc(won(i.amount))}</span>` : ''}
         </div>
         ${i.next_action ? `<div class="iss-next">${issueMemoHtml(i.next_action)}</div>` : ''}
+        ${i.result_note ? '<div class="iss-result">'+issueRichText(i.result_note)+'</div>' : ''}
+        ${contactLinks(i)}
         <div class="iss-actions iss-detail-actions">
+          ${done ? '' : '<button class="ln-btn" data-fu-date="'+esc(i.id)+'">날짜 변경</button>'}
           <button type="button" class="ln-btn ln-btn-xs" data-iss-edit="${esc(i.id)}">수정</button>
-          <button type="button" class="ln-btn ln-btn-xs ok" data-iss-done="${esc(i.id)}">완료</button>
+          ${done ? '' : '<button class="ln-btn ok" data-iss-done="'+esc(i.id)+'">완료</button>'}
         </div>
       </div>`;
-    return `<li class="ln-item ${cls}${late ? ' is-late' : ''}" data-iss-card="${esc(i.id)}">
+    return `<li class="ln-item ${cls}${late ? ' is-late' : ''}" data-iss-card="${esc(i.id)}" data-tone="${done?'done':late?'late':n!=null && n<=3?'near':n==null?'none':'normal'}" >
       <div class="ln-item-head">
-        <h3 class="iss-title">${esc(i.title || '(제목 없음)')}</h3>
+        <h3 class="iss-title">${esc(cust || i.title || '(제목 없음)')}</h3>
+        <span class="iss-chips">${keyTask}${keyImp}</span>
         <span class="iss-head-side">
           ${badge}
           <button type="button" class="iss-toggle" data-iss-more="${esc(i.id)}" aria-expanded="false" aria-controls="${did}" aria-label="상세 펼치기">
@@ -4319,8 +4391,8 @@
         </span>
       </div>
       <div class="ln-item-meta">
-        <span class="iss-chips">${keyTask}${keyImp}</span>
-        <span class="iss-when"><span class="iss-due">${esc(when)}</span></span>
+        <span class="fu-summary">${esc((cust && i.title.replace(cust,'').replace(task,'').trim().replace(/^[ ·:–-]+|[ ·:–-]+$/g,'')) || i.next_action || i.result_note || i.status)}</span>
+        <span class="iss-when"><span class="iss-due">${esc(done && i.completed_at ? kstYmd(i.completed_at) : state.issuesQ.trim() && !i.scheduled_at ? i.due_date || '날짜 없음' : when)}</span></span>
       </div>
       ${detail}
     </li>`;
@@ -4476,7 +4548,37 @@
     const stamp = state.issues && state.issues.at ? fmtFull(state.issues.at.toISOString()) : '';
     const foot = $('#iss-foot');
 
-    if (view === '월별') {
+    $('#iss-sum-today').textContent=String(counts['오늘']);
+    const keys={today:'오늘',soon:'7일 이내',active:'전체'};
+    for (const b of $$('#view-issues [data-fu]')) {
+      const key=b.dataset.fu;
+      b.classList.toggle('zero',b.querySelector('b').textContent==='0');
+      b.setAttribute('aria-pressed',String(!q && view==='목록' && (state.issuesLate ? key==='over' : state.issuesMonth==='전체' && keys[key]===state.issuesFilter)));
+    }
+    const tools=$('#iss-tools'), work=$('#fu-work'), caption=$('#fu-caption');
+    if (view==='월별' && work.nextElementSibling!==tools) work.after(tools);
+    if (view==='목록' && work.previousElementSibling!==tools) work.before(tools);
+    foot.hidden=!!q;
+    tools.hidden=!!q;
+    $('#fu-clear').hidden=!q;
+    caption.hidden=!q;
+    if (q) {
+      for (const el of [navRow,cal,mhead,ml,mempty,lateBar,foot]) el.hidden=true;
+      ml.replaceChildren();
+      const digits=/^[\d -]+$/.test(q) ? digitsOnly(q) : '';
+      const results=issueStore().list.filter(i=>issuesQMatch(i) || (digits.length>=4 &&
+        [i.customer,i.title,i.next_action,i.result_note].some(t=>String(t||'').replace(/(\d)[ -]+(?=\d)/g,'$1').includes(digits))));
+      results.sort((a,b)=>Number(issueIsDone(a))-Number(issueIsDone(b)) ||
+        (issueIsDone(a)?String(b.completed_at).localeCompare(String(a.completed_at)):(issueWhen(a)||'9999').localeCompare(issueWhen(b)||'9999')));
+      const done=results.filter(issueIsDone).length;
+      caption.textContent=`전체 기간  ·  진행 ${results.length-done}건  ·  완료 ${done}건`;
+      ul.innerHTML=results.map(issueItemHtml).join('');
+      ul.hidden=!results.length;
+      empty.hidden=!!results.length;
+      empty.textContent='일치하는 기록이 없어요. 이름이나 번호 뒷자리를 확인해 주세요.';
+    } else if (view === '월별') {
+
+
       /* 월별 — 이번 달(또는 마지막으로 보던 달)을 날짜별로 묶어 맨 위에 보여 주고,
          `‹ ›`로 옮길 때마다 그 달 남은(미완료)/전체 건수를 다시 센다. 목록 전용 필터 칩은 숨긴다. */
       const ym = issueNavMonth();
@@ -4497,13 +4599,22 @@
         const mhLab = $('#iss-monthhead-label');
         if (mhLab) mhLab.textContent = issueMonthLabel(ym);
         const mhN = $('#iss-monthhead-n');
-        if (mhN) mhN.textContent = `남은 ${remaining}건 / 전체 ${totalAll}건`;
+        const pct = totalAll ? Math.round(100*(totalAll-remaining)/totalAll) : 0;
+        mhLab.textContent = '남은 '+remaining+'건';
+        mhN.textContent = (totalAll-remaining)+' / '+totalAll+'건 완료 · '+pct+'%';
+        mhead.style.setProperty('--pct',pct+'%');
       }
+      const strip=cal.querySelector('.iss-mgrid');
+      const chosen=strip?.querySelector('.is-on');
+      if (chosen) strip.scrollLeft=chosen.offsetLeft-strip.offsetLeft-(strip.clientWidth-chosen.offsetWidth)/2;
       const res = issueMonthListHtml(ym);
       if (ml) { ml.innerHTML = res.html; ml.hidden = res.shown === 0; }
       if (ul) { ul.innerHTML = ''; ul.hidden = true; }
       if (empty) empty.hidden = true;
-      if (mempty) mempty.hidden = res.shown > 0;
+      if (mempty) {
+        mempty.hidden = res.shown > 0;
+        mempty.textContent = remaining ? '선택한 필터에 맞는 항목이 없어요.' : totalAll ? '이달의 후속관리를 모두 완료했어요.' : '이달에 등록된 후속관리가 없어요.';
+      }
       if (foot) {
         foot.textContent = stamp
           ? `기준 ${stamp} · ${issueMonthLabel(ym)} · 보임 ${res.shown}건${res.noDate ? ` (날짜 없음 ${res.noDate}건 포함)` : ''}${q ? ` · ‘${q}’ 검색` : ''} · 진행 ${s.active}건 · 완료 ${s.done}건`
@@ -4534,6 +4645,7 @@
           : '';
       }
     }
+    syncPane();
     renderIssueHistory();
   }
 
@@ -4596,7 +4708,7 @@
     el.hidden = !msg;
   }
 
-  function openIssueForm(id, presetCat) {
+  function openIssueForm(id, presetCat, focusField = '#iss-f-title') {
     const i = id ? issueById(id) : null;
     state.issueFormId = i ? String(i.id) : null;
     $('#issue-form-title').textContent = i ? '후속관리 수정' : '후속관리 등록';
@@ -4624,7 +4736,7 @@
     showIssueFormError('');
     syncIssueFormUi();
     openModal('#issue-form-modal');
-    setTimeout(() => { fitIssueMemo(); const el = $('#iss-f-title'); if (el) el.focus(); }, 80);
+    setTimeout(() => { fitIssueMemo(); const el = $(focusField); if (el) el.focus(); }, 80);
   }
 
   async function submitIssueForm(e) {
@@ -4736,6 +4848,8 @@
   async function fastCompleteIssue(id) {
     const i = issueById(id);
     if (!i) return;
+    const anchor = capturePosition(id);
+    if (selectedIssue===String(id)) selectedIssue = wideIssues.matches ? anchor.id || '' : '';
     const prev = {
       status: i.status || '대기',
       is_active: i.is_active !== false,
@@ -4750,6 +4864,7 @@
       if (error) throw error;
       state.issuesDirty = true; refreshTileCounts(true);
       await loadIssues(true, true);
+      restorePosition(anchor);
       toastUndo(`완료: ${String(i.title || '').slice(0, 30)}`, async () => {
         const { error: undoErr } = await db.from('issues').update({
           status: prev.status,
@@ -4768,13 +4883,45 @@
   function bindIssues() {
     const view = $('#view-issues');
     if (view) {
-      view.addEventListener('click', (e) => {
+      const bar=$('.topbar');
+      const measure=()=>view.style.setProperty('--bar',bar.offsetHeight+'px');
+      new ResizeObserver(measure).observe(bar);
+      measure();
+      wideIssues.addEventListener('change',()=>{ if (!view.hidden) syncPane(); });
+      view.addEventListener('click', async (e) => {
+        const stat=e.target.closest('[data-fu]');
+        if (stat || e.target.closest('#fu-clear')) {
+          $('#iss-q').value='';
+          if (!stat) { searchIssues(''); return; }
+          savedSearch=null;
+          state.issuesQ='';
+          selectedIssue='';
+          state.issuesLate=stat.dataset.fu==='over';
+          state.issuesFilter=({today:'오늘',soon:'7일 이내'})[stat.dataset.fu] || '전체';
+          state.issuesMonth='전체';
+          $('#iss-month-pick').value='';
+          issViewSet('목록');
+          renderIssues();
+          return;
+        }
+        const copy=e.target.closest('[data-copy-phone]');
+        if (copy) {
+          try { await navigator.clipboard.writeText(copy.dataset.copyPhone); toast('번호를 복사했어요.'); }
+          catch { toast('복사 권한을 확인해 주세요.'); }
+          return;
+        }
+        const change=e.target.closest('[data-fu-date]');
+        if (change) {
+          const id=change.dataset.fuDate;
+          openIssueForm(id, null, issueById(id).scheduled_at?'#iss-f-sched':'#iss-f-due');
+          return;
+        }
         if (e.target.closest('#btn-issue-new')) { openIssueForm(null); return; }
         /* 2026-12-13 월별 보기 — `[목록 | 월별]` 전환 · 달 이동 · 달력 날짜 눌러 내려가기 · 지연 `먼저 보기` */
         const vw = e.target.closest('[data-iss-view]');
         if (vw) {
           issViewSet(vw.dataset.issView);
-          if (state.issuesView === '월별') state.issuesLate = false; /* 월별은 달 단위로 보므로 지연만 보기 해제 */
+          if (state.issuesView === '월별') { state.issuesLate = false; state.issuesFilter='전체'; } /* 월별은 달 단위로 보므로 지연만 보기 해제 */
           renderIssues();
           return;
         }
@@ -4814,32 +4961,21 @@
         const quick = e.target.closest('[data-iss-quick]');
         if (quick) { openIssueForm(null, quick.dataset.issQuick); return; }
         const f = e.target.closest('[data-iss-filter]');
-        if (f) { state.issuesFilter = f.dataset.issFilter; renderIssues(); return; }
+        if (f) { state.issuesLate = false; state.issuesFilter = f.dataset.issFilter; renderIssues(); return; }
         /* 2026-12-18 — 카드(제목·본문)를 누르면 상세가 펼쳐지고 다시 누르면 접힌다.
            [수정]·[완료]는 펼친 상세 안에만 있으니 보려다 잘못 눌릴 일이 없다. */
         const ed = e.target.closest('[data-iss-edit]');
         if (ed) { openIssueForm(ed.dataset.issEdit); return; }
         const done = e.target.closest('[data-iss-done]');
-        if (done) { fastCompleteIssue(done.dataset.issDone); return; }
+        if (done) {
+          done.disabled=true;
+          try { await fastCompleteIssue(done.dataset.issDone); } finally { done.disabled=false; }
+          return;
+        }
         const more = e.target.closest('[data-iss-more]');
         const card = e.target.closest('[data-iss-card]');
         if (card && (more || !e.target.closest('.iss-detail'))) {
-          const box = card.querySelector('.iss-detail');
-          const btn = card.querySelector('[data-iss-more]');
-          if (box) {
-            const open = box.hidden;
-            box.hidden = !open;
-            card.classList.toggle('is-open', open);
-            if (btn) {
-              btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-              btn.setAttribute('aria-label', open ? '상세 접기' : '상세 펼치기');
-            }
-            /* 펼친 카드가 화면 밖으로 넘어가면 살짝만 끌어올린다 */
-            if (open) {
-              const r = card.getBoundingClientRect();
-              if (r.bottom > window.innerHeight - 8) card.scrollIntoView({ block: 'nearest' });
-            }
-          }
+          selectIssue(card);
           return;
         }
       });
@@ -4848,7 +4984,7 @@
         if (pick.value) { state.issuesMonth = pick.value; renderIssues(); }
       });
       const q = $('#iss-q');
-      if (q) q.addEventListener('input', () => { state.issuesQ = q.value; renderIssues(); });
+      if (q) q.addEventListener('input', () => { searchIssues(q.value); });
     }
 
     /* 결산·자료실 — 서브 탭 · 완료 기록 필터/검색/수정 (2026-11-28) */
@@ -5529,13 +5665,14 @@
       return;
     }
 
-    /* #/issues = 일정 — 러버블 yescom-game-hq /missions·/history 의 issues 를 그대로 쓴다 */
+    /* #/issues = 후속관리 — 러버블 yescom-game-hq /missions·/history 의 issues 를 그대로 쓴다 */
     if (path === '/issues' || path === '/issues/') {
       if (params.get('filter') === 'visits') {
         state.issuesFilter = '오늘 방문';
         state.issuesMonth = '전체';
         state.issuesNavMonth = todayKstYmd().slice(0, 7);
         state.issuesLate = false;
+        savedSearch=null;
         state.issuesQ = '';
         $('#iss-q').value = '';
         await loadIssues(true);
