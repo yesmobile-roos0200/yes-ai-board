@@ -450,7 +450,7 @@
     dashDirty: true,
     homeTab: 'all',       // 홈(#/) 5탭 — all · decide · new · today · dev (2026-12-07)
     homeCounts: null,     // 탭 옆 배지 숫자 { decide, unread, today, dev } — renderHome이 채운다
-    newOnly: false,       // 최신글 탭 `안 읽은 글만` 칩 (2026-12-07)
+    newOnly: false,       // 최근활동 탭 `안 읽은 글만` 칩 (2026-12-07)
     detailFrom: '#/',     // 글을 열기 전 화면 — 목록 버튼이 그 자리로 돌아간다
     arch: null,          // 결산·자료실 { posts, counts, at }
     archDirty: true,
@@ -604,16 +604,6 @@
     const days = Math.floor(hours / 24);
     if (days < 7) return `${days}일 전`;
     return fmtShort(new Date(ms).toISOString());
-  }
-
-  /* 최신글 탭의 시간 — 24시간 안에 올라온 글은 `12분 전`과 `12.07 15:19`를 함께 보여 준다.
-     그보다 오래된 글은 지금처럼 날짜·시각만 (2026-12-07). */
-  function relTimeHtml(iso) {
-    const t = msOf(iso);
-    if (!t) return '';
-    const diff = Date.now() - t;
-    if (diff < 0 || diff >= NEW_WINDOW_MS) return esc(fmtShort(iso));
-    return `<b class="feed-rel">${esc(fmtAgo(t))}</b>${esc(fmtShort(iso))}`;
   }
 
   const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
@@ -1404,18 +1394,18 @@
   ];
 
   /* 뽐뿌식 5탭 — 아래 말머리 11칸 탭 바를 대신한다 (2026-12-07 종훈 님 확정).
-     · 전체 — 모든 글(공지·고정 포함, 최근 활동순) · 결정필요 — 상태 결정필요만
-     · 최신글 — 작성순 · 오늘매장 — 오늘 올라왔거나 아직 안 끝난 매장 글 · 개발 — 개발 말머리
+     · 전체 — 작성순 · 결정필요 — 상태 결정필요만
+     · 최근활동 — 글·댓글·수정순 · 오늘매장 — 오늘 올라왔거나 아직 안 끝난 매장 글 · 개발 — 개발 말머리
      그리드에 없는 `세무·개인·정책·견적서`는 탭 옆 말머리 선택(select)으로 빠짐없이 고를 수 있다. */
   const PP_TABS = [
     { key: 'all', label: '전체' },
     { key: 'decide', label: '결정필요' },
-    { key: 'new', label: '최신글' },
+    { key: 'new', label: '최근활동' },
     { key: 'today', label: '오늘매장' },
     { key: 'dev', label: '개발' }
   ];
   const HOME_TABS = PP_TABS.map((t) => t.key);
-  const HOME_ROW_MAX = 60;   /* 홈 탭 한 화면에 그리는 최대 줄 수 — 그 아래는 `전체 글`로 */
+  const HOME_ROW_MAX = 60;   /* 결정 요청 본문 미리보기 상한 */
 
   /* 그리드 타일의 지금 자리 — `전체 글` 타일은 없어졌고, 목록의 `전체` 탭이 그 자리를 알린다 */
   function ppOn(key) {
@@ -1518,7 +1508,7 @@
           <span class="pp-count" hidden aria-hidden="true"></span>
         </button>`;
     }).join('');
-    /* 탭 옆 배지 — 결정필요는 미완료 건수, 최신글은 아직 안 읽은 새 글·새 댓글 건수 (2026-12-07) */
+    /* 탭 옆 배지 — 결정필요는 미완료 건수, 최근활동은 아직 안 읽은 새 글·새 댓글 건수 (2026-12-07) */
     const hc = state.homeCounts || {};
     const badgeOf = (key) => {
       if (key === 'decide') return hc.decide ? `<span class="pp-tab-n" title="결정필요 글">${hc.decide > 99 ? '99+' : hc.decide}</span>` : '';
@@ -1552,7 +1542,7 @@
     const ppList = state.view === 'dashboard' || state.view === 'list';
     const pp = ppList || monOn || archOn || linesOn || issOn;
     /* 2026-12-07: 모든 화면이 같은 상단 기본틀(5×2 그리드)을 쓰고, 그 아래 줄에 화면별 소제목·필터를 놓는다.
-       대시보드·전체 글 = 3탭(전체·결정필요·최신글) / 월간 = 종합·중고·손익·+입력·관리 /
+       대시보드·전체 글 = 3탭(전체·결정필요·최근활동) / 월간 = 종합·중고·손익·+입력·관리 /
        자료실·회선·일정 = 그 화면의 탭·필터. 옛 칩 메뉴판(#tabs-main·#tabs-cats)은 이제 쓰지 않는다. */
     const nav = $('#tabs');
     if (nav) {
@@ -1563,7 +1553,7 @@
     const tabEl = $('#pp-tabs');
     const rowEl = $('#pp-navrow');
     /* 2026-12-07: 그리드 말머리 화면(#/c/{말머리})은 회선·일정처럼 그 화면의 소제목 줄만 둔다.
-       홈 5탭(전체·결정필요·최신글·오늘매장·개발)은 홈·전체 글에서만 — 말머리 화면에서는 `전체`가 켜져
+       홈 5탭(전체·결정필요·최근활동·오늘매장·개발)은 홈·전체 글에서만 — 말머리 화면에서는 `전체`가 켜져
        보이는 등 헷갈리고, 소제목 줄과 겹친다. */
     if (rowEl) rowEl.hidden = !ppList || (state.view === 'list' && state.category !== ALL);
     const mRow = $('#nav-month-row');
@@ -2000,7 +1990,8 @@
         showScreen('#screen-setup');
         return;
       }
-      renderFocus([], new Map(), 0);
+      $('#forum-hot').hidden=true;
+      $('#forum-writer').hidden=true;
       renderHomeNotices([]);
       $('#home-rows').innerHTML = '';
       $('#home-empty').hidden = false;
@@ -2204,7 +2195,7 @@
           return (da === null ? 99 : da) - (db === null ? 99 : db) || byAct(a, b);
         });
     }
-    if (tab === 'new') return base.slice().sort((a, b) => msOf(b.created_at) - msOf(a.created_at) || b.id - a.id);
+    if (tab === 'new') return base.sort(byAct);
     if (tab === 'dev') return noRule.filter((p) => canonicalCategory(p.category) === '개발').sort(byAct);
     if (tab === 'today') {
       const since = homeTodayStart();
@@ -2220,14 +2211,13 @@
         return ['진행', '검수대기', '결정필요'].includes(p.status) && !isDonePost(byPost.get(p.id));
       }).sort(byAct);
     }
-    /* 전체 — 고정 글이 먼저, 나머지는 최근 활동순 */
-    return base.sort((a, b) => (Number(!!b.is_pinned) - Number(!!a.is_pinned)) || byAct(a, b));
+    return base.sort((a,b)=>msOf(b.created_at)-msOf(a.created_at)||b.id-a.id);
   }
 
   const HOME_TAB_HINT = {
-    all: '공지·고정 포함 · 최근 활동순',
+    all: '최신 작성순',
     decide: '결정 필요 · 확인 요청',
-    new: '안 읽은 글 먼저 · 최근 작성순',
+    new: '글·댓글·수정순',
     today: '오늘 올라왔거나 아직 안 끝난 매장 글',
     dev: '개발 말머리 전체'
   };
@@ -2238,18 +2228,6 @@
     today: '오늘 매장 쪽에 움직인 글이 없습니다.',
     dev: '개발 말머리 글이 없습니다.'
   };
-  const HOME_TAB_MORE = {
-    all: { href: '#/list', label: '전체 글에서 더 보기' },
-    decide: { href: '#/list?lf=' + encodeURIComponent('결정필요'), label: '결정필요 전체 보기' },
-    new: { href: '#/list?sort=new', label: '전체 글에서 더 보기' },
-    today: { href: '#/list', label: '전체 글에서 더 보기' },
-    dev: { href: '#/c/' + encodeURIComponent('개발'), label: '개발 글 전체 보기' }
-  };
-
-  /* 목록 한 줄 — 목록 화면(#/list)과 같은 모양. 결정필요 탭은 한 번에 승인·완료·보류 버튼을 붙인다.
-     opts.ub — 최신글 탭의 안 읽음 배지 { kind:'new' } · { kind:'cmt', n } → `새 글` / `새 댓글 +N`
-     opts.rel — 24시간 안 글은 `12분 전` 상대 시간을 함께 (2026-12-07)
-     opts.time — 이 줄에 보여 줄 기준 시각(새 댓글 줄은 마지막 댓글 시각), 없으면 작성 시각 */
   // 홈과 결정필요 탭은 같은 요청 목록을 사용한다. 읽음은 처리 상태를 바꾸지 않는다.
   function focusDecision(p, comments) {
     return p.status === '결정필요' || !!commentFlagIn(comments) ||
@@ -2292,15 +2270,6 @@
       }
     } catch (_) { /* 본문을 못 받으면 요청 사유를 그대로 둔다. */ }
   }
-  function renderFocus(items, byPost, total) {
-    const box = $('#home-focus');
-    box.hidden = !items.length;
-    box.innerHTML = !items.length ? '' : `<div class="focus-head"><strong>지금 확인할 일 <b>${total}건</b></strong><a href="#/?tab=decide">${total > items.length ? '+' + (total-items.length) + '건 · ' : ''}결정필요 전체 보기 ›</a></div>` +
-      items.map(p => {
-        const cs = byPost.get(p.id);
-        return `<a class="focus-item" href="#/p/${p.id}">${focusBadge(p, cs)}<span class="focus-copy"><strong>${esc(focusTitle(p))}</strong>${focusLine(p,cs)}</span></a>`;
-      }).join('');
-  }
   const foldKey = 'yescore.home.notices.folded';
   let noticesFolded = false;
   try { noticesFolded = localStorage.getItem(foldKey) === '1'; } catch (_) {}
@@ -2321,31 +2290,48 @@
     sync();
   }
 
-  function homeRowHtml(p, comments, withDecide, opts) {
-    const o = opts || {};
-    const cc = (comments || []).length;
-    const ub = o.ub
-      ? (o.ub.kind === 'new'
-        ? '<span class="ub ub-new">새 글</span>'
-        : `<span class="ub ub-cmt">새 댓글 +${o.ub.n > 99 ? '99+' : o.ub.n}</span>`)
-      : '';
-    const request = state.homeRequestIds?.has(p.id);
-    const done = !request && (p.status === '완료' || isDonePost(comments));
-    const timeIso = o.time || p.created_at;
-    const time = o.rel ? relTimeHtml(timeIso) : esc(fmtShort(timeIso));
-    return `<li class="feed-item${done ? ' home-done' : ''}${p.is_pinned ? ' is-pinned' : ''}${o.ub ? ' is-unread' : ''}">
-        <a class="feed-link" href="#/p/${p.id}">
-          <span class="feed-title">${ub}${request ? focusBadge(p,comments) : ''}${p.is_pinned ? '<span class="feed-pin">고정</span>' : ''}${titleParts(request ? focusTitle(p) : p.title)}${cc ? `<span class="feed-cn">[${cc}]</span>` : ''}${o.ub ? '' : nbHtml(p, comments, cc)}</span>
-          ${request ? focusLine(p,comments) : ''}
-          <span class="feed-meta">
-            <span class="feed-cat">[${esc(canonicalCategory(p.category))}]</span>
-            ${p.author ? badge(p.author) : ''}
-            ${flagChips(p, { noOwner: true, noPriority: true, noStatus: request && p.status === '결정필요' })}
-            <span class="feed-no">#${p.id}</span>
-            <span class="feed-time" title="${esc(fmtFull(timeIso))}">${time}</span>
-          </span>
-        </a>${withDecide ? decideBarHtml(p, comments, true) : ''}
-      </li>`;
+  const FORUM_PAGE = 25;
+  let forumLimit = FORUM_PAGE, forumWriter = '', forumReturn = null;
+  const forumHash = () => location.hash || '#/';
+  function forumMore(total) {
+    if (total > forumLimit) return `<li class="home-more"><button type="button" id="forum-more">글 ${Math.min(FORUM_PAGE,total-forumLimit)}개 더 보기 <span>${forumLimit} / ${total}</span></button></li>`;
+    return '';
+  }
+  function forumHot(posts, byPost, enabled) {
+    const box = $('#forum-hot');
+    const since = Date.now()-NEW_WINDOW_MS;
+    const items = enabled ? posts.filter(p=>!isNoticePost(p)).map(p=>({
+      p, n:(byPost.get(p.id)||[]).filter(c=>msOf(c.created_at)>=since).length
+    })).filter(x=>x.n).sort((a,b)=>b.n-a.n || lastTouch(b.p,byPost.get(b.p.id))-lastTouch(a.p,byPost.get(a.p.id))).slice(0,3) : [];
+    box.hidden=!items.length;
+    $('#forum-ranks').innerHTML=items.map(({p,n},i)=>`<a href="#/p/${p.id}"><b>${i+1}</b><span>${esc(splitTitle(p.title)||p.title)}</span><small>댓글 ${n}</small></a>`).join('');
+  }
+  function homeRowHtml(p, comments=[], withDecide) {
+    const ub=readBadge(p,comments);
+    const request=state.homeRequestIds.has(p.id);
+    const category=canonicalCategory(p.category);
+    const activity=state.homeTab!=='all';
+    const stamp=activity?lastTouch(p,comments):msOf(p.created_at);
+    const iso=new Date(stamp).toISOString();
+    const when=kstYmd(iso)===todayKstYmd()?kstInputValue(iso).slice(-5):kstYmd(iso).slice(5).replace('-','.');
+    const action=activity && stamp>msOf(p.created_at)
+      ? (comments.some(c=>msOf(c.created_at)===stamp)?'댓글':'수정') : '';
+    const count=comments.length;
+    const newComments=ub?.kind==='cmt';
+    const href=category==='견적서'?'#/c/'+encodeURIComponent('고객예약')+'?sub='+encodeURIComponent('견적서'):'#/c/'+encodeURIComponent(category);
+    return `<li class="feed-item forum-item${ub?' forum-unread':''}" data-forum-id="${p.id}">
+      <div class="forum-body">
+        <a class="forum-post" href="#/p/${p.id}">${request?focusBadge(p,comments):''}${ub?.kind==='new'?'<span class="forum-n" aria-label="새 글">N</span>':''}${titleParts(request?focusTitle(p):p.title)}</a>
+        ${withDecide?focusLine(p,comments):''}
+        <div class="forum-meta">
+          <a href="${href}">${esc(category)}</a>
+          ${p.author?`<a class="forum-author" href="#/?writer=${encodeURIComponent(p.author)}" aria-label="${esc(p.author)} 작성 글 보기">${esc(p.author)}</a>`:''}
+          <time datetime="${iso}" title="${esc(fmtFull(iso))}">${action?action+' ':''}${when}</time>
+        </div>
+      </div>
+      ${count?`<a class="forum-comments${newComments?' fresh':''}" href="#/p/${p.id}?comments=1" aria-label="댓글 ${count}개${newComments?', 새 댓글 '+ub.n+'개':''} 바로가기"><span>댓글</span><b>${count}</b></a>`:''}
+      ${withDecide?decideBarHtml(p,comments,true):''}
+    </li>`;
   }
 
   function renderHome() {
@@ -2366,88 +2352,53 @@
       dev: posts.filter((p) => canonicalCategory(p.category) === '개발').length
     };
 
-    const list = tab === 'decide' ? requests : homePostsFor(tab, posts, byPost);
-    const top = tab === 'all' ? requests.slice(0, 3) : [];
-    renderFocus(top, byPost, requests.length);
-    const notices = list.filter(p => isNoticePost(p) && !state.homeRequestIds.has(p.id)).slice(0, 3);
+    const source = tab === 'decide' ? requests : homePostsFor(tab, posts, byPost);
+    const list=forumWriter?source.filter(p=>p.author===forumWriter):source;
+    const main=tab==='all'&&!forumWriter;
+    const writer=$('#forum-writer');
+    writer.hidden=!forumWriter;
+    writer.textContent=forumWriter+' 작성 글  ×';
+    const notices=main?list.filter(isNoticePost).sort((a,b)=>Number(b.is_pinned)-Number(a.is_pinned)).slice(0,2):[];
     renderHomeNotices(notices);
-    const used = new Set([...top, ...notices].map(p => p.id));
-    const rows = list.filter(p => !used.has(p.id));
-
-    /* 최신글 탭 — 2026-12-07 (9) 종훈 님 요청:
-       안 읽은 새 글·새 댓글을 위 섹션에 모으고(최근 활동순), 그 아래 `이미 읽은 글` 구분선을 두고
-       최근 작성순으로 잇는다. 안 읽은 글이 0건이면 `모두 확인했어요` 줄 아래에 목록만 둔다.
-       `안 읽은 글만` 칩(state.newOnly)을 켜면 안 읽은 것만 남긴다. */
-    if (tab !== 'new') state.newOnly = false;
-    let body = '';
-    let unreadN = 0;
-    if (tab === 'new') {
-      const act = (p) => lastTouch(p, byPost.get(p.id));
-      const marked = rows.map((p) => ({ p, b: readBadge(p, byPost.get(p.id)) }));
-      const unreadRows = marked.filter((x) => x.b)
-        .sort((a, b) => (act(b.p) - act(a.p)) || (b.p.id - a.p.id));
-      const readRows = marked.filter((x) => !x.b)
-        .sort((a, b) => (msOf(b.p.created_at) - msOf(a.p.created_at)) || (b.p.id - a.p.id));
-      unreadN = unreadRows.length;
-      if (state.newOnly && !unreadN) state.newOnly = false;   /* 다 읽어 0건이 되면 전체로 되돌린다 */
-      const seq = unreadRows.map((x) => ({
-        p: x.p, b: x.b,
-        /* 안 읽은 줄의 시각은 `마지막 움직임`(작성·수정·마지막 댓글) — 정렬(최근 활동순)과
-           화면의 시간이 항상 같은 기준이 되게 한다. 댓글이 없는 새 글은 작성 시각 그대로. */
-        time: new Date(act(x.p)).toISOString()
-      }));
-      const all = state.newOnly ? seq : seq.concat(readRows.map((x) => ({ p: x.p, b: null })));
-      const shown = all.slice(0, HOME_ROW_MAX);
-      const parts = [];
-      let sepDone = state.newOnly || !seq.length;
-      shown.forEach((x) => {
-        if (!sepDone && !x.b) { parts.push('<li class="feed-sep">이미 읽은 글</li>'); sepDone = true; }
-        parts.push(homeRowHtml(x.p, byPost.get(x.p.id), false, { ub: x.b || null, rel: true, time: x.time || null }));
-      });
-      if (!state.newOnly && !seq.length && all.length) {
-        parts.unshift('<li class="feed-allread"><span class="far-tick" aria-hidden="true">✓</span>모두 확인했어요 <span class="far-sub">새 글·새 댓글 없음</span></li>');
+    forumHot(list,byPost,main);
+    const rows=list.filter(p=>!notices.includes(p));
+    if(tab!=='new'||!unread)state.newOnly=false;
+    const visible=state.newOnly?rows.filter(p=>readBadge(p,byPost.get(p.id))):rows;
+    const row=p=>homeRowHtml(p,byPost.get(p.id),tab==='decide');
+    let body='';
+    if(tab==='today'){
+      const fresh=visible.filter(p=>!isQuietPost(p,byPost.get(p.id)));
+      const quiet=visible.filter(p=>isQuietPost(p,byPost.get(p.id)));
+      body=fresh.slice(0,forumLimit).map(row).join('')+forumMore(fresh.length);
+      if(quiet.length){
+        body+=`<li class="feed-quiet"><button type="button" class="quiet-toggle" id="home-quiet-toggle" aria-expanded="${!!state.quietOpen}">오래 조용한 글 ${quiet.length}건 ${state.quietOpen?'▴':'▾'}</button></li>`;
+        if(state.quietOpen)body+=quiet.map(row).join('');
       }
-      body = parts.join('');
-      if (all.length > shown.length) {
-        body += `<li class="home-more"><a href="${HOME_TAB_MORE.new.href}">${HOME_TAB_MORE.new.label} (${all.length - shown.length}건 더)</a></li>`;
-      }
-    } else if (tab === 'today') {
-      /* 2026-12-12 개선 2: 사흘 넘게 아무 움직임 없는 글은 아래 `오래 조용한 글 N건 ▾`에 접는다 */
-      const fresh = rows.filter((p) => !isQuietPost(p, byPost.get(p.id)));
-      const quiet = rows.filter((p) => isQuietPost(p, byPost.get(p.id)));
-      body = fresh.slice(0, HOME_ROW_MAX).map((p) => homeRowHtml(p, byPost.get(p.id), false)).join('');
-      if (!fresh.length && quiet.length) body = '<li class="feed-allread"><span class="far-tick" aria-hidden="true">✓</span>오늘 움직인 매장 글 없음 <span class="far-sub">아래는 사흘 넘게 조용한 글</span></li>';
-      if (quiet.length) {
-        const open = !!state.quietOpen;
-        body += `<li class="feed-quiet"><button type="button" class="quiet-toggle" id="home-quiet-toggle" aria-expanded="${open}">오래 조용한 글 ${quiet.length}건 <span class="quiet-sub">사흘 넘게 움직임 없음</span> <span aria-hidden="true">${open ? '▴' : '▾'}</span></button></li>`;
-        if (open) body += quiet.slice(0, HOME_ROW_MAX).map((p) => homeRowHtml(p, byPost.get(p.id), false).replace('class="feed-item', 'class="feed-item is-quiet')).join('');
-      }
-    } else {
-      const shown = tab === 'decide' ? rows : rows.slice(0, HOME_ROW_MAX);
-      body = shown.map((p) => homeRowHtml(p, byPost.get(p.id), tab === 'decide')).join('');
-      if (rows.length > shown.length) {
-        body += `<li class="home-more"><a href="${HOME_TAB_MORE[tab].href}">${HOME_TAB_MORE[tab].label} (${rows.length - shown.length}건 더)</a></li>`;
-      }
+    }else{
+      body=visible.slice(0,forumLimit).map(row).join('')+forumMore(visible.length);
     }
+    if(posts.length===500 && visible.length<=forumLimit && tab==='all'&&!forumWriter)
+      body+='<li class="home-more"><a href="#/list?sort=new">이전 게시글 보기</a></li>';
+    const unreadN=unread;
     $('#home-rows').innerHTML = body;
-    loadFocusLines(d, requests, byPost);
+    if(tab==='decide')loadFocusLines(d, requests, byPost);
 
-    /* 빈 상태 — 최신글 탭에서 `안 읽은 글만`을 켰는데 0건이면 따로 안내한다 */
+    /* 빈 상태 — 최근활동 탭에서 `안 읽은 글만`을 켰는데 0건이면 따로 안내한다 */
     const onlyEmpty = tab === 'new' && state.newOnly && !unreadN;
     $('#home-empty').hidden = !onlyEmpty && list.length > 0;
     $('#home-empty').textContent = onlyEmpty
       ? '안 읽은 새 글·새 댓글이 없습니다. 모두 확인했어요.'
       : (HOME_TAB_EMPTY[tab] || HOME_TAB_EMPTY.all);
     const cnt = $('#home-count');
-    if (cnt) cnt.innerHTML = `<b>${list.length}</b>건`;
+    if (cnt) cnt.innerHTML = `<b>${state.newOnly?visible.length:list.length}</b>건`;
     const hint = $('#home-hint');
     if (hint) {
       hint.textContent = tab === 'new'
-        ? (state.newOnly ? `안 읽은 ${unreadN}건만 보는 중` : (unreadN ? `안 읽은 ${unreadN}건 먼저` : '모두 확인했어요'))
+        ? (state.newOnly ? `안 읽은 ${unreadN}건만 보는 중` : (unreadN ? `최근 활동순 · 안 읽음 ${unreadN}건` : '모두 확인했어요'))
         : (HOME_TAB_HINT[tab] || '');
     }
 
-    /* 최신글 탭 상단 `안 읽은 글만` / `전체 보기` 칩 */
+    /* 최근활동 탭 상단 `안 읽은 글만` / `전체 보기` 칩 */
     const chip = $('#home-unread-only');
     if (chip) {
       const on = tab === 'new' && !!state.newOnly;
@@ -2473,7 +2424,7 @@
 
   /* ---------- 2026-12-12 개선 3: 돌아오면 자동 새로고침 + `새 글·새 댓글` 한 줄 ----------
      휴대폰에서 게시판을 열어 둔 채 다른 앱에 갔다 오면(visibilitychange) 1분 이상 지났을 때만 조용히 다시 읽는다.
-     그사이 새로 들어온 글·댓글 수를 홈 맨 위 한 줄로 보여 주고, 누르면 `최신글` 탭으로 간다.
+     그사이 새로 들어온 글·댓글 수를 홈 맨 위 한 줄로 보여 주고, 누르면 `최근활동` 탭으로 간다.
      본문·글쓰기 화면은 쓰던 내용이 날아가지 않게 건드리지 않는다. */
   const AUTO_REFRESH_MIN_MS = 60 * 1000;
   function renderFreshBanner() {
@@ -2484,7 +2435,7 @@
     const parts = [];
     if (f.posts) parts.push(`새 글 ${f.posts}건`);
     if (f.cmts) parts.push(`새 댓글 ${f.cmts}건`);
-    el.innerHTML = `<span class="hf-dot" aria-hidden="true"></span><b>${parts.join(' · ')}</b> 들어왔어 <span class="hf-go">최신글 보기 ›</span>`;
+    el.innerHTML = `<span class="hf-dot" aria-hidden="true"></span><b>${parts.join(' · ')}</b> 들어왔어 <span class="hf-go">최근활동 보기 ›</span>`;
     el.hidden = false;
   }
   async function autoRefreshOnReturn() {
@@ -5629,6 +5580,8 @@
       if (state.view === 'detail' && state.postId === id && !pm[2] && state.post) return;
       if (!pm[2]) state.detailFrom = /^#\/p\//.test(prevHash) ? '#/list' : prevHash;
       await loadDetail(id, !!pm[2]);
+      if(params.get('comments')==='1' && state.view==='detail' && state.postId===id && state.post?.id===id)
+        $('#view-detail .comments').scrollIntoView({block:'start',behavior:'instant'});
       return;
     }
 
@@ -5726,8 +5679,18 @@
        #/list = 페이지 넘김 있는 전체 글 */
     if (path === '' || path === '/' || path === '/dashboard') {
       const ht = params.get('tab');
-      state.homeTab = HOME_TABS.includes(ht) ? ht : 'all';
+      const nextTab=HOME_TABS.includes(ht)?ht:'all';
+      const nextWriter=nextTab==='all' ? (params.get('writer')||'').slice(0,100) : '';
+      if(nextTab!==state.homeTab || nextWriter!==forumWriter)forumLimit=FORUM_PAGE;
+      state.homeTab=nextTab;
+      forumWriter=nextWriter;
+      const pos=forumReturn;
+      forumReturn=null;
       await loadDashboard();
+      if(pos && pos.hash===forumHash() && state.view==='dashboard'){
+        const anchor=pos.id && document.querySelector('#home-rows [data-forum-id="'+pos.id+'"]');
+        window.scrollTo({top:anchor?scrollY+anchor.getBoundingClientRect().top-pos.y:pos.scroll,behavior:'instant'});
+      }
       return;
     }
 
@@ -5881,7 +5844,7 @@
         if (location.hash === before) loadMonthly();
         return;
       }
-      /* 5탭(전체·결정필요·최신글·오늘매장·개발)은 홈(#/?tab=)으로 옮긴다.
+      /* 5탭(전체·결정필요·최근활동·오늘매장·개발)은 홈(#/?tab=)으로 옮긴다.
          이미 그 주소면 상태만 바꿔 다시 그린다 — route가 '같은 화면'으로 보고 건너뛰어
          탭 표시가 남는 일을 막는다 (2026-12-07 5탭 개편) */
       if (HOME_TABS.includes(nav)) {
@@ -5960,10 +5923,24 @@
       });
     }
 
-    /* 최신글 탭 `안 읽은 글만` / `전체 보기` 칩 (2026-12-07) */
+    /* 최근활동 탭 `안 읽은 글만` / `전체 보기` 칩 (2026-12-07) */
+    const hot=$('#forum-hot');
+    try{hot.open=localStorage.getItem('yescore.hot.folded')!=='1';}catch{}
+    hot.addEventListener('toggle',()=>{try{localStorage.setItem('yescore.hot.folded',hot.open?'0':'1');}catch{}});
+    $('#view-dashboard').addEventListener('click',e=>{
+      if(e.target.closest('#forum-more')){
+        forumLimit+=FORUM_PAGE;
+        renderHome();
+        return;
+      }
+      if(!e.target.closest('a[href^="#/p/"]') || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)return;
+      const item=e.target.closest('[data-forum-id]');
+      forumReturn={hash:forumHash(),scroll:scrollY,id:item?.dataset.forumId,y:item?.getBoundingClientRect().top};
+    });
     const unreadChip = $('#home-unread-only');
     if (unreadChip) {
       unreadChip.addEventListener('click', () => {
+        forumLimit=FORUM_PAGE;
         state.newOnly = !state.newOnly;
         renderHome();
       });
