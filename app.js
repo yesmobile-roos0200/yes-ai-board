@@ -4152,10 +4152,20 @@
         ${m === thisYm ? '<i class="iss-mbtn-cur" aria-hidden="true"></i>' : ''}
       </button>`;
     };
-    return `<div class="iss-mgrid">${groups.map((g) => `<div class="iss-myear">
+    return `<div class="iss-mgrid">${groups.map((g) => {
+      /* 2026-12-18 PC 레이아웃 균형 — 넓은 화면에서 달 버튼이 6열로 퍼지면
+         12월 하나뿐인 해는 오른쪽이 크게 비어 보인다. 1~12월 자리를 흐린 빈칸으로 메워
+         해별 한 줄이 쭉 이어지는 달력처럼 보이게 한다. (폰에서는 CSS로 빈칸을 숨긴다) */
+      const firstMo = Number(g.ms[0].slice(5, 7));
+      const lastMo = Number(g.ms[g.ms.length - 1].slice(5, 7));
+      const ghost = (mo) => `<span class="iss-mbtn is-empty" aria-hidden="true"><span class="iss-mbtn-k">${mo}월</span></span>`;
+      const padB = Array.from({ length: Math.max(0, firstMo - 1) }, (_, k) => ghost(k + 1)).join('');
+      const padA = Array.from({ length: Math.max(0, 12 - lastMo) }, (_, k) => ghost(lastMo + 1 + k)).join('');
+      return `<div class="iss-myear">
         <span class="iss-myear-k">${g.y}</span>
-        <div class="iss-myear-grid">${g.ms.map(btn).join('')}</div>
-      </div>`).join('')}</div>`;
+        <div class="iss-myear-grid">${padB}${g.ms.map(btn).join('')}${padA}</div>
+      </div>`;
+    }).join('')}</div>`;
   }
 
   /* 월별 목록 — 그 달을 날짜별로 묶어서 보여 준다(날짜 없음은 맨 아래) */
@@ -4302,10 +4312,7 @@
           <span class="iss-st ${stCls}">${esc(i.status || '대기')}</span>
           <span class="iss-pr ${prCls}">${esc(i.priority || '보통')}</span>
           ${imp !== '필수' ? `<span class="iss-imp is-ref">${esc(imp)}</span>` : ''}
-          <span class="iss-when">
-            <span class="iss-due">${esc(when)}</span>
-            ${i.amount != null ? `<span class="iss-amount">${esc(won(i.amount))}</span>` : ''}
-          </span>
+          ${i.amount != null ? `<span class="iss-amount iss-detail-amt">${esc(won(i.amount))}</span>` : ''}
         </div>
         ${i.next_action ? `<div class="iss-next">${issueMemoHtml(i.next_action)}</div>` : ''}
       </div>`;

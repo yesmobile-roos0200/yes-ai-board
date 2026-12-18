@@ -1241,7 +1241,7 @@ body.modal-open{overflow:hidden}
 .iss-summary .ln-sum-head .btn{margin-left:auto}
 .iss-detail{margin-top:8px;padding:8px 10px 9px;background:#f7f9fd;border:1px solid var(--line-soft);border-radius:10px;min-width:0}
 .iss-detail-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0}
-.iss-detail-row .iss-when{margin-left:auto}
+.iss-detail-row .iss-detail-amt{margin-left:auto;font-size:12.4px}
 .iss-detail .iss-next{margin-top:7px}
 .iss-detail .iss-next:first-child{margin-top:0}
 .ln-item.is-open .iss-title{color:#020f3c}
@@ -1345,6 +1345,8 @@ body.modal-open{overflow:hidden}
 .iss-mbtn.is-on:hover{background:#007bc7;border-color:#007bc7;color:#ffffff}
 .iss-mbtn-cur{position:absolute;top:4px;right:5px;width:5px;height:5px;border-radius:50%;background:#007bc7}
 .iss-mbtn.is-on .iss-mbtn-cur{background:#ffffff}
+/* 연도 줄을 12칸으로 맞추는 흐린 빈칸 — 폰에서는 자리만 먹으므로 숨긴다 */
+.iss-mbtn.is-empty{display:none}
 
 /* 2026-12-18 PC 레이아웃 균형 — 달력 카드 안 월 버튼이 520px 폭에 몰려 오른쪽이 비던 것을
    카드 폭 전체를 나눠 갖는 6열로 바꿈(넓은 화면에서 올해·내년 달이 한눈에 들어온다). 모바일 규칙은 그대로. */
@@ -1355,6 +1357,8 @@ body.modal-open{overflow:hidden}
   .iss-mbtn-k{font-size:13px}
   .iss-mbtn-n{font-size:10.4px}
   .iss-mbtn-n b{font-size:10.8px}
+  .iss-mbtn.is-empty{display:flex;background:#fbfcfe;border-style:dashed;border-color:#edf0f5;pointer-events:none}
+  .iss-mbtn.is-empty .iss-mbtn-k{color:#d3d8e1;font-weight:700}
   /* 넓은 줄에서는 달 이름을 왼쪽 ‹ › 옆에 붙이고 건수를 오른쪽 끝으로 — 아래 `2026년 12월 / 남은 7건` 줄과 선을 맞춘다 */
   .iss-mnav-label{flex:0 1 auto;text-align:left;padding-left:4px}
   .iss-mnav-n{margin-left:auto;font-size:12.2px}
