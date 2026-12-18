@@ -35,7 +35,7 @@
      새 드롭다운 선택지는 새 이름만 두고, 옛 이름은 AUTHOR_CLASS(색)와 AUTHOR_RENAMES(저장값 이전)에서만 받는다. */
   /* 2026-12-03 종훈 님 지시: ChatGPT 안의 예스독을 별도 작성자로 추가(9종). 배지 색은 badge-yesdog. */
   /* 2026-12-06 종훈 님 지시: 분석·보고 담당 피클 예스분석 추가(10종). 배지 색은 badge-bunseog(청록). */
-  const AUTHORS = ['종훈비서', '예스매장', '예스물류', '예스분석', 'ChatGPT', '예스독', 'Claude', '제미나이', 'Vooy', '종훈'];
+  const AUTHORS = ['종훈비서', '예스매장', '예스물류', '예스분석', 'ChatGPT', 'GPT송희닷', '예스독', 'Claude', '제미나이', 'Vooy', '종훈'];
   const AUTHOR_RENAMES = { '이지실버': '종훈비서', '예스통신': '예스매장', '예스총괄': '예스물류' };
   const canonicalAuthor = (name) => AUTHOR_RENAMES[name] || name;
   const isKnownAuthor = (name) => AUTHORS.includes(name) || !!AUTHOR_RENAMES[name];
@@ -402,6 +402,7 @@
     '예스총괄': 'badge-chonggwal',       // 구 이름
     '예스분석': 'badge-bunseog',
     'ChatGPT': 'badge-chatgpt',
+    'GPT송희닷': 'badge-songhee',
     '예스독': 'badge-yesdog',
     'Claude': 'badge-claude',
     '제미나이': 'badge-gemini',
@@ -3825,7 +3826,7 @@
      · 체험용 데모(?demo=1)는 기존 원칙대로 가상 이름만 쓴다. */
   const ORG_TONE = {
     '종훈': 'lead', '종훈비서': 'jisilver', '예스매장': 'yes', '예스물류': 'chonggwal', '예스분석': 'bunseog',
-    'Claude': 'claude', '예스독': 'yesdog', 'ChatGPT': 'chatgpt', '제미나이': 'gemini', 'Vooy': 'vooy',
+    'Claude': 'claude', '예스독': 'yesdog', 'ChatGPT': 'chatgpt', 'GPT송희닷': 'songhee', '제미나이': 'gemini', 'Vooy': 'vooy',
     '점주': 'lead', '매장비서': 'yes', '물류비서': 'chonggwal', '견적비서': 'jisilver'
   };
   const ORG_LEAD = { name: '종훈', role: '대표 · 매장 운영 · 최종 결정 및 승인', tags: ['업무', '개인', '일일보고'] };
@@ -3837,6 +3838,7 @@
   ];
   const ORG_AIS = [
     { name: 'Claude', sub: '앱·DB·웹', role: '앱·DB·웹 개발 전담', tags: ['개발'] },
+    { name: 'GPT송희닷', role: '서브 개발 · 화면 개선 및 코드 검토', tags: ['개발'] },
     { name: '예스독', sub: 'ChatGPT 안', role: '고객 일정·견적서·실시간 메일 감지', tags: ['견적서', '고객예약', '업무'] },
     { name: 'ChatGPT', role: '범용 상담·자료 정리', tags: ['업무'] },
     { name: '제미나이', name2: 'Vooy', role: '보조·자료 검토', tags: ['업무'] }
