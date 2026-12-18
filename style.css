@@ -1235,6 +1235,17 @@ body.modal-open{overflow:hidden}
 .iss-actions{display:flex;gap:6px;margin-top:9px}
 .iss-actions .ln-btn{background:#ffffff}
 
+/* ── 2026-12-18 종훈 님 확정: 목록 카드는 기본이 접힌 상태 ──
+   제목·D-day·핵심 배지 2개·[상세][수정][완료]만 보이고,
+   고객명·말머리·상태·우선순위·예약일시·금액과 긴 메모는 [상세]를 눌렀을 때 아래 상자에서 펼친다. */
+.iss-summary .ln-sum-head .btn{margin-left:auto}
+.iss-detail{margin-top:8px;padding:8px 10px 9px;background:#f7f9fd;border:1px solid var(--line-soft);border-radius:10px;min-width:0}
+.iss-detail-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0}
+.iss-detail-row .iss-when{margin-left:auto}
+.iss-detail .iss-next{margin-top:7px}
+.iss-detail .iss-next:first-child{margin-top:0}
+.ln-item.is-open .iss-title{color:#020f3c}
+
 /* ---------- 2026-12-10 #214: 빠른 한 줄 입력 · 월별 필터 · 지연 배지 ---------- */
 .iss-quickbar{margin:0 0 8px;padding:10px 11px;background:#f7f9fd;border:1px solid var(--line-soft);border-radius:11px}
 .iss-qi-row{display:flex;align-items:center;gap:6px}
@@ -1293,7 +1304,6 @@ body.modal-open{overflow:hidden}
 
 /* 달 이동 바 — ‹ 2026년 12월 › · 그 달 건수 */
 /* ---------- 2026-12-18 후속관리(#/issues) 화면: 월별 달력·당월 리스트 1순위, 검색·필터 2순위 ---------- */
-#tabs .sub-row.iss-add-row{justify-content:flex-end}
 .iss-monthhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:0 2px;min-width:0}
 .iss-monthhead-k{font-size:15.6px;font-weight:800;color:#1b1f2c;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
 .iss-monthhead-n{flex:none;display:inline-flex;align-items:center;height:28px;padding:0 11px;border-radius:999px;background:#dff0fb;color:#0068a8;font-size:12.2px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -1335,6 +1345,20 @@ body.modal-open{overflow:hidden}
 .iss-mbtn.is-on:hover{background:#007bc7;border-color:#007bc7;color:#ffffff}
 .iss-mbtn-cur{position:absolute;top:4px;right:5px;width:5px;height:5px;border-radius:50%;background:#007bc7}
 .iss-mbtn.is-on .iss-mbtn-cur{background:#ffffff}
+
+/* 2026-12-18 PC 레이아웃 균형 — 달력 카드 안 월 버튼이 520px 폭에 몰려 오른쪽이 비던 것을
+   카드 폭 전체를 나눠 갖는 6열로 바꿈(넓은 화면에서 올해·내년 달이 한눈에 들어온다). 모바일 규칙은 그대로. */
+@media (min-width:721px){
+  .iss-mgrid{max-width:none;margin:0}
+  .iss-myear-grid{max-width:none;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+  .iss-mbtn{min-height:46px;padding:6px 4px}
+  .iss-mbtn-k{font-size:13px}
+  .iss-mbtn-n{font-size:10.4px}
+  .iss-mbtn-n b{font-size:10.8px}
+  /* 넓은 줄에서는 달 이름을 왼쪽 ‹ › 옆에 붙이고 건수를 오른쪽 끝으로 — 아래 `2026년 12월 / 남은 7건` 줄과 선을 맞춘다 */
+  .iss-mnav-label{flex:0 1 auto;text-align:left;padding-left:4px}
+  .iss-mnav-n{margin-left:auto;font-size:12.2px}
+}
 
 /* 월별 목록 — 날짜별 묶음 */
 .iss-mlist{min-width:0}
@@ -2432,9 +2456,11 @@ body:not(.is-monthly-view) #tabs.is-pp .navband-inner{max-width:1080px;padding:2
   .dash-head,.dash-todo .dash-head,.dash-pulse .dash-head,.dash-dev .dash-head,.dash-fresh .dash-head{padding:18px 14px 3px}
 }
 
-/* 데스크톱: 타일이 가로로 늘어나지 않게 폭을 잡아 둔다 (2026-12-07) */
+/* 데스크톱: 타일이 가로로 늘어나지 않게 폭을 잡아 둔다 (2026-12-07)
+   2026-12-18 PC 레이아웃 균형: 112px 고정 5열이라 넓은 화면에서 왼쪽 절반만 차지했다 →
+   컨테이너 폭을 5열이 똑같이 나눠 갖게(repeat(5,1fr)) 바꿈. 모바일(≤720px) 규칙은 그대로. */
 @media (min-width:721px){
-  .pp-grid{grid-template-columns:repeat(5,112px);gap:8px;margin:10px 0 14px}
+  .pp-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;max-width:none;margin:10px 0 14px}
   .pp-tile{height:76px}
   .pp-tabs{margin-top:2px}
 }

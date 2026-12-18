@@ -1572,8 +1572,8 @@
     if (aRow) aRow.hidden = !archOn;
     const lRow = $('#nav-lines-row');
     if (lRow) lRow.hidden = !linesOn;
-    const iRow = $('#nav-iss-row');
-    if (iRow) iRow.hidden = !issOn;
+    /* 2026-12-18: `+ 후속관리`는 그리드 아래 줄에서 요약 카드 머리로 옮겼다(PC에서 혼자 떠 보이던 것) —
+       그래서 여기서 숨길 줄이 없다. */
     /* 2026-12-07: 그리드 말머리 화면(#/c/{말머리})의 소제목 탭 줄 — 설정이 있는 말머리에만 나온다 */
     const subDefs = (state.view === 'list' && state.category !== ALL) ? subTabDefs(state.category) : null;
     if (nav) nav.classList.toggle('has-subrow', archOn || linesOn || issOn || !!subDefs);
@@ -4250,6 +4250,17 @@
     return esc(s).replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
   }
 
+  /* 2026-12-18 — ` / `로 이어 쓴 긴 메모를 [상세]에서 항목별로 한 줄씩 끊어 준다.
+     붙어 있는 슬래시는 건드리지 않는다: 주소 `https://…`, 날짜 `12/18`, `A/S` 같은 표기가 깨지지 않게
+     **슬래시 양옆 중 한쪽에 띄어쓰기가 있을 때만** 구분자로 본다. */
+  function issueMemoHtml(s) {
+    const parts = String(s || '')
+      .split(/\s+\/\s*|\s*\/\s+/)
+      .map((p) => p.trim())
+      .filter((p) => p.length > 0);
+    return issueRichText((parts.length ? parts : [String(s || '').trim()]).join('\n'));
+  }
+
   /* 메모 칸은 쓴 만큼 늘어난다(3줄~최대 320px) — 긴 고객일정이 칸 안에서 잘려 보이지 않게 (2026-12-13) */
   function fitIssueMemo() {
     ['#iss-f-next', '#iss-f-result'].forEach((sel) => {
@@ -4260,6 +4271,9 @@
     });
   }
 
+  /* 2026-12-18 종훈 님 확정 — 목록 카드는 `제목(필수내용) + D-day + 핵심 배지 2개 + [상세][수정][완료]`만.
+     고객명·말머리·상태·우선순위·예약일시·금액과 ` / `로 이어 쓴 긴 메모는 기본으로 접어 두고
+     [상세]를 누를 때 펼친다 — 카드 높이가 얇고 균일해진다. */
   function issueItemHtml(i) {
     const n = issueDaysLeft(i);
     const cls = n == null ? '' : ddayClass(n);
@@ -4276,27 +4290,37 @@
       : issueDueYmd(i) ? `목표 ${fmtMd(issueDueYmd(i))}` : '날짜 없음';
     const badge = (late ? '<span class="iss-late">지연</span>' : '') +
       (n == null ? '' : `<span class="ln-dday ${ddayClass(n)}">${esc(ddayText(n))}</span>`);
+    /* 카드에 남기는 핵심 배지 2개 — 업무 종류(없으면 말머리) + `필수`만 */
+    const keyTask = task
+      ? `<span class="iss-task">${esc(task)}</span>`
+      : `<span class="ic-chip ${catCls}">${esc(i.category || '기타')}</span>`;
+    const keyImp = imp === '필수' ? '<span class="iss-imp is-must">필수</span>' : '';
+    const detail = `<div class="iss-detail" hidden>
+        <div class="iss-detail-row">
+          ${cust ? `<span class="iss-cust">${esc(cust)}</span>` : ''}
+          <span class="ic-chip ${catCls}">${esc(i.category || '기타')}</span>
+          <span class="iss-st ${stCls}">${esc(i.status || '대기')}</span>
+          <span class="iss-pr ${prCls}">${esc(i.priority || '보통')}</span>
+          ${imp !== '필수' ? `<span class="iss-imp is-ref">${esc(imp)}</span>` : ''}
+          <span class="iss-when">
+            <span class="iss-due">${esc(when)}</span>
+            ${i.amount != null ? `<span class="iss-amount">${esc(won(i.amount))}</span>` : ''}
+          </span>
+        </div>
+        ${i.next_action ? `<div class="iss-next">${issueMemoHtml(i.next_action)}</div>` : ''}
+      </div>`;
     return `<li class="ln-item ${cls}${late ? ' is-late' : ''}">
       <div class="ln-item-head">
         <h3 class="iss-title">${esc(i.title || '(제목 없음)')}</h3>
         ${badge}
       </div>
       <div class="ln-item-meta">
-        <span class="iss-chips">
-          ${cust ? `<span class="iss-cust">${esc(cust)}</span>` : ''}
-          ${task ? `<span class="iss-task">${esc(task)}</span>` : ''}
-          <span class="ic-chip ${catCls}">${esc(i.category || '기타')}</span>
-          <span class="iss-imp ${imp === '필수' ? 'is-must' : 'is-ref'}">${esc(imp)}</span>
-          <span class="iss-st ${stCls}">${esc(i.status || '대기')}</span>
-          <span class="iss-pr ${prCls}">${esc(i.priority || '보통')}</span>
-        </span>
-        <span class="iss-when">
-          <span class="iss-due">${esc(when)}</span>
-          ${i.amount != null ? `<span class="iss-amount">${esc(won(i.amount))}</span>` : ''}
-        </span>
+        <span class="iss-chips">${keyTask}${keyImp}</span>
+        <span class="iss-when"><span class="iss-due">${esc(when)}</span></span>
       </div>
-      ${i.next_action ? `<div class="iss-next">${issueRichText(i.next_action)}</div>` : ''}
+      ${detail}
       <div class="iss-actions">
+        <button type="button" class="ln-btn ln-btn-xs" data-iss-more="${esc(i.id)}" aria-expanded="false">상세</button>
         <button type="button" class="ln-btn ln-btn-xs" data-iss-edit="${esc(i.id)}">수정</button>
         <button type="button" class="ln-btn ln-btn-xs ok" data-iss-done="${esc(i.id)}">완료</button>
       </div>
@@ -4790,6 +4814,20 @@
         if (quick) { openIssueForm(null, quick.dataset.issQuick); return; }
         const f = e.target.closest('[data-iss-filter]');
         if (f) { state.issuesFilter = f.dataset.issFilter; renderIssues(); return; }
+        /* 2026-12-18 — 기본은 접힌 카드, [상세]를 누르면 그 카드만 펼친다(다시 누르면 접힘) */
+        const more = e.target.closest('[data-iss-more]');
+        if (more) {
+          const li = more.closest('.ln-item');
+          const box = li ? li.querySelector('.iss-detail') : null;
+          if (box) {
+            const open = box.hidden;
+            box.hidden = !open;
+            li.classList.toggle('is-open', open);
+            more.textContent = open ? '접기' : '상세';
+            more.setAttribute('aria-expanded', open ? 'true' : 'false');
+          }
+          return;
+        }
         const ed = e.target.closest('[data-iss-edit]');
         if (ed) { openIssueForm(ed.dataset.issEdit); return; }
         const done = e.target.closest('[data-iss-done]');
