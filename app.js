@@ -4125,47 +4125,32 @@
     }
     return list;
   }
+  /* 2026-12-18 종훈 님 확정(2) — 월별 달력은 `2026·2027 4열 그리드 박스` 대신 **가로 한 줄 스트립**으로.
+     당월은 위 `‹ 2026년 12월 ›` 바에서 크게 보고, 나머지 달은 그 달에 처리할 **남은 건수**만
+     슬림한 칩으로 죽 이어 보여 준다(연도가 바뀌는 칩에만 `27.`을 붙인다). 누르면 그 달로 이동. */
   function issueMonthGridHtml(ym) {
     const months = issueMonthGridMonths(ym);
     const counts = issueMonthCounts();
     const totals = issueMonthTotals();
     const thisYm = (todayKstYmd() || '').slice(0, 7);
-    const groups = [];
-    months.forEach((m) => {
-      const y = m.slice(0, 4);
-      if (!groups.length || groups[groups.length - 1].y !== y) groups.push({ y, ms: [] });
-      groups[groups.length - 1].ms.push(m);
-    });
-    const btn = (m) => {
+    const btn = (m, idx) => {
       const y = m.slice(0, 4);
       const mo = Number(m.slice(5, 7));
       const n = counts.get(m) || 0;
       const all = totals.get(m) || 0;
+      const newYear = idx === 0 || months[idx - 1].slice(0, 4) !== y;
       const cls = ['iss-mbtn'];
       if (n === 0) cls.push('is-zero');
       if (m === thisYm) cls.push('is-cur');
       if (m === ym) cls.push('is-on');
       const label = `${y}년 ${mo}월 남은 ${n}건 / 전체 ${all}건${m === ym ? ' · 지금 보는 달' : ''}`;
-      return `<button type="button" class="${cls.join(' ')}" data-iss-mgoto="${m}" aria-pressed="${m === ym}" aria-label="${esc(label)}">
-        <span class="iss-mbtn-k">${mo}월</span>
-        <span class="iss-mbtn-n"><b>남은 ${n}</b><i>/ 전체 ${all}</i></span>
+      return `<button type="button" class="${cls.join(' ')}" data-iss-mgoto="${m}" aria-pressed="${m === ym}" aria-label="${esc(label)}" title="${esc(label)}">
+        <span class="iss-mbtn-k">${newYear ? `${y.slice(2)}.` : ''}${mo}월</span>
+        <span class="iss-mbtn-n"><b>${n}</b></span>
         ${m === thisYm ? '<i class="iss-mbtn-cur" aria-hidden="true"></i>' : ''}
       </button>`;
     };
-    return `<div class="iss-mgrid">${groups.map((g) => {
-      /* 2026-12-18 PC 레이아웃 균형 — 넓은 화면에서 달 버튼이 6열로 퍼지면
-         12월 하나뿐인 해는 오른쪽이 크게 비어 보인다. 1~12월 자리를 흐린 빈칸으로 메워
-         해별 한 줄이 쭉 이어지는 달력처럼 보이게 한다. (폰에서는 CSS로 빈칸을 숨긴다) */
-      const firstMo = Number(g.ms[0].slice(5, 7));
-      const lastMo = Number(g.ms[g.ms.length - 1].slice(5, 7));
-      const ghost = (mo) => `<span class="iss-mbtn is-empty" aria-hidden="true"><span class="iss-mbtn-k">${mo}월</span></span>`;
-      const padB = Array.from({ length: Math.max(0, firstMo - 1) }, (_, k) => ghost(k + 1)).join('');
-      const padA = Array.from({ length: Math.max(0, 12 - lastMo) }, (_, k) => ghost(lastMo + 1 + k)).join('');
-      return `<div class="iss-myear">
-        <span class="iss-myear-k">${g.y}</span>
-        <div class="iss-myear-grid">${padB}${g.ms.map(btn).join('')}${padA}</div>
-      </div>`;
-    }).join('')}</div>`;
+    return `<div class="iss-mgrid" role="group" aria-label="월별 남은 건수">${months.map(btn).join('')}</div>`;
   }
 
   /* 월별 목록 — 그 달을 날짜별로 묶어서 보여 준다(날짜 없음은 맨 아래) */
