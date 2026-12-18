@@ -2890,10 +2890,8 @@ body:not(.is-monthly-view) #tabs.is-pp.has-subrow{background:#ffffff;border-bott
 #fu-work .iss-when{flex:none}
 #fu-work .iss-detail{cursor:auto}
 #fu-work.split .iss-toggle svg{transform:rotate(-90deg)}
-#fu-work .iss-detail-actions,.fu-call{display:flex;gap:8px;flex-wrap:wrap}
-.fu-call{margin-top:12px}
-#fu-work .ln-btn,.fu-call>*{display:grid;place-items:center;flex:1;min-height:42px;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
-.fu-call>*{color:#005b97;background:#fff;border:1px solid #c3daee}
+#fu-work .iss-detail-actions{display:flex;gap:8px;flex-wrap:wrap}
+#fu-work .ln-btn{display:grid;place-items:center;flex:1;min-height:42px;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
 #fu-work .ln-btn.ok{background:#087757;color:white;border-color:#087757}
 #fu-rows{min-width:0}
 #fu-work .ln-list{margin:0;border-radius:12px;border:1px solid #dce5ef}

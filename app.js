@@ -4271,15 +4271,6 @@
      [상세]를 누를 때 펼친다 — 카드 높이가 얇고 균일해진다. */
   const wideIssues = matchMedia('(min-width: 960px)');
   let selectedIssue = '', savedSearch = null;
-  function contactNumber(i) {
-    const matches = [i.customer,i.title,i.next_action].join(' ').match(/(?<![0-9])010[ .-]?\d{4}[ .-]?\d{4}(?![0-9])/g) || [];
-    const numbers = [...new Set(matches.map(digitsOnly))];
-    return numbers.length === 1 ? numbers[0] : '';
-  }
-  function contactLinks(i) {
-    const phone = contactNumber(i);
-    return phone ? `<div class="fu-call"><a href="tel:${phone}">전화</a><a href="sms:${phone}">문자</a><button data-copy-phone="${phone}">번호 복사</button></div>` : '';
-  }
   function capturePosition(skip) {
     const cards = $$('#fu-rows [data-iss-card]');
     const card = cards.find(c=>c.dataset.issCard!==String(skip) && c.getBoundingClientRect().top >= $('#iss-q').getBoundingClientRect().bottom);
@@ -4372,7 +4363,6 @@
         </div>
         ${i.next_action ? `<div class="iss-next">${issueMemoHtml(i.next_action)}</div>` : ''}
         ${i.result_note ? '<div class="iss-result">'+issueRichText(i.result_note)+'</div>' : ''}
-        ${contactLinks(i)}
         <div class="iss-actions iss-detail-actions">
           ${done ? '' : '<button class="ln-btn" data-fu-date="'+esc(i.id)+'">날짜 변경</button>'}
           <button type="button" class="ln-btn ln-btn-xs" data-iss-edit="${esc(i.id)}">수정</button>
@@ -4902,12 +4892,6 @@
           $('#iss-month-pick').value='';
           issViewSet('목록');
           renderIssues();
-          return;
-        }
-        const copy=e.target.closest('[data-copy-phone]');
-        if (copy) {
-          try { await navigator.clipboard.writeText(copy.dataset.copyPhone); toast('번호를 복사했어요.'); }
-          catch { toast('복사 권한을 확인해 주세요.'); }
           return;
         }
         const change=e.target.closest('[data-fu-date]');
