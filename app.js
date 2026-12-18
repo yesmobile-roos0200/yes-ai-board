@@ -1575,7 +1575,7 @@
     /* 2026-12-18: `+ 후속관리`는 그리드 아래 줄에서 요약 카드 머리로 옮겼다(PC에서 혼자 떠 보이던 것) —
        그래서 여기서 숨길 줄이 없다. */
     /* 2026-12-07: 그리드 말머리 화면(#/c/{말머리})의 소제목 탭 줄 — 설정이 있는 말머리에만 나온다 */
-    const subDefs = (state.view === 'list' && state.category !== ALL) ? subTabDefs(state.category) : null;
+    const subDefs = (state.view === 'list' && state.category !== ALL && !(state.category==='고객예약' && !classic && window.createReservations)) ? subTabDefs(state.category) : null;
     if (nav) nav.classList.toggle('has-subrow', archOn || linesOn || issOn || !!subDefs);
     const sRow = $('#nav-subcat-row');
     if (sRow) sRow.hidden = !subDefs;
@@ -1783,7 +1783,29 @@
     loadPosts();
   }
 
+  let booking=null, bookingUser='', classic=false;
   async function loadPosts() {
+    const root=$('#reservations');
+    const customer=state.category==='고객예약';
+    const use=customer && !classic && !!window.createReservations;
+    root.hidden=!use;
+    $('#view-list').classList.toggle('rc-on',use);
+    $('#rc-return').hidden=!(customer&&classic);
+    $('#rc-return').onclick=()=>{ classic=false; state.subcat='전체'; loadPosts(); };
+    if (use) {
+      state.listKey='reservations';
+      const uid=state.session.user.id;
+      if(!booking || bookingUser!==uid) {
+        if(booking){booking.destroy();root.replaceWith(root.cloneNode(false));booking=null;return loadPosts();}
+        bookingUser=uid;
+        booking=window.createReservations({root,db,demo:DEMO,uid,esc,renderBody,today:todayKstYmd,day:kstYmd,local:kstInputValue,iso:kstInputToIso,ledger:AREA_EXTRA_LINK['고객예약'].href,toast});
+        $('#rc-classic').onclick=()=>{classic=true;state.page=1;buildTabs();loadPosts();};
+      }
+      buildTabs();
+      await booking.show(state.subcat);
+      return;
+    }
+
     const sort = state.listSort === 'new' ? 'new' : 'act';
     const key = `${state.category}|${state.subcat}|${state.q}|${state.page}|${state.listFilter}|${sort}`;
     state.listKey = key;
@@ -5578,6 +5600,7 @@
     const c2 = canonicalCategory(cat);
     const nextCat = CATEGORIES.includes(c2) ? c2 : ALL;
     if (nextCat !== state.category) state.subcatCounts = null;   /* 말머리가 바뀔 때만 탭 글 수를 다시 센다 */
+    if (nextCat!=='고객예약'||state.category!==nextCat) classic=false;
     state.category = nextCat;
     /* 말머리를 바꾸면 소제목은 `전체`로 — 주소에 ?sub=가 있으면 그것으로 */
     const labels = subTabLabels(state.category) || ['전체'];
@@ -5623,7 +5646,7 @@
       const subRaw = params.get('sub') || '전체';
       const sub = subLabels.includes(subRaw) ? subRaw : '전체';
       const already = state.view === 'list' && state.category === cat && state.subcat === sub && !state.q && state.page === 1;
-      if (already && state.loaded && !state.dirty) return;
+      if (already && state.loaded && !state.dirty && cat!=='고객예약') return;
       setCategory(cat, sub);
       return;
     }

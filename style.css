@@ -2910,3 +2910,109 @@ body:not(.is-monthly-view) #tabs.is-pp.has-subrow{background:#ffffff;border-bott
 #fu-work .iss-late{display:none}
 #fu-work .iss-detail{background:white}
 }
+
+/* 고객예약 */
+#view-list.rc-on>:not(#reservations):not(#visit-shortcut){display:none!important}
+#view-list.rc-on{display:flex;flex-direction:column}
+.rc-on #visit-shortcut{order:-1}
+#reservations{--ink:#102446;--blue:#006baf;--border:#dce5ef;color:var(--ink);font-size:14px;line-height:1.5;min-width:0}
+#reservations :is(button,input,select,textarea){font:inherit;color:inherit;min-width:0;border-radius:9px;background:white;border:1px solid var(--border);padding:9px 12px}
+#reservations button{cursor:pointer;font-weight:650}
+#reservations button:hover{border-color:#70b4ed}
+#reservations :focus-visible{outline:2px solid #0086db;outline-offset:1px}
+#reservations a{color:var(--blue);font-weight:650}
+.rc-line,.rc-tools,#rc-rate,#rc-tabs,#reservations footer{display:flex;align-items:center;gap:8px}
+.rc-line{justify-content:space-between;flex-wrap:wrap}
+.rc-head{margin:12px 0}
+.rc-head h2{font-size:21px;margin:0}
+.rc-head a{margin-right:8px}
+#reservations .rc-primary{color:white;background:#011b46;border-color:#011b46}
+#rc-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+#rc-stats button{font-size:13px;color:#51627d}
+#rc-stats b{display:block;font-size:24px;color:var(--ink);font-variant-numeric:tabular-nums}
+#rc-stats button:nth-child(2) b,.rc-alert,#rc-warn{color:#ae410d}
+#rc-stats button:last-child b,#rc-rate strong{color:#08715b}
+#reservations button[aria-pressed=true]{border-color:#1783cd;background:#eaf6ff;color:#005b99}
+.rc-analysis{margin-top:10px;background:#eff5fa;border-radius:12px;padding:9px 12px}
+#rc-month{max-width:165px}
+#rc-rate{flex-wrap:wrap;font-size:13px}
+#rc-rate button,#reservations .rc-controls button{font-size:12px;padding:6px 9px}
+.rc-help{color:#57667e;font-size:13px;margin:8px 2px;line-height:1.8}
+#reservations summary{cursor:pointer;font-weight:700}
+.rc-tools{position:sticky;top:var(--rc-top);z-index:10;background:#f6f8fc;padding:8px 0}
+#reservations .rc-tools>*{height:44px;font-size:15px}
+#rc-q{flex:1}
+#rc-tabs{overflow:auto;padding:5px 1px;scroll-margin-top:calc(var(--rc-top) + 60px)}
+#rc-tabs button{white-space:nowrap;font-size:13px;border-radius:22px;padding:8px 13px}
+#rc-tabs b{margin-left:3px}
+.rc-controls{margin:7px 0 12px;color:#526782}
+#rc-count{margin-right:auto;font-size:13px}
+.rc-work{display:grid;grid-template-columns:minmax(0,45fr) minmax(0,55fr);align-items:start;gap:15px}
+#rc-side{position:sticky;top:calc(var(--rc-top) + 68px);max-height:calc(100dvh - var(--rc-top) - 85px);overflow:auto;border-radius:15px}
+.rc-row{margin-bottom:7px}
+#reservations .rc-card{width:100%;text-align:left;padding:14px 15px;border-radius:13px;font-weight:500;scroll-margin-top:calc(var(--rc-top) + 66px)}
+#reservations .rc-card[aria-expanded=true]{box-shadow:inset 4px 0 #0086db;background:#f0f8ff;border-color:#77c0f1}
+.rc-card .rc-line{flex-wrap:nowrap}
+.rc-card strong,.rc-preview{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rc-card strong{font-size:16px}
+.rc-card em{font-size:12px;background:#f0f3f7;color:#465a73;font-style:normal;font-weight:700;border-radius:6px;padding:4px 7px;flex:none}
+.rc-card em.active{color:#005e9b;background:#dff1ff}
+.rc-card em.alert{color:#a24100;background:#ffecda}
+.rc-card em.sold{color:#08684e;background:#dff6ed}
+.rc-preview,.rc-quote{display:block;margin-top:5px;font-size:13px;color:#526480}
+.rc-quote{color:var(--blue);font-weight:700}
+.rc-meta{display:flex;align-items:center;justify-content:space-between;gap:5px;color:#636f84;margin-top:8px;font-size:12px}
+.rc-meta small{font-size:12px;white-space:nowrap}
+.rc-card:has(.alert) .rc-meta{color:#a24100}
+.rc-detail,.rc-empty{background:white;border-radius:14px;border:1px solid var(--border);padding:20px;overflow-wrap:anywhere}
+.rc-detail h3,#reservations dialog h3{margin:10px 0;font-size:19px}
+.rc-detail p{margin:7px 0}
+.rc-detail h4{margin:17px 0 8px;border-top:1px solid var(--border);padding-top:13px}
+.rc-note{white-space:pre-wrap;margin:5px 0}
+.rc-detail .post-body{max-width:100%;overflow:auto;font-size:14px}
+.rc-comment,.rc-box{background:#f3f7fc;border-radius:10px;padding:12px;margin:9px 0}
+.rc-comment b{font-size:12px;color:#526782}
+.rc-detail .rc-primary{width:100%;margin-top:10px}
+#reservations dialog{width:min(550px,96vw);max-height:91dvh;padding:0;border:none;border-radius:15px;color:var(--ink);margin:auto}
+#reservations dialog::backdrop{background:#01113c66}
+#reservations form{padding:8px 20px 0}
+#reservations fieldset{min-width:0;padding:0;border:none;margin:0}
+#reservations label{display:grid;gap:4px;margin:8px 0;font-size:13px;font-weight:650}
+#reservations label>*{width:100%;font-weight:400;font-size:16px}
+.rc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+#reservations form details{margin:12px 0}
+#reservations footer{position:sticky;bottom:0;background:white;padding:14px 0;justify-content:flex-end}
+#reservations footer button{min-width:92px}
+@media(max-width:959px){
+.rc-work{display:block}
+#rc-side{display:none}
+.rc-detail{padding:14px;margin:4px 0 12px}
+}
+@media(max-width:600px){
+#rc-stats{gap:3px}
+#rc-stats button{font-size:11px;padding:8px 0;letter-spacing:-.5px}
+#rc-stats b{font-size:20px}
+.rc-analysis{padding:7px}
+#rc-rate{gap:5px;font-size:12px}
+#rc-rate button,#reservations .rc-controls button{font-size:12px;padding:7px 6px}
+#reservations .rc-tools>*{font-size:16px;padding:7px}
+#rc-q::placeholder{font-size:12px}
+#reservations .rc-card{padding:11px}
+#reservations form{padding:5px 12px 0}
+#reservations label:has(input[type=datetime-local]){grid-column:1/-1}
+.rc-controls{gap:4px}
+.rc-head{font-size:12px}
+.rc-head h2{font-size:18px}
+}
+@media(max-width:380px){.rc-grid{grid-template-columns:1fr}}
+#rc-tabs button{flex:none}
+#rc-tabs{scrollbar-width:thin}
+#rc-stats .rc-zero b{color:#738197}
+#rc-onboard{background:#eff8ff;border-radius:9px;padding:10px 12px;margin:8px 0;font-size:13px;color:#275377}
+#reservations input[type=month]{font-size:14px}
+#reservations .rc-preview{line-height:1.6}
+#rc-list .rc-meta small{font-variant-numeric:tabular-nums}
+#reservations:not(.rc-quotes) .rc-quote-tools{display:none}
+#reservations .rc-quote-tools label{display:flex;align-items:center;gap:7px;color:#874309}
+#reservations .rc-quote-tools input{width:17px;height:17px;accent-color:#007bc7}
+.rc-quotes .rc-quote{background:#edf6fe;border-radius:8px;padding:8px;font-weight:700}
