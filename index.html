@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="assets/yes-icon-180.png?v=20261215-6">
 <link rel="manifest" href="manifest.webmanifest?v=20261215-6">
 <meta name="apple-mobile-web-app-title" content="YES CORE">
-<link rel="stylesheet" href="style.css?v=20261218-8">
+<link rel="stylesheet" href="style.css?v=20261218-9">
 </head>
 <body>
 
@@ -340,8 +340,10 @@
     </div>
 
     <!-- 후속관리 (#/issues) — 2026-12-18 종훈 님 확정: 화면 이름 `후속관리`,
-         위에서부터 요약 카드 → 검색·보기 전환·분류 필터 → 월별 보기(월 이동 바 + 월별 칩 스트립)
-         → 바로 아래 당월 리스트. (검색·필터는 2026-12-18 (3) 종훈 님 요청으로 상단 이동)
+         위에서부터 요약 카드 → 검색창 → 달 이동 바 + 월별 한 줄 칩 스트립 → 당월 리스트
+         → 보기 전환·분류 필터·빠른 등록(월별 스트립·당월 리스트 아래).
+         (2026-12-18 (4) 종훈 님 요청: 검색창만 상단에 남기고 나머지 도구는 아래로 내림.
+          목록 보기에서는 필터·보기 전환이 목록 위에 온다 — `is-listview`)
          DB(`issues`)·board-api·시트 백업·알림 로직은 그대로, 화면만 바꾼다. -->
     <div id="view-issues" hidden>
       <section class="ln-summary iss-summary" aria-label="후속관리 요약">
@@ -365,12 +367,40 @@
         </div>
       </section>
 
-      <!-- 2026-12-18 (3) 종훈 님 요청: 검색·보기 전환·분류 필터·빠른 등록을 상단(요약 카드 바로 아래,
-           월별 칩 스트립·달 이동 바 위)으로 이동 -->
+      <!-- 2026-12-18 (4) 종훈 님 요청: 요약 카드 바로 아래에는 검색창만 남긴다 -->
+      <div class="iss-search-row iss-search-top">
+        <input type="search" id="iss-q" class="iss-q" autocomplete="off" placeholder="고객·할 일 검색" aria-label="후속관리 검색">
+      </div>
+
+      <!-- 2026-12-13 월별 보기 합의안: 지연된 미완료 건은 어느 보기에서나 맨 위에 배너 + `먼저 보기` -->
+      <div class="iss-latebar" id="iss-latebar" hidden>
+        <span class="iss-latebar-k">지연</span>
+        <b class="iss-latebar-n" id="iss-latebar-n">0건</b>
+        <span class="iss-latebar-t" id="iss-latebar-t">기한이 지난 후속관리가 있어</span>
+        <button type="button" class="ln-btn" id="iss-late-go">먼저 보기</button>
+      </div>
+
+      <!-- 1순위: 월별 달력 뷰 — `‹ 2026년 12월 ›` 달 이동 바 + 연도별 월 버튼 그리드(월마다 남은/전체 건수) -->
+      <div class="iss-monthnav" id="iss-monthnav" hidden>
+        <button type="button" class="iss-mnav-btn" data-iss-mnav="-1" aria-label="이전 달">‹</button>
+        <b class="iss-mnav-label" id="iss-mnav-label">2026년 12월</b>
+        <button type="button" class="iss-mnav-btn" data-iss-mnav="1" aria-label="다음 달">›</button>
+        <span class="iss-mnav-n" id="iss-mnav-n">남은 0 / 전체 0</span>
+        <button type="button" class="ln-btn iss-mnav-today" id="iss-mnav-today" hidden>이번 달</button>
+      </div>
+      <div class="iss-cal" id="iss-cal" hidden></div>
+
+      <!-- 1순위: 선택한 달(기본 당월) 리스트 머리 — 남은(미완료) 건수 / 전체 건수 -->
+      <div class="iss-monthhead" id="iss-monthhead" hidden>
+        <b class="iss-monthhead-k" id="iss-monthhead-label">2026년 12월</b>
+        <span class="iss-monthhead-n" id="iss-monthhead-n">남은 0건 / 전체 0건</span>
+      </div>
+      <div class="iss-mlist" id="iss-mlist" hidden></div>
+      <div class="ln-empty" id="iss-mempty" hidden>이 달에는 후속관리가 없습니다. 위 월 버튼이나 <b>‹ ›</b>로 다른 달을 보거나 <b>+ 후속관리</b>로 넣어 보세요.</div>
+
+      <!-- 2026-12-18 (4) 종훈 님 요청: 보기 전환·분류 필터·빠른 등록은 월별 스트립·당월 리스트 아래로.
+           목록 보기일 때는 이 블록이 목록 위에 온다 (월별 보기에서만 .iss-tools 위 구분선) -->
       <div class="iss-tools" id="iss-tools">
-        <div class="iss-search-row">
-          <input type="search" id="iss-q" class="iss-q" autocomplete="off" placeholder="고객·할 일 검색" aria-label="후속관리 검색">
-        </div>
         <div class="iss-monthbar">
           <div class="iss-viewtoggle" id="iss-viewtoggle" role="group" aria-label="후속관리 보기 방식">
             <button type="button" data-iss-view="목록" aria-pressed="false">목록</button>
@@ -402,32 +432,6 @@
           <button type="button" class="ln-btn" data-iss-quick="기타">+ 일반</button>
         </div>
       </div>
-
-      <!-- 2026-12-13 월별 보기 합의안: 지연된 미완료 건은 어느 보기에서나 맨 위에 배너 + `먼저 보기` -->
-      <div class="iss-latebar" id="iss-latebar" hidden>
-        <span class="iss-latebar-k">지연</span>
-        <b class="iss-latebar-n" id="iss-latebar-n">0건</b>
-        <span class="iss-latebar-t" id="iss-latebar-t">기한이 지난 후속관리가 있어</span>
-        <button type="button" class="ln-btn" id="iss-late-go">먼저 보기</button>
-      </div>
-
-      <!-- 1순위: 월별 달력 뷰 — `‹ 2026년 12월 ›` 달 이동 바 + 연도별 월 버튼 그리드(월마다 남은/전체 건수) -->
-      <div class="iss-monthnav" id="iss-monthnav" hidden>
-        <button type="button" class="iss-mnav-btn" data-iss-mnav="-1" aria-label="이전 달">‹</button>
-        <b class="iss-mnav-label" id="iss-mnav-label">2026년 12월</b>
-        <button type="button" class="iss-mnav-btn" data-iss-mnav="1" aria-label="다음 달">›</button>
-        <span class="iss-mnav-n" id="iss-mnav-n">남은 0 / 전체 0</span>
-        <button type="button" class="ln-btn iss-mnav-today" id="iss-mnav-today" hidden>이번 달</button>
-      </div>
-      <div class="iss-cal" id="iss-cal" hidden></div>
-
-      <!-- 1순위: 선택한 달(기본 당월) 리스트 머리 — 남은(미완료) 건수 / 전체 건수 -->
-      <div class="iss-monthhead" id="iss-monthhead" hidden>
-        <b class="iss-monthhead-k" id="iss-monthhead-label">2026년 12월</b>
-        <span class="iss-monthhead-n" id="iss-monthhead-n">남은 0건 / 전체 0건</span>
-      </div>
-      <div class="iss-mlist" id="iss-mlist" hidden></div>
-      <div class="ln-empty" id="iss-mempty" hidden>이 달에는 후속관리가 없습니다. 위 월 버튼이나 <b>‹ ›</b>로 다른 달을 보거나 <b>+ 후속관리</b>로 넣어 보세요.</div>
 
       <ul class="ln-list" id="iss-list" hidden></ul>
       <div class="ln-empty" id="iss-empty" hidden>진행 중인 후속관리가 없습니다. <b>+ 후속관리</b>로 첫 항목을 넣어 보세요.</div>
@@ -871,7 +875,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="demo.js?v=20261212-2"></script>
 <script src="monthly-view.js?v=20261216-2"></script>
-<script src="app.js?v=20261218-8"></script>
+<script src="app.js?v=20261218-9"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')

@@ -4441,6 +4441,8 @@
     });
 
     const view = issViewGet();
+    const vIss = $('#view-issues');
+    if (vIss) vIss.classList.toggle('is-listview', view !== '월별');
     $$('#iss-viewtoggle button').forEach((b) => {
       const on = b.dataset.issView === view;
       b.classList.toggle('on', on);

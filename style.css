@@ -1318,15 +1318,18 @@ body.modal-open{overflow:hidden}
 .iss-monthhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:0 2px;min-width:0}
 .iss-monthhead-k{font-size:15.6px;font-weight:800;color:#1b1f2c;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
 .iss-monthhead-n{flex:none;display:inline-flex;align-items:center;height:28px;padding:0 11px;border-radius:999px;background:#dff0fb;color:#0068a8;font-size:12.2px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
-/* 2026-12-18 (3) 종훈 님 요청(고객할일 검색은 위로 올려줘) — 검색·보기 전환·분류 필터를
-   당월 리스트 아래에서 요약 카드 바로 아래 상단으로 올렸다. 아래와의 구분선은 없앤다. */
-.iss-tools{margin:0 0 10px;min-width:0}
-.iss-tools .iss-search-row input{height:40px;font-size:16px}
+/* 2026-12-18 (4) 종훈 님 요청 — 요약 카드 바로 아래에는 검색창만 남기고,
+   보기 전환·분류 필터·빠른 등록(.iss-tools)은 월별 스트립·당월 리스트 아래로 내린다.
+   목록 보기(.is-listview)에서는 .iss-tools 가 목록 위에 오므로 구분선·여백을 걷는다. */
+.iss-search-row.iss-search-top{margin:0 0 10px}
+.iss-search-row.iss-search-top input{height:40px;font-size:16px}
+.iss-tools{margin:16px 0 10px;padding-top:12px;border-top:1px solid var(--line-soft);min-width:0}
+#view-issues.is-listview .iss-tools{margin-top:0;padding-top:0;border-top:0}
 .iss-tools .ln-filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:1px 0 3px}
 .iss-tools .ln-filters::-webkit-scrollbar{display:none}
 .iss-tools .ln-filter{flex:none}
 .iss-tools .iss-quick{margin-top:2px}
-.iss-tools .iss-monthbar{margin:8px 0 7px}
+.iss-tools .iss-monthbar{margin:0 0 7px}
 .iss-monthnav{display:flex;align-items:center;gap:4px;margin:0 0 9px;padding:5px 6px;background:#f7f9fd;border:1px solid var(--line-soft);border-radius:11px;min-width:0}
 .iss-mnav-btn{flex:none;width:32px;height:30px;border:1px solid var(--line);border-radius:8px;background:#ffffff;font-family:inherit;font-size:16px;line-height:1;color:#007bc7;cursor:pointer;padding:0}
 .iss-mnav-btn:hover{background:#eef2fa;border-color:#c9d3e8}
