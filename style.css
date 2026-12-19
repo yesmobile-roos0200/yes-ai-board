@@ -3081,3 +3081,49 @@ body:not(.is-monthly-view) #tabs.is-pp.has-subrow{background:#ffffff;border-bott
 #home-rows .forum-item{padding:13px 10px}
 .forum-comments{min-width:auto;gap:3px}
 @media(max-width:760px){.forum-comments{background:none;flex-direction:row}}
+
+/* =====================================================================
+   2026-12-19 자료실 — 손가락 크기 · 제목 검색 · 지난 달 접기 · PC 제목 두 줄 (뮤즈 #368)
+   · 필터 칩 PC 32→36px, 폰 30→40px (일일보고 글쓰기 버튼도 같은 높이)
+   · 달 제목은 누르는 줄(<summary>) — 최근 달만 펼치고 지난 달은 접힘, 펼치면 기억
+   · PC 제목 14px 한 줄 말줄임 → 15px 두 줄까지
+   ===================================================================== */
+.arch-search-row{margin:0 0 10px}
+.arch-search-row input{height:40px}
+.arch-filter{height:36px;padding:0 14px;font-size:13.4px}
+.arch-write{height:36px!important}
+details.arch-group{margin-bottom:10px}
+details.arch-group[open]{margin-bottom:16px}
+summary.arch-month{list-style:none;cursor:pointer;min-height:40px;margin:0 0 6px;padding:0 4px;-webkit-tap-highlight-color:transparent;user-select:none}
+summary.arch-month::-webkit-details-marker{display:none}
+summary.arch-month::after{order:2}
+.arch-month-t{order:0}
+.arch-month-n{order:1}
+.arch-month-caret{order:3;flex:none;width:28px;height:28px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;color:#7c8496}
+.arch-month-caret::before{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .15s}
+details.arch-group[open] > summary .arch-month-caret::before{transform:translateY(2px) rotate(-135deg)}
+details.arch-group:not([open]) > summary.arch-month{margin:0;padding:0 8px 0 14px;min-height:46px;border:1px solid var(--line);border-radius:12px;background:#ffffff;color:#3a4152}
+details.arch-group:not([open]) > summary.arch-month::after{display:none}
+details.arch-group:not([open]) > summary .arch-month-n{margin-left:auto;color:#007bc7;font-weight:700}
+summary.arch-month:hover{color:var(--ink)}
+.arch-link{align-items:flex-start}
+.arch-kind{margin-top:2px}
+.arch-title{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;font-size:15px;line-height:1.5}
+.arch-meta{margin-top:2px}
+.arch-item-more{display:none}
+.arch-rows.show-all .arch-item-more{display:list-item}
+.arch-rows.show-all .arch-more-row{display:none}
+.arch-more-row{border-top:1px solid var(--line-soft)}
+.arch-more{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:46px;border:0;background:#f8fafc;color:#007bc7;font-family:inherit;font-size:13.6px;font-weight:700;cursor:pointer}
+.arch-more-n{font-size:12px;font-weight:600;color:#7c8496}
+.arch-nohit{padding:28px 12px;text-align:center;font-size:13.4px;color:var(--muted)}
+@media (max-width:720px){
+  .arch-filter{height:40px;padding:0 13px;font-size:13.4px}
+  .arch-write{height:40px!important}
+  summary.arch-month{min-height:44px;margin:12px 0 4px;padding:0 12px}
+  details.arch-group:first-child > summary.arch-month{margin-top:0}
+  details.arch-group:not([open]) > summary.arch-month{margin:8px 0 0;min-height:48px}
+  .arch-link{display:block}
+  .arch-title{font-size:16px;line-height:1.45}
+  .arch-meta{margin-top:7px}
+}

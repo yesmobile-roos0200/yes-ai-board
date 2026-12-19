@@ -457,6 +457,8 @@
     arch: null,          // 결산·자료실 { posts, counts, at }
     archDirty: true,
     archFilter: 'all',
+    archQ: '',           // 자료실 제목 검색어 (2026-12-19) — 이미 받은 목록 안에서만 거른다(요청 없음)
+    archOpen: null,      // 자료실에서 직접 펼친·접은 달 { '2026년 11월': true/false } (2026-12-19)
     personalOpen: false,
     devOpen: false,       // 대시보드 ③ AI 개발·검수 글 펼침 여부 (기본 접힘, 2026-12-01)
     lines: null,          // 회선 { lines, addons, at }
@@ -2695,8 +2697,12 @@
   }
 
   /* 결산·자료실 목록 한 벌(월별 묶음) — 💰 핵심 결산 / 🗓️ 일일 브리핑 두 탭이 같은 모양을 쓴다 (2026-12-01)
-     kindLabel: 글마다 앞의 작은 분류 칩 글자를 바꾸고 싶을 때(일일 탭은 브리핑·일일) */
-  function archiveRowsHtml(list, counts, kindLabel) {
+     kindLabel: 글마다 앞의 작은 분류 칩 글자를 바꾸고 싶을 때(일일 탭은 브리핑·일일)
+     2026-12-19 (뮤즈 #368): 달마다 접는 상자(<details>). 맨 위(최근) 달만 펼치고 지난 달은 접어 둔다.
+     직접 펼치거나 접은 달은 state.archOpen에 기억, 검색 중에는 모두 펼친다. */
+  const ARCH_MONTH_PAGE = 0; /* 0 = 달마다 전부 그림. 숫자면 그 건수만 그리고 `더보기` */
+  function archiveRowsHtml(list, counts, kindLabel, opts) {
+    const o = opts || {};
     const groups = new Map();
     list.forEach((p) => {
       const d = new Date(p.created_at);
@@ -2708,20 +2714,33 @@
       const keys = archKindsOf(p);
       return ARCH_KINDS.find((k) => k.key === keys[0]) || ARCH_KINDS[0];
     };
-    return [...groups.entries()].map(([month, arr]) => `
-      <section class="arch-group">
-        <h3 class="arch-month">${esc(month)}<span class="arch-month-n">${arr.length}건</span></h3>
-        <ul class="arch-rows">${arr.map((p) => {
+    const remembered = state.archOpen || {};
+    return [...groups.entries()].map(([month, arr], gi) => {
+      const open = o.openAll ? true : (month in remembered ? remembered[month] : gi === 0);
+      const page = ARCH_MONTH_PAGE > 0 && !o.openAll ? ARCH_MONTH_PAGE : 0;
+      const rest = page && arr.length > page ? arr.length - page : 0;
+      return `
+      <details class="arch-group" data-arch-month="${esc(month)}"${open ? ' open' : ''}>
+        <summary class="arch-month"><span class="arch-month-t">${esc(month)}</span><span class="arch-month-n">${arr.length}건</span><span class="arch-month-caret" aria-hidden="true"></span></summary>
+        <ul class="arch-rows">${arr.map((p, i) => {
           const k = kindOf(p);
           const cc = counts.get(p.id) || 0;
           const kindText = (kindLabel && kindLabel(p)) || k.short;
-          return `<li class="arch-item"><a class="arch-link" href="#/p/${p.id}">
+          return `<li class="arch-item${rest && i >= page ? ' arch-item-more' : ''}"><a class="arch-link" href="#/p/${p.id}">
             <span class="arch-kind kind-${k.key}">${esc(kindText)}</span>
             <span class="arch-title">${p.is_pinned ? '📌 ' : ''}${esc(p.title)}</span>
             <span class="arch-meta"><span class="arch-meta-l">${catChip(p.category)}${badge(p.author)}${cc ? `<span class="arch-cmt">💬 ${cc}</span>` : ''}${flagChips(p, { noOwner: true, noPriority: true })}</span><span class="arch-meta-r">${fmtShort(p.created_at)}</span></span>
           </a></li>`;
-        }).join('')}</ul>
-      </section>`).join('');
+        }).join('')}${rest ? `<li class="arch-more-row"><button type="button" class="arch-more" data-arch-more>더보기 <span class="arch-more-n">${rest}건 더</span></button></li>` : ''}</ul>
+      </details>`;
+    }).join('');
+  }
+
+  /* 자료실 제목 검색 — 띄어쓰기·대소문자 무시, 이미 받은 목록 안에서만 (2026-12-19) */
+  function archMatch(p, q) {
+    if (!q) return true;
+    const norm = (v) => String(v || '').toLowerCase().replace(/\s+/g, '');
+    return norm(p.title).includes(q);
   }
 
   function renderArchive() {
@@ -2731,9 +2750,12 @@
     const posts = a.posts || [];
     const counts = a.counts || new Map();
     const filter = state.archFilter || 'all';
+    const qRaw = String(state.archQ || '').trim();
+    const q = qRaw.toLowerCase().replace(/\s+/g, '');
+    $$('.arch-search').forEach((inp) => { if (inp.value !== (state.archQ || '')) inp.value = state.archQ || ''; });
     /* 2026-12-01: 매일 쌓이는 브리핑·일일결산과 다시 찾아볼 돈·세무 자료를 갈라 둔다 */
-    const daily = posts.filter(isDailyReportPost);
-    const core = posts.filter((p) => !isDailyReportPost(p));
+    const daily = posts.filter(isDailyReportPost).filter((p) => archMatch(p, q));
+    const core = posts.filter((p) => !isDailyReportPost(p)).filter((p) => archMatch(p, q));
     const countFor = (key) => (key === 'all' ? core.length : core.filter((p) => archKindsOf(p).includes(key)).length);
 
     $$('#arch-filters .arch-filter').forEach((b) => {
@@ -2745,23 +2767,26 @@
     });
 
     const list = core.filter((p) => filter === 'all' || archKindsOf(p).includes(filter));
-    $('#arch-list').innerHTML = archiveRowsHtml(list, counts);
-    $('#arch-list').hidden = list.length === 0;
-    $('#arch-empty').hidden = list.length > 0;
+    const noHit = (n) => `<div class="arch-nohit">“${esc(qRaw)}” 제목에 맞는 글이 없습니다.</div>`;
+    $('#arch-list').innerHTML = list.length ? archiveRowsHtml(list, counts, null, { openAll: !!q }) : (q ? noHit() : '');
+    $('#arch-list').hidden = list.length === 0 && !q;
+    $('#arch-empty').hidden = list.length > 0 || !!q;
     const foot = $('#arch-foot');
     if (foot) {
       const sameAll = list.length === core.length;
-      foot.textContent = `기준 ${fmtFull(a.at.toISOString())} · 핵심 결산 ${core.length}건` + (sameAll ? '' : ` · 지금 보기 ${list.length}건`);
+      foot.textContent = `기준 ${fmtFull(a.at.toISOString())} · ` + (q ? `검색 결과 ${list.length}건` : `핵심 결산 ${core.length}건` + (sameAll ? '' : ` · 지금 보기 ${list.length}건`));
     }
 
     const dailyBox = $('#arch-daily-list');
     if (dailyBox) {
-      dailyBox.innerHTML = archiveRowsHtml(daily, counts, (p) => (/브리핑/.test(String(p.title)) ? '브리핑' : '일일'));
-      dailyBox.hidden = daily.length === 0;
+      dailyBox.innerHTML = daily.length
+        ? archiveRowsHtml(daily, counts, (p) => (/브리핑/.test(String(p.title)) ? '브리핑' : '일일'), { openAll: !!q })
+        : (q ? noHit() : '');
+      dailyBox.hidden = daily.length === 0 && !q;
       const dEmpty = $('#arch-daily-empty');
-      if (dEmpty) dEmpty.hidden = daily.length > 0;
+      if (dEmpty) dEmpty.hidden = daily.length > 0 || !!q;
       const dFoot = $('#arch-daily-foot');
-      if (dFoot) dFoot.textContent = `기준 ${fmtFull(a.at.toISOString())} · 일일 브리핑·일일결산 ${daily.length}건`;
+      if (dFoot) dFoot.textContent = `기준 ${fmtFull(a.at.toISOString())} · ` + (q ? `검색 결과 ${daily.length}건` : `일일 브리핑·일일결산 ${daily.length}건`);
     }
     renderIssueHistory();
   }
@@ -5926,6 +5951,29 @@
         const before = location.hash;
         location.hash = '#/org';
         if (location.hash === before) renderOrg();
+      });
+    }
+
+    /* 결산·자료실 제목 검색 · 달 접기 기억 · 더보기 (2026-12-19 뮤즈 #368) */
+    $$('.arch-search').forEach((inp) => {
+      inp.addEventListener('input', () => {
+        state.archQ = inp.value;
+        renderArchive();
+      });
+    });
+    const archView = $('#view-archive');
+    if (archView) {
+      archView.addEventListener('toggle', (e) => {
+        const det = e.target;
+        if (!det || !det.matches || !det.matches('details.arch-group')) return;
+        if (String(state.archQ || '').trim()) return; /* 검색 중 펼침은 기억하지 않는다 */
+        state.archOpen = Object.assign({}, state.archOpen, { [det.dataset.archMonth]: det.open });
+      }, true);
+      archView.addEventListener('click', (e) => {
+        const more = e.target.closest('[data-arch-more]');
+        if (!more) return;
+        const ul = more.closest('.arch-rows');
+        if (ul) ul.classList.add('show-all');
       });
     }
 

@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="assets/yes-icon-180.png?v=20261215-6">
 <link rel="manifest" href="manifest.webmanifest?v=20261215-6">
 <meta name="apple-mobile-web-app-title" content="YES CORE">
-<link rel="stylesheet" href="style.css?v=20261219-4">
+<link rel="stylesheet" href="style.css?v=20261219-5">
 <!-- 2026-12-19 최적화: 스크립트 CDN·게시판 DB 서버와 미리 연결해 둔다 (월간 스크립트는 월간 열 때만 받음) -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://mveldownctofvhwcgnzz.supabase.co" crossorigin>
@@ -254,6 +254,9 @@
       <!-- 2026-12-07 통일: 세 탭(핵심 결산 / 일일 브리핑 / 완료 기록)은 5×2 그리드 아래 줄(#nav-arch-row)로 올렸다 -->
       <!-- ① 💰 핵심 결산·자료 — 다시 찾아볼 돈·세무 자료 -->
       <div id="arch-pane-core">
+        <div class="iss-search-row arch-search-row">
+          <input type="search" id="arch-search" class="arch-search" placeholder="제목 검색 (예: 통장, 12/18)" aria-label="핵심 결산·자료 제목 검색" autocomplete="off" enterkeyhint="search">
+        </div>
         <div class="arch-head">
           <div class="arch-filters" id="arch-filters" role="group" aria-label="자료 소분류">
             <button type="button" class="arch-filter active" data-arch="all" aria-pressed="true">전체 <span class="arch-n">0</span></button>
@@ -271,6 +274,9 @@
 
       <!-- ② 🗓️ 일일 브리핑·일일결산 — 매일 올라오는 글 -->
       <div id="arch-pane-daily" hidden>
+        <div class="iss-search-row arch-search-row">
+          <input type="search" id="arch-daily-search" class="arch-search" placeholder="제목 검색 (예: 12/18, 마감)" aria-label="일일 브리핑·일일결산 제목 검색" autocomplete="off" enterkeyhint="search">
+        </div>
         <p class="arch-lead">매일 올라오는 아침 브리핑과 일일 결산만 모았습니다. 돈·세무 자료는 💰 탭에 있어요.</p>
         <div id="arch-daily-list"></div>
         <div class="empty" id="arch-daily-empty" hidden>아직 일일 브리핑·일일결산 글이 없습니다.</div>
@@ -879,7 +885,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="reservations.js?v=20261218-12"></script>
-<script src="app.js?v=20261219-4"></script>
+<script src="app.js?v=20261219-5"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')
