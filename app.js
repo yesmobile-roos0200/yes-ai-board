@@ -152,7 +152,16 @@
     { key: 'buy', label: '매입·일련번호', short: '매입', re: /매입|일련번호|IMEI|시리얼/i },
     { key: 'market', label: '시세·기준', short: '시세', re: /시세|고정\s*기준|공통\s*기준|기준표|확정\s*규칙/ }
   ];
+  /* ⚠ 기준 낱말이 두 곳: 이 ARCHIVE_TITLE_RE(화면에서 최종 판정)와 바로 아래 ARCHIVE_SERVER_TITLE(서버에서 1차로 골라 받기).
+     낱말을 더하거나 빼면 두 줄을 같이 고친다. 서버 쪽은 넉넉하게(같거나 더 많이) 걸러야 자료가 빠지지 않는다. */
   const ARCHIVE_TITLE_RE = /매입|일련번호|IMEI|시리얼|시세|결산|자료|고정\s*기준|공통\s*기준|기준표|확정\s*규칙/i;
+  /* 2026-12-19 종훈 1안(뮤즈 #369 ②): 자료실은 전체 글 최근 1000건을 받아 화면에서 고르던 것을
+     서버가 자료 글만 골라 주게 바꿨다 → 글이 1000건을 넘어도 오래된 자료가 빠지지 않는다.
+     · 말머리: 일일보고·세무와 그 옛 이름(CATEGORY_ALIASES) — isArchivePost의 말머리 조건과 같다
+     · 제목: 위 ARCHIVE_TITLE_RE와 같은 낱말(Postgres ~* 정규식, \s 대신 [[:space:]]) — ⚠ 위 줄과 함께 고칠 것
+     공지·배포 글 빼기(ARCHIVE_SKIP_RE)는 화면에서 그대로 한다. */
+  const ARCHIVE_SERVER_TITLE = '매입|일련번호|IMEI|시리얼|시세|결산|자료|고정[[:space:]]*기준|공통[[:space:]]*기준|기준표|확정[[:space:]]*규칙';
+  const ARCHIVE_SERVER_CATS = ['일일보고', '세무'];
   /* 공지·업데이트 글은 제목에 결산 낱말이 있어도 자료로 모으지 않는다(안내문이 자료실을 채우는 것 방지) */
   const ARCHIVE_SKIP_RE = /^\s*\[(업데이트|공지|배포|배포\s*공유)\]/;
 
@@ -2631,6 +2640,35 @@
     else location.hash = target;
   }
 
+  /* 자료실 후보 글 — 서버가 자료 말머리·낱말로 1차로 골라 준 것만, 1000건씩 이어 받는다 (2026-12-19 1안).
+     Supabase는 한 번에 1000줄까지만 주므로 1000줄이 꽉 차면 다음 1000줄을 더 받는다(자료 글이 1000건 넘을 때만).
+     서버 거름이 실패하면(문법 오류 등) 예전처럼 최근 1000건을 받아 화면에서 고른다. */
+  const ARCH_SELECT = 'id,category,author,title,is_pinned,created_at,status,priority,owner,due_date';
+  async function fetchArchiveCandidates() {
+    const cats = [];
+    ARCHIVE_SERVER_CATS.forEach((c) => { cats.push(c); (CATEGORY_ALIASES[c] || []).forEach((o) => cats.push(o)); });
+    const orExpr = cats.map((c) => `category.eq.${c}`).concat(`title.imatch."${ARCHIVE_SERVER_TITLE}"`).join(',');
+    const rows = [];
+    for (let from = 0; from < 20000; from += 1000) {
+      const r = await db.from('ai_board_posts').select(ARCH_SELECT)
+        .or(orExpr)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, from + 999);
+      if (r.error) {
+        if (isAuthError(r.error)) return r;
+        console.warn('[자료실] 서버 거름 실패 — 최근 1000건 방식으로 다시 읽음', r.error);
+        return db.from('ai_board_posts').select(ARCH_SELECT)
+          .order('created_at', { ascending: false })
+          .limit(1000);
+      }
+      const d = r.data || [];
+      rows.push.apply(rows, d);
+      if (d.length < 1000) break;
+    }
+    return { data: rows, error: null };
+  }
+
   async function loadArchive(force) {
     showView('archive');
     applyArchTab(); /* 딥링크(?tab=history)로 들어와도 자료 탭이 잠깐 보이지 않게 바로 전환 (2026-11-28) */
@@ -2654,10 +2692,7 @@
     }
 
     const [postRes, issRes] = await Promise.all([
-      needPosts ? db.from('ai_board_posts')
-        .select('id,category,author,title,is_pinned,created_at,status,priority,owner,due_date')
-        .order('created_at', { ascending: false })
-        .limit(1000) : Promise.resolve(null),
+      needPosts ? fetchArchiveCandidates() : Promise.resolve(null),
       needIssues ? db.from('issues').select('*').order('created_at', { ascending: false }) : Promise.resolve(null)
     ]);
 
@@ -6408,7 +6443,7 @@
       if (!window.YES_DEMO) {
         await new Promise((ok) => {
           const s = document.createElement('script');
-          s.src = 'demo.js?v=20261219-1';
+          s.src = 'demo.js?v=20261219-2';
           s.onload = s.onerror = ok;
           document.head.appendChild(s);
         });

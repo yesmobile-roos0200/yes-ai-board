@@ -541,7 +541,7 @@
         }
         if (this.orExprs.length) {
           const ok = this.orExprs.some((expr) => expr.split(',').some((part) => {
-            const m = part.trim().match(/^([A-Za-z0-9_]+)\.(ilike|like|eq|neq|is|match)\.(.*)$/);
+            const m = part.trim().match(/^([A-Za-z0-9_]+)\.(ilike|like|eq|neq|is|match|imatch)\.(.*)$/);
             if (!m) return false;
             const col = m[1];
             const op = m[2];
@@ -558,6 +558,11 @@
             if (op === 'is') return needle === 'null' ? row[col] == null : String(row[col]) === needle;
             if (op === 'neq') return row[col] != null && raw !== needle;
             if (op === 'match') { try { return new RegExp(needle).test(raw); } catch (e) { return false; } }
+            /* 2026-12-19: 자료실 서버 거름(title.imatch."…", 대소문자 무시 정규식)도 데모에서 똑같이 */
+            if (op === 'imatch') {
+              const pat = needle.replace(/^"(.*)"$/, '$1').replace(/\[\[:space:\]\]/g, '\\s');
+              try { return new RegExp(pat, 'i').test(raw); } catch (e) { return false; }
+            }
             return raw === needle;
           }));
           if (!ok) return false;
