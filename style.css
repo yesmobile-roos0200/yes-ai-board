@@ -398,6 +398,9 @@ pre{margin:0;white-space:pre-wrap;word-break:break-word}
 .badge-vooy{color:#2f6672;background:#eef4f5;border-color:#d3e6e9}
 /* 2026-12-06 추가: 예스분석(분석·보고 담당 피클) — Vooy와 구분되는 짙은 청록 */
 .badge-bunseog{color:#146b5e;background:#e6f5f1;border-color:#cbe9e2}
+/* 2026-12-19 추가: 뮤즈(보조·리서치) — 다른 보라 계열(제미나이·GPT송희닷·종훈비서)과 구분되는 장미빛 자주 */
+.badge-muse{color:#9a2e6e;background:#fbeef5;border-color:#f1d4e3}
+.org-tone-muse{border-left-color:#c978a4}
 .badge-jonghun{color:#4e5464;background:#f1f4fa;border-color:#e9edf5}
 
 /* 빈 목록 / 페이저 */

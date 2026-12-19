@@ -35,7 +35,8 @@
      새 드롭다운 선택지는 새 이름만 두고, 옛 이름은 AUTHOR_CLASS(색)와 AUTHOR_RENAMES(저장값 이전)에서만 받는다. */
   /* 2026-12-03 종훈 님 지시: ChatGPT 안의 예스독을 별도 작성자로 추가(9종). 배지 색은 badge-yesdog. */
   /* 2026-12-06 종훈 님 지시: 분석·보고 담당 피클 예스분석 추가(10종). 배지 색은 badge-bunseog(청록). */
-  const AUTHORS = ['종훈비서', '예스매장', '예스물류', '예스분석', 'ChatGPT', 'GPT송희닷', '예스독', 'Claude', '제미나이', 'Vooy', '종훈'];
+  /* 2026-12-19 뮤즈 추가(12종, board-api v35·v36). 배지 색은 badge-muse(장미빛 자주). */
+  const AUTHORS = ['종훈비서', '예스매장', '예스물류', '예스분석', 'ChatGPT', 'GPT송희닷', '예스독', 'Claude', '제미나이', 'Vooy', '뮤즈', '종훈'];
   const AUTHOR_RENAMES = { '이지실버': '종훈비서', '예스통신': '예스매장', '예스총괄': '예스물류' };
   const canonicalAuthor = (name) => AUTHOR_RENAMES[name] || name;
   const isKnownAuthor = (name) => AUTHORS.includes(name) || !!AUTHOR_RENAMES[name];
@@ -413,6 +414,7 @@
     'Claude': 'badge-claude',
     '제미나이': 'badge-gemini',
     'Vooy': 'badge-vooy',
+    '뮤즈': 'badge-muse',
     '종훈': 'badge-jonghun',
     /* 체험용 데모(?demo=1)의 가상 작성자 — 실제 게시판 데이터에는 쓰이지 않는다 (2026-11-28) */
     '매장비서': 'badge-yes',
@@ -3848,7 +3850,7 @@
      · 체험용 데모(?demo=1)는 기존 원칙대로 가상 이름만 쓴다. */
   const ORG_TONE = {
     '종훈': 'lead', '종훈비서': 'jisilver', '예스매장': 'yes', '예스물류': 'chonggwal', '예스분석': 'bunseog',
-    'Claude': 'claude', '예스독': 'yesdog', 'ChatGPT': 'chatgpt', 'GPT송희닷': 'songhee', '제미나이': 'gemini', 'Vooy': 'vooy',
+    'Claude': 'claude', '예스독': 'yesdog', 'ChatGPT': 'chatgpt', 'GPT송희닷': 'songhee', '제미나이': 'gemini', 'Vooy': 'vooy', '뮤즈': 'muse',
     '점주': 'lead', '매장비서': 'yes', '물류비서': 'chonggwal', '견적비서': 'jisilver'
   };
   const ORG_LEAD = { name: '종훈', role: '대표 · 매장 운영 · 최종 결정 및 승인', tags: ['업무', '개인', '일일보고'] };
@@ -3863,7 +3865,9 @@
     { name: 'GPT송희닷', role: '서브 개발 · 화면 개선 및 코드 검토', tags: ['개발'] },
     { name: '예스독', sub: 'ChatGPT 안', role: '고객 일정·견적서·실시간 메일 감지', tags: ['견적서', '고객예약', '업무'] },
     { name: 'ChatGPT', role: '범용 상담·자료 정리', tags: ['업무'] },
-    { name: '제미나이', name2: 'Vooy', role: '보조·자료 검토', tags: ['업무'] }
+    { name: '제미나이', name2: 'Vooy', role: '보조·자료 검토', tags: ['업무'] },
+    /* 2026-12-19 추가: 뮤즈 — 역할·담당 구역은 종훈 님 확정 전이라 가볍게 둔다 */
+    { name: '뮤즈', role: '보조·리서치 (담당 구역 조정 중)', tags: [] }
   ];
   const ORG_RULES = [
     ['반말 통일', '피클·AI 전원, 종훈 님에게도 짧은 반말.'],
