@@ -2753,6 +2753,8 @@
     const qRaw = String(state.archQ || '').trim();
     const q = qRaw.toLowerCase().replace(/\s+/g, '');
     $$('.arch-search').forEach((inp) => { if (inp.value !== (state.archQ || '')) inp.value = state.archQ || ''; });
+    const histInp = $('#arch-hist-search');
+    if (histInp && histInp.value !== (state.archHistQ || '')) histInp.value = state.archHistQ || '';
     /* 2026-12-01: 매일 쌓이는 브리핑·일일결산과 다시 찾아볼 돈·세무 자료를 갈라 둔다 */
     const daily = posts.filter(isDailyReportPost).filter((p) => archMatch(p, q));
     const core = posts.filter((p) => !isDailyReportPost(p)).filter((p) => archMatch(p, q));
@@ -5030,8 +5032,10 @@
     const histSearch = $('#arch-hist-search');
     if (histSearch) {
       histSearch.addEventListener('input', () => {
+        /* 2026-12-19 (뮤즈 #369): 자료실 세 탭이 검색어 하나를 같이 쓴다 — 탭을 옮겨도 검색이 이어진다 */
         state.archHistQ = histSearch.value;
-        renderIssueHistory();
+        state.archQ = histSearch.value;
+        if (state.arch) renderArchive(); else renderIssueHistory();
       });
     }
 
@@ -5958,6 +5962,7 @@
     $$('.arch-search').forEach((inp) => {
       inp.addEventListener('input', () => {
         state.archQ = inp.value;
+        state.archHistQ = inp.value; /* 완료 기록 탭 검색칸과 같은 검색어 (2026-12-19 뮤즈 #369) */
         renderArchive();
       });
     });
