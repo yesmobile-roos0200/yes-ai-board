@@ -311,7 +311,7 @@ function appGetNowAnalysisCoreV52_(monthValue) {
     }
 
     markY('projection');
-    // 3) 지금 할 일(확인된 항목만, 최대 3개)
+    // 3) 월간 분석 신호
     const todayMs = new Date(y, m - 1, today).getTime();
     let longN = 0, longCost = 0, veryLongN = 0, stockN = 0;
     rows.forEach(function(r) {
@@ -375,7 +375,7 @@ function appGetNowAnalysisCoreV52_(monthValue) {
       .sort(function(a, b) { return b.count - a.count || b.profit - a.profit; }).slice(0, 3);
     markY('models');
     const todos = [];
-    if (longN > 0) todos.push({ kind: 'long_stock', count: longN, cost: longCost, veryLong: veryLongN, text: NOW_LONG_STOCK_DAYS_V49 + '일 넘은 재고 ' + longN + '대(원가 ' + formatWon_(longCost) + ')' + (veryLongN ? ', 그중 ' + NOW_VERY_LONG_STOCK_DAYS_V49 + '일 넘은 ' + veryLongN + '대 가격 확인' : ' 가격 확인') });
+    if (longN > 0) todos.push({ kind: 'long_stock', days: NOW_LONG_STOCK_DAYS_V49, count: longN, cost: longCost, veryLong: veryLongN, text: NOW_LONG_STOCK_DAYS_V49 + '일 넘은 재고 ' + longN + '대(원가 ' + formatWon_(longCost) + ')' + (veryLongN ? ', 그중 ' + NOW_VERY_LONG_STOCK_DAYS_V49 + '일 넘은 ' + veryLongN + '대 가격 확인' : ' 가격 확인') });
     if (completed >= 14) {
       const a = usedSum(month, completed - 6, completed), b = usedSum(month, completed - 13, completed - 7);
       const avgA = a.count ? a.profit / a.count : 0, avgB = b.count ? b.profit / b.count : 0;
@@ -2629,61 +2629,47 @@ function nowPatchV49_(d, a){
   }
   try{ renderFreshV48_(); }catch(_){ }
   const ins = document.getElementById('insight');
-  if(ins){
-    /* 2026-12-04: 뻔한 자동 요약("매출이 늘었습니다") 대신 실제 액션·경고만 1~3줄. 없으면 섹션째 숨김. */
-    const todos = buildNowTodosV57_(d, a).slice(0, 3);
-    if(!todos.length){ ins.hidden = true; ins.innerHTML = ''; }
-    else {
-      ins.hidden = false;
-      const list = todos.map((t, i) => '<div class="check ' + (i === 0 ? 'primary' : '') + '"><span class="bullet ' + (i === 0 ? 'danger' : 'warn') + '"></span><span>' + escapeHtml(t.text) + (t.sub ? '<div class="check-sub">' + escapeHtml(t.sub) + '</div>' : '') + '</span></div>').join('');
-      ins.innerHTML = '<div class="insight-head"><div class="insight-title">지금 할 일</div></div><div class="check-list">' + list + '</div>';
-    }
-  }
+  if(ins) renderMonthlyCheck_(ins, d, a);
 }
 
-/* 2026-12-04 — 종합 하단 `지금 할 일`: 실제 신호만 모은다(서버 분석 + 화면에서 바로 계산되는 값).
-   순서: 데이터 미입력/연동 지연 → 전월 대비 급감 → 고정비 페이스 미달 → 고가 장기 재고 → 마진 하락 */
-function nowManV57_(n){ const v = Math.round(Math.abs(Number(n) || 0) / 10000); return v.toLocaleString('ko-KR') + '만원'; }
-function buildNowTodosV57_(d, a){
-  d = d || {}; a = a || {};
-  const out = [];
-  const num = function(v){ return Math.round(Number(String(v == null ? '' : v).replace(/[^0-9.-]/g, '')) || 0); };
-  const todayN = Number(a.today ? String(a.today).slice(8, 10) : 0) || 0;
-  const monthDays = Number(a.monthDays || 0) || 30;
-  const st = d.usedLinkStatus || {};
-  const syncRaw = st.syncTime || st.lastSyncTime || d.usedLinkSyncTime || '';
-  const syncDt = parseTopSyncDate_(syncRaw);
-  const syncAgeH = syncDt ? Math.floor((Date.now() - syncDt.getTime()) / 3600000) : null;
-  const postpaid = num(d.postpaidTotal);
-  const fixed = Math.abs(num(d.fixedExpense));
-  const rev = Math.max(0, postpaid) + Math.max(0, num(d.usedTotal));
-
-  if(syncAgeH !== null && syncAgeH >= 48) out.push({ kind: 'sync_stale', text: '중고 동기화 ' + Math.floor(syncAgeH / 24) + '일 지남 — ↻ 눌러 갱신' });
-  if(todayN >= 5 && postpaid === 0) out.push({ kind: 'postpaid_missing', text: '이달 후불 실적 0원 — 후불 입력 확인' });
-
+function renderMonthlyCheck_(ins, d, a){
+  const good = [], next = [];
+  const mark = value => '<strong>' + escapeHtml(value) + '</strong>';
   const cmp = a.compare;
-  if(cmp && cmp.prev && Math.abs(num(cmp.prev.total)) >= 300000){
-    const cur = num(cmp.cur && cmp.cur.total), prev = num(cmp.prev.total);
-    const rate = prev ? (cur - prev) / Math.abs(prev) : 0;
-    if(rate <= -0.4) out.push({ kind: 'revenue_drop', text: '지난달 같은 기간(' + cmp.upto + '일)보다 ' + nowSignedV49_(cur - prev) + ' (' + Math.round(rate * 100) + '%)' });
+  if(cmp && cmp.cur && cmp.prev && cmp.cur.usedCount > 0 && cmp.prev.usedCount > 0 &&
+     Number.isFinite(cmp.cur.usedProfit) && Number.isFinite(cmp.prev.usedProfit)){
+    const gain = Math.round(cmp.cur.usedProfit / cmp.cur.usedCount - cmp.prev.usedProfit / cmp.prev.usedCount);
+    if(gain > 0){
+      const amount = gain % 10000 === 0 ? (gain / 10000).toLocaleString('ko-KR') + '만원' : gain.toLocaleString('ko-KR') + '원';
+      good.push('전월 동기 대비 중고 대당 수익 ' + mark(amount) + ' 증가');
+    }
   }
-
-  if(todayN >= 5 && fixed > 0){
-    const pace = fixed * Math.min(1, (todayN - 1) / monthDays);
-    if(pace > 0 && rev < pace - 10000) out.push({ kind: 'fixed_pace', text: '고정비 페이스보다 ' + nowManV57_(pace - rev) + ' 모자람 (수익 ' + nowManV57_(rev) + ' / 페이스 ' + nowManV57_(pace) + ')' });
+  // 일할 비용이 아닌 월 전체 고정비 기준. 음수 수익도 그대로 반영한다.
+  if(d.fullFixed > 0 && d.postpaidTotal + d.usedTotal >= d.fullFixed){
+    good.push('이번 달 고정비를 ' + mark('100%') + ' 확보했어요.');
   }
-
-  const hs = highPriceStockV57_();
-  const longTodo = (a.todos || []).filter(t => t && t.kind === 'long_stock')[0];
-  /* 2026-12-05: 중고 탭에서 이미 본 기기는 접고, 새로 기준을 넘은 기기만 띄운다 */
-  const seenHs = (env && env.seenHighStock) || {};
-  const newHs = hs.all.filter(function(x){ return x.id && !seenHs[x.id]; });
-  if(newHs.length > 0) out.push({ kind: 'high_stock', text: '새로 ' + Math.round(HS_MIN_COST_V58 / 10000) + '만원+ ' + HS_MIN_DAYS_V58 + '일 넘은 재고 ' + newHs.length + '대 (원가 ' + nowManV57_(newHs.reduce(function(s, x){ return s + x.cost; }, 0)) + ') — 가격 조정 검토', sub: newHs.slice(0, 3).map(function(x){ return x.model + ' ' + x.days + '일'; }).join(' · ') });
-  else if(hs.count > 0) { /* 모두 본 기기 — 접음 */ }
-  else if(longTodo) out.push({ kind: 'long_stock', text: nowTodoTextV49_(longTodo), sub: (a.stock && a.stock.oldest && a.stock.oldest.length) ? ('오래된 순: ' + a.stock.oldest.map(o => o.model + ' ' + o.days + '일').join(' · ')) : '' });
-
-  (a.todos || []).forEach(function(t){ if(t && t.kind === 'margin_drop') out.push({ kind: 'margin_drop', text: nowTodoTextV49_(t) }); });
-  return out;
+  const seen = env.seenHighStock || {};
+  const stock = highPriceStockV57_();
+  const fresh = stock.all.filter(x => x.id && !seen[x.id]);
+  const longStock = (a.todos || []).find(t => t && t.kind === 'long_stock');
+  if(fresh.length){
+    next.push(mark(HS_MIN_DAYS_V58 + '일') + ' 이상 된 고가 재고 중 ' + mark(fresh.length + '대') + ' 미확인');
+  } else if(!stock.count && longStock && longStock.days > 0 && longStock.count > 0){
+    next.push(mark(longStock.days + '일') + ' 이상 보유한 재고가 ' + mark(longStock.count + '대') + ' 있어요.');
+  }
+  if(d.countPrevAvailable && d.postpaidCount > 0 && Number.isInteger(d.postpaidCountDiff)){
+    const gap = -d.postpaidCountDiff;
+    if(gap > 0 && gap <= 2) next.push('후불 ' + mark(gap + '건') + ' 더하면 지난달 개통 건수와 같아요.');
+    if(gap <= 0 && d.postpaidCount + gap > 0){
+      good.push(gap === 0 ? '지난달 후불 개통 ' + mark(d.postpaidCount + '건') + '에 도달했어요.'
+        : '지난달 전체보다 후불 개통이 ' + mark(-gap + '건') + ' 늘었어요.');
+    }
+  }
+  const rows = (lines, tone) => lines.slice(0, 2).map(line =>
+    '<li class="mc-' + tone + '"><span>' + line + '</span></li>').join('');
+  const list = rows(good, 'good') + rows(next, 'next');
+  ins.hidden = !list;
+  ins.innerHTML = list ? '<div class="insight-title">월간 체크</div><ul class="mc-list">' + list + '</ul>' : '';
 }
 
 /* 지금 재고 중 고가 장기 재고 — used_t2_items(중고관리앱) 실제 값으로만 계산한다.
@@ -4956,7 +4942,7 @@ function nowPatchLoadingV49_(){
   const ins = document.getElementById('insight');
   const fc = nowForecastElV49_();
   if(fc) fc.innerHTML = '<div class="section-head"><div><div class="section-title">판매 흐름</div><div class="section-sub">불러오는 중</div></div></div>';
-  if(ins) ins.innerHTML = '<div class="insight-head"><div class="insight-title">지금 할 일</div></div><div class="check-list"><div class="check short"><span class="bullet gray"></span><span>불러오는 중</span></div></div>';
+  if(ins){ ins.hidden = true; ins.innerHTML = ''; }
 }
 
 function nowFetchV49_(month){

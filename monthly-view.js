@@ -1,5 +1,5 @@
 /* 예스코어 게시판 — 월간 탭 (#/monthly) · 2026-12-04 추가 · 읽기 전용
-   v4: 첫 화면 아래(재고·매입판매, 비용 TOP5, 판매 흐름, 지금 할 일, 더보기 상세)까지 — 계산·화면은 monthly-core.js(월간 앱 원본 발췌)
+   v4: 첫 화면 아래(재고·매입판매, 비용 TOP5, 판매 흐름, 월간 체크, 더보기 상세)까지 — 계산·화면은 monthly-core.js(월간 앱 원본 발췌)
    월간 예스통신 앱(웹앱 185) 첫 화면(이달 순이익 ~ 일일수익·일일비용)을 같은 모양·같은 계산으로 보여 준다.
    자료: monthly_t1_* (월간 시트 복사본 · 'Apps Script 월간 DB복사'가 10분마다 갱신)
          used_t2_items · used_t2_cash (중고 DB · 이번 달 '지난달 같은 기간' 비교만)
@@ -15,7 +15,7 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261216-2';
+  const VER = '20261219-3';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, todayEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
@@ -492,7 +492,7 @@
     hero.appendChild(d);
   }
 
-  /* 고가 장기 재고 '본 것' 기록 — 중고 탭에서 본 기기는 지금 할 일에서 접는다 */
+  /* 고가 장기 재고 '본 것' 기록 — 중고 탭에서 본 기기는 월간 체크에서 접는다 */
   const SEEN_HS_KEY = 'yes-monthly-seen-hs';
   function seenHs(){ try { return JSON.parse(localStorage.getItem(SEEN_HS_KEY) || '{}') || {}; } catch (_) { return {}; } }
   function markHsSeen(list){ try { const s = seenHs(); (list || []).forEach(x => { if (x && x.id) s[x.id] = 1; }); localStorage.setItem(SEEN_HS_KEY, JSON.stringify(s)); } catch (_) {} }
@@ -1548,7 +1548,7 @@
         core.client.render(d);
         if (d0.isCur) {
           let a = null; try { a = core.server.analysis(month); } catch (e) { console.warn('월간 분석', e); }
-          if (a && a.status === 'success') core.client.patchNow(d0.period ? { ...d, fixedExpense: d0.period.full } : d, a);
+          if (a && a.status === 'success') core.client.patchNow({ ...d, fullFixed: d0.period ? d0.period.full : null, fixedExpense: d0.period ? d0.period.full : d.fixedExpense }, a);
         }
         refineHome(d);
         fixedPeriodCard_(d0.period);
