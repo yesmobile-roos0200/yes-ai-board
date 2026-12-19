@@ -2464,6 +2464,12 @@ body:not(.is-monthly-view) #tabs.is-pp .navband-inner{max-width:1080px;padding:2
    2026-12-18 PC 레이아웃 균형: 112px 고정 5열이라 넓은 화면에서 왼쪽 절반만 차지했다 →
    컨테이너 폭을 5열이 똑같이 나눠 갖게(repeat(5,1fr)) 바꿈. 모바일(≤720px) 규칙은 그대로. */
 @media (min-width:721px){
+  /* 메뉴마다 스크롤바 유무가 달라도 그리드 중심과 열 너비를 유지한다. */
+  html{scrollbar-gutter:stable}
+  @supports not (scrollbar-gutter:stable){
+    html{overflow-y:scroll}
+    html:has(body.modal-open){overflow-y:hidden}
+  }
   .pp-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;max-width:none;margin:10px 0 14px}
   .pp-tile{height:76px}
   .pp-tabs{margin-top:2px}
