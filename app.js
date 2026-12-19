@@ -677,11 +677,13 @@
   }
 
   /* 목록용 제목 — 감춘 말머리표를 건너뛰고, 남은 앞 표([매입기록] 같은)는 옅은 글씨로 (2026-11-29) */
-  function titleParts(title) {
+  /* chip=true: 홈 목록 — 대괄호 빼고 색 칩으로 (2026-12-19 B안) */
+  function titleParts(title, chip) {
     const t = splitTitle(title);
     const m = t.match(/^\s*(\[[^\]\n]{1,12}\])\s*/);
     if (!m) return esc(t);
-    return `<span class="t-tag">${esc(m[1])}</span>${esc(t.slice(m[0].length))}`;
+    const tag = chip ? m[1].slice(1, -1) : m[1];
+    return `<span class="t-tag${chip ? ' t-chip' : ''}">${esc(tag)}</span>${esc(t.slice(m[0].length))}`;
   }
 
   /* 상태 배지 한 칸 — 목록 메타 줄·영역별 칸에서 같은 모양을 쓴다 */
@@ -2343,7 +2345,7 @@
     const href=category==='견적서'?'#/c/'+encodeURIComponent('고객예약')+'?sub='+encodeURIComponent('견적서'):'#/c/'+encodeURIComponent(category);
     return `<li class="feed-item forum-item${ub?' forum-unread':''}" data-forum-id="${p.id}">
       <div class="forum-body">
-        <a class="forum-post" href="#/p/${p.id}">${request?focusBadge(p,comments):''}${ub?.kind==='new'?'<span class="forum-n" aria-label="새 글">N</span>':''}${titleParts(request?focusTitle(p):p.title)}</a>
+        <a class="forum-post" href="#/p/${p.id}">${request?focusBadge(p,comments):''}${ub?.kind==='new'?'<span class="forum-n" aria-label="새 글">N</span>':''}${titleParts(request?focusTitle(p):p.title, true)}</a>
         ${withDecide?focusLine(p,comments):''}
         <div class="forum-meta">
           <a href="${href}">${esc(category)}</a>
@@ -5970,7 +5972,8 @@
 
     /* 최근활동 탭 `안 읽은 글만` / `전체 보기` 칩 (2026-12-07) */
     const hot=$('#forum-hot');
-    try{hot.open=localStorage.getItem('yescore.hot.folded')!=='1';}catch{}
+    hot.open=false; /* 2026-12-19 B안: 인기글 기본 접힘, 직접 펼치면 기억 */
+    try{hot.open=localStorage.getItem('yescore.hot.folded')==='0';}catch{}
     hot.addEventListener('toggle',()=>{try{localStorage.setItem('yescore.hot.folded',hot.open?'0':'1');}catch{}});
     $('#view-dashboard').addEventListener('click',e=>{
       if(e.target.closest('#forum-more')){
