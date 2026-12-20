@@ -2926,17 +2926,17 @@
   function lineNextDate(l) {
     const out = [];
     if (l.line_type === '약정') {
-      if (l.contract_end_date) out.push({ label: '만기', date: l.contract_end_date, diff: daysUntil(l.contract_end_date) });
+      if (l.contract_end_date) out.push({ label: '만기', short: '만기', date: l.contract_end_date, diff: daysUntil(l.contract_end_date) });
     } else {
       if (l.plan_change_available_date && !l.plan_changed_at) {
-        out.push({ label: '요금제 변경', date: l.plan_change_available_date, diff: daysUntil(l.plan_change_available_date) });
+        out.push({ label: '요금제 변경', short: '요금제 변경', date: l.plan_change_available_date, diff: daysUntil(l.plan_change_available_date) });
       }
       lineActiveAddons(l.id).forEach((a) => {
-        if (a.removable_date) out.push({ label: `${a.addon_name} 삭제`, date: a.removable_date, diff: daysUntil(a.removable_date) });
+        if (a.removable_date) out.push({ label: `${a.addon_name} 삭제`, short: '부가 삭제', addon: a.addon_name, date: a.removable_date, diff: daysUntil(a.removable_date) });
       });
       if (l.maintenance_end_date) {
         const d = daysUntil(l.maintenance_end_date);
-        out.push({ label: d != null && d < 0 ? '회선 유지기간 경과' : '회선 유지 마감', date: l.maintenance_end_date, diff: d });
+        out.push({ label: d != null && d < 0 ? '회선 유지기간 경과' : '회선 유지 마감', short: '유지 마감', date: l.maintenance_end_date, diff: d });
       }
     }
     const list = out.filter((x) => x.diff != null);
@@ -3017,16 +3017,23 @@
     const addonFee = lineStore().addons
       .filter((a) => a.is_active && !a.removed_at && ids.has(String(a.line_id)))
       .reduce((s, a) => s + (Number(a.monthly_fee) || 0), 0);
-    const within30 = active.filter((l) => {
+    /* 2026-12-20 뮤즈 #386 ①: 날짜 지난 건(diff<0)도 '챙길 일'에 센다 */
+    let over = 0;
+    let within30 = 0;
+    active.forEach((l) => {
       const n = lineNextDate(l);
-      return !!(n && n.diff >= 0 && n.diff <= 30);
-    }).length;
+      if (!n) return;
+      if (n.diff < 0) over += 1;
+      else if (n.diff <= 30) within30 += 1;
+    });
     return {
       active: active.length,
       contract: active.filter((l) => l.line_type === '약정').length,
       prepaid: active.filter((l) => l.line_type === '가개통').length,
       done: all.length - active.length,
       within30,
+      over,
+      due: over + within30,
       lineFee,
       addonFee,
       total: lineFee + addonFee
@@ -3092,7 +3099,7 @@
     let list = f === '완료' ? all.filter((l) => lineIsDone(l))
       : f === '약정' ? active.filter((l) => l.line_type === '약정')
         : f === '가개통' ? active.filter((l) => l.line_type === '가개통')
-          : f === '임박' ? active.filter((l) => { const n = lineNextDate(l); return !!n && n.diff >= 0 && n.diff <= 30; })
+          : f === '임박' ? active.filter((l) => { const n = lineNextDate(l); return !!n && n.diff <= 30; })
             : active;
     const g = state.linesGroup || '';
     if (g) list = list.filter((l) => String(l.provider_group || '') === g);
@@ -3137,7 +3144,7 @@
     const mgr = l.name && l.name !== owner ? l.name : '';
     const fee = lineTotalFee(l);
     const addonFee = lineAddonFee(l.id);
-    const dates = [];
+    let dates = [];
     if (l.line_type === '가개통') {
       if (l.plan_change_available_date) {
         dates.push({
@@ -3150,16 +3157,21 @@
     } else if (l.contract_end_date) {
       dates.push({ label: '만기', date: l.contract_end_date, diff: daysUntil(l.contract_end_date) });
     }
+    /* 2026-12-20 뮤즈 #386 ②: 다음 날짜를 첫 칩으로 (부가 삭제일도 칩에 보이게) */
+    if (!done && next) {
+      const same = (d) => d.diff != null && d.date === next.date && (d.label === next.short || d.label === next.label || (next.short === '유지 마감' && d.label === '유지 마감'));
+      dates = [{ label: next.short || next.label, date: next.date, diff: next.diff, key: true, title: next.addon || '' }].concat(dates.filter((d) => !same(d)).sort((a, b) => (a.diff == null ? 1 : 0) - (b.diff == null ? 1 : 0)));
+    }
     const badge = done
       ? '<span class="lnc-dday is-done">완료</span>'
-      : next ? `<span class="lnc-dday ${ddayClass(next.diff)}">${esc(ddayText(next.diff))}</span>`
+      : next ? `<span class="lnc-dday ${ddayClass(next.diff)}"><span class="lnc-dday-k">${esc(next.short || next.label)}</span>${esc(ddayText(next.diff))}</span>`
         : '<span class="lnc-dday is-far">날짜 없음</span>';
     const netCls = LINE_NET_CLASS[group] || '';
     const dateChips = dates.slice(0, 2).map((d) => {
-      const key = l.line_type === '약정' && d.label === '만기' ? ' is-key' : '';
-      return `<span class="lnc-date${key} ${d.diff != null ? ddayClass(d.diff) : ''}"><i>${esc(d.label)}</i>${esc(fmtDot(d.date))}</span>`;
+      const key = d.key || (l.line_type === '약정' && d.label === '만기') ? ' is-key' : '';
+      return `<span class="lnc-date${key} ${d.diff != null ? ddayClass(d.diff) : ''}"${d.title ? ` title="${esc(d.title)}"` : ''}><i>${esc(d.label)}</i>${esc(fmtDot(d.date))}</span>`;
     }).join('');
-    const aria = [owner, phone, done ? '완료' : next ? ddayText(next.diff) : '', l.line_type, provider, mgr, fee ? `월 ${won(fee)}` : '', addonFee ? `부가 ${won(addonFee)}` : ''].filter(Boolean).join(' ');
+    const aria = [owner, phone, done ? '완료' : next ? `${next.short || next.label} ${ddayText(next.diff)}` : '', l.line_type, provider, mgr, fee ? `월 ${won(fee)}` : '', addonFee ? `부가 ${won(addonFee)}` : ''].filter(Boolean).join(' ');
     return `<li class="ln-item lnc ${done ? 'is-done' : (next ? ddayClass(next.diff) : '')}" data-ln-open="${esc(l.id)}" tabindex="0" role="button" aria-label="${esc(aria)}">
       <div class="lnc-top">
         <div class="lnc-who">
@@ -3202,13 +3214,15 @@
     $('#ln-sum-active').textContent = String(s.active);
     $('#ln-sum-contract').textContent = String(s.contract);
     $('#ln-sum-prepaid').textContent = String(s.prepaid);
-    $('#ln-sum-soon').textContent = String(s.within30);
+    $('#ln-sum-soon').textContent = String(s.due);
+    const overEl = $('#ln-sum-over');
+    if (overEl) { overEl.hidden = !s.over; overEl.textContent = s.over ? `지남 ${s.over}` : ''; }
     $('#ln-sum-total').textContent = won(s.total);
     $('#ln-sum-split').textContent = `회선 ${won(s.lineFee)} · 부가 ${won(s.addonFee)}`;
     const kpiSoon = $('#ln-kpi-soon');
-    if (kpiSoon) kpiSoon.classList.toggle('has-due', s.within30 > 0);
+    if (kpiSoon) { kpiSoon.classList.toggle('has-due', s.due > 0); kpiSoon.classList.toggle('has-over', s.over > 0); }
 
-    const counts = { '전체': s.active, '임박': s.within30, '약정': s.contract, '가개통': s.prepaid, '완료': s.done };
+    const counts = { '전체': s.active, '임박': s.due, '약정': s.contract, '가개통': s.prepaid, '완료': s.done };
     $$('#ln-filters .ln-filter').forEach((b) => {
       const key = b.dataset.lnFilter;
       const on = key === (state.linesFilter || '전체');
@@ -3229,14 +3243,15 @@
     const dueSoon = lineStore().lines
       .filter((l) => !lineIsDone(l))
       .map((l) => ({ l, n: lineNextDate(l) }))
-      .filter((x) => x.n && x.n.diff >= 0 && x.n.diff <= 30)
+      .filter((x) => x.n && x.n.diff <= 30)
       .sort((a, b) => a.n.diff - b.n.diff);
     const alert = $('#ln-alert');
     const alertTx = $('#ln-alert-tx');
     if (alert && alertTx) {
       if (dueSoon.length) {
         const top = dueSoon[0];
-        alertTx.textContent = `30일 안에 챙길 일 ${dueSoon.length}건 · ${top.l.owner_name || top.l.name || '회선'} ${top.n.label} ${ddayText(top.n.diff)}`;
+        const head = s.over ? `지난 일 ${s.over}건${s.within30 ? ` · 30일 안 ${s.within30}건` : ''}` : `30일 안에 챙길 일 ${dueSoon.length}건`;
+        alertTx.textContent = `${head} · ${top.l.owner_name || top.l.name || '회선'} ${top.n.label} ${ddayText(top.n.diff)}`;
         alert.hidden = false;
         alert.classList.toggle('is-over', top.n.diff <= 0);
       } else {

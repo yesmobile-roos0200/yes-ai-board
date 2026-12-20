@@ -3127,3 +3127,29 @@ summary.arch-month:hover{color:var(--ink)}
   .arch-title{font-size:16px;line-height:1.45}
   .arch-meta{margin-top:7px}
 }
+
+/* =====================================================================
+   2026-12-20 회선 점검 반영 (뮤즈 #386) — 지난 건 세기·배지 일 이름·폰 터치 크기
+   ===================================================================== */
+#view-lines .ln-kpi-over{display:block;margin-top:1px;font-size:10.8px;font-weight:800;color:#b42318;line-height:1.2}
+#view-lines .ln-kpi-over[hidden]{display:none}
+#view-lines .ln-kpi.is-due.has-over{border-color:#f0c2bd;background:#fdf1f0}
+#view-lines .ln-kpi.is-due.has-over dt,#view-lines .ln-kpi.is-due.has-over dd{color:#b42318}
+#view-lines .lnc-dday{gap:5px}
+#view-lines .lnc-dday-k{font-weight:700}
+/* 전화 복사: 글자 11px·대비 4.5:1 이상, 누르는 칸은 위아래로 넓힘 */
+#view-lines .lnc-phone{padding:6px 2px;margin:-6px -2px;min-height:32px}
+#view-lines .lnc-copy-i{font-size:11px;color:#3f4d70;background:#e9eef7;padding:3px 6px}
+/* 필터 옆 건수 숫자: #9aa0aa(2.6:1) → #646b78 */
+#tabs #nav-lines-row .ln-n{color:#646b78}
+@media (max-width:720px){
+  #view-lines .ln-search{height:40px}
+  #view-lines .ln-search input{height:38px;font-size:13px}
+  #view-lines .ln-sel{height:40px;font-size:13px}
+  #tabs #nav-lines-row .sub-add{height:40px;padding:0 12px;font-size:13px}
+  #view-lines .lnc-copy-i{font-size:11px}
+}
+@media (max-width:480px){
+  #tabs #nav-lines-row .ln-n{font-size:11px}
+  #tabs #nav-lines-row .sub-add{height:40px;padding:0 10px;font-size:12.6px}
+}

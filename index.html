@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="assets/yes-icon-180.png?v=20261215-6">
 <link rel="manifest" href="manifest.webmanifest?v=20261215-6">
 <meta name="apple-mobile-web-app-title" content="YES CORE">
-<link rel="stylesheet" href="style.css?v=20261219-5">
+<link rel="stylesheet" href="style.css?v=20261220-1">
 <!-- 2026-12-19 최적화: 스크립트 CDN·게시판 DB 서버와 미리 연결해 둔다 (월간 스크립트는 월간 열 때만 받음) -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://mveldownctofvhwcgnzz.supabase.co" crossorigin>
@@ -121,7 +121,7 @@
       <div class="pp-navrow sub-row" id="nav-lines-row" hidden>
         <div class="ln-filters" id="ln-filters" role="group" aria-label="회선 필터">
           <button type="button" class="ln-filter active" data-ln-filter="전체" aria-pressed="true">전체 <span class="ln-n">0</span></button>
-          <button type="button" class="ln-filter" data-ln-filter="임박" aria-pressed="false">30일 내 <span class="ln-n">0</span></button>
+          <button type="button" class="ln-filter" data-ln-filter="임박" aria-pressed="false">챙길 일 <span class="ln-n">0</span></button>
           <button type="button" class="ln-filter" data-ln-filter="약정" aria-pressed="false">약정 <span class="ln-n">0</span></button>
           <button type="button" class="ln-filter" data-ln-filter="가개통" aria-pressed="false">가개통 <span class="ln-n">0</span></button>
           <button type="button" class="ln-filter" data-ln-filter="완료" aria-pressed="false">완료 <span class="ln-n">0</span></button>
@@ -321,7 +321,7 @@
             <div class="ln-kpi"><dt>활성</dt><dd id="ln-sum-active">0</dd></div>
             <div class="ln-kpi"><dt>약정</dt><dd id="ln-sum-contract">0</dd></div>
             <div class="ln-kpi"><dt>가개통</dt><dd id="ln-sum-prepaid">0</dd></div>
-            <div class="ln-kpi is-due" id="ln-kpi-soon" role="button" tabindex="0" aria-label="30일 안에 챙길 회선만 보기"><dt>30일 내</dt><dd id="ln-sum-soon">0</dd></div>
+            <div class="ln-kpi is-due" id="ln-kpi-soon" role="button" tabindex="0" aria-label="날짜 지났거나 30일 안에 챙길 회선만 보기"><dt>챙길 일</dt><dd id="ln-sum-soon">0</dd><span class="ln-kpi-over" id="ln-sum-over" hidden></span></div>
           </dl>
         </div>
         <button type="button" class="ln-alert" id="ln-alert" hidden>
@@ -885,7 +885,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="reservations.js?v=20261218-12"></script>
-<script src="app.js?v=20261219-7"></script>
+<script src="app.js?v=20261220-1"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')
