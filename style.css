@@ -3144,10 +3144,14 @@ summary.arch-month:hover{color:var(--ink)}
 #tabs #nav-lines-row .ln-n{color:#646b78}
 @media (max-width:720px){
   #view-lines .ln-search{height:40px}
-  #view-lines .ln-search input{height:38px;font-size:13px}
+  #view-lines .ln-search input{height:38px;font-size:16px}
   #view-lines .ln-sel{height:40px;font-size:13px}
   #tabs #nav-lines-row .sub-add{height:40px;padding:0 12px;font-size:13px}
   #view-lines .lnc-copy-i{font-size:11px}
+  /* 뮤즈 #393: 복사 누르는 칸 40px (모양은 그대로, 위아래 투명 여백) */
+  #view-lines .lnc-phone{min-height:40px;padding:8px 4px;margin:-8px -4px}
+  /* 검색 글자 16px(아이폰 입력 확대 방지) — 안내 문구가 안 잘리게 정렬칸을 줄여 검색칸을 넓힘 */
+  #view-lines #ln-sort{max-width:86px}
 }
 @media (max-width:480px){
   #tabs #nav-lines-row .ln-n{font-size:11px}
