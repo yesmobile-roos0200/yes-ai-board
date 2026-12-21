@@ -1805,7 +1805,7 @@
       if(!booking || bookingUser!==uid) {
         if(booking){booking.destroy();root.replaceWith(root.cloneNode(false));booking=null;return loadPosts();}
         bookingUser=uid;
-        booking=window.createReservations({root,db,demo:DEMO,uid,esc,renderBody,today:todayKstYmd,day:kstYmd,local:kstInputValue,iso:kstInputToIso,ledger:AREA_EXTRA_LINK['고객예약'].href,toast});
+        booking=window.createReservations({root,db,demo:DEMO,uid,esc,renderBody,today:todayKstYmd,day:kstYmd,local:kstInputValue,iso:kstInputToIso,ledger:AREA_EXTRA_LINK['고객예약'].href,toast,toastUndo});
         $('#rc-classic').onclick=()=>{classic=true;state.page=1;buildTabs();loadPosts();};
       }
       buildTabs();
