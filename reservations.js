@@ -1,32 +1,47 @@
 // Customer reservations. Board posts and comments remain the source documents.
 window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, today, day, local, iso, ledger, toast, toastUndo}) {
   const $ = s => root.querySelector(s);
-  const stages=['상담중','견적안내','재연락','방문확정','입고대기','판매완료','보류','종료'];
+  const stages=['상담중','견적안내','재연락','방문확정','입고대기','판매완료','보류','장기보류','종료'];
   const table='board_reservations';
   const wide=matchMedia('(min-width:960px)');
-  let rows=[], sample=[], selected='', mode='전체', query='', stage='', month=today().slice(0,7), request=0, saving=false;
+  let rows=[], sample=[], selected='', mode='미처리', query='', stage='', month=today().slice(0,7), request=0, saving=false;
   // 사용자에게는 '개통 완료'·'조율중'·'처리 끝'으로 보여 주고 DB 값(stage '판매완료'·'보류'·'종료')은 그대로 둔다 — 기존 기록·전환율 유지.
-  const label=s=>s==='판매완료'?'개통 완료':s==='보류'?'조율중':s==='종료'?'처리 끝':s;
+  const label=s=>s==='판매완료'?'개통 완료':s==='보류'?'조율중':s==='장기보류'?'보류':s==='종료'?'처리 끝':s;
   const modeName={'판매':'개통','상담 모수':'상담','전환':'개통 완료'};
   const money=n=>n==null?'금액 미입력':Number(n).toLocaleString('ko-KR')+'원';
   const date=s=>s?String(s).slice(5).replace('-','/'):'';
   const days=s=>s?Math.round((Date.parse(today())-Date.parse(s))/86400000):0;
   const link=(url,label)=>`<a href="${e(url)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
-  const open=r=>r.stage && !['판매완료','종료'].includes(r.stage);
+  const open=r=>r.stage && !['판매완료','종료','장기보류'].includes(r.stage);
   const quote=r=>r.quoted || r.price!=null || r.terms || r.post?.category==='견적서'||/견적/.test(r.post?.title||'');
   const visit=r=>r.stage==='방문확정' && r.visit_at && day(r.visit_at)===today();
   const short=r=>r.customer || r.post?.title || '';
   const sale=r=>r.sold?.startsWith(month);
   const cohort=r=>r.started?.startsWith(month) && !!r.stage;
   const expired=r=>r.expires && r.expires<today();
+  // 기존 보류는 조율중이다. 게시글 자체의 완료 표시는 개통 실적으로 간주하지 않는다.
+  const legacy=r=>!r.report&&!r.stage&&r.post?.status==='완료';
+  const inbox=r=>!r.report&&!r.stage&&!legacy(r);
+  const badge=r=>legacy(r)?'기존 완료':label(r.stage)||(inbox(r)?'미처리':r.type);
+  const reviewable=r=>open(r)||r.stage==='판매완료';
+  const elapsed=r=>r.touched?'마지막 확인 '+(days(r.touched)>0?days(r.touched)+'일 전':'오늘'):'';
   function reminders(r) {
+    if(r.stage==='판매완료'){
+      if(r.callback)return r.callback<=today()?['개통 후 다시 보기']:[];
+      return days(r.touched||r.sold)>=30?['개통 후 다시 보기']:[];
+    }
+    if(r.stage==='보류'){
+      if(r.callback)return r.callback<=today()?['조율 확인']:[];
+      return days(r.touched)>=3?['조율 확인']:[];
+    }
+
     if(!open(r))return [];
     const list=[];
     if(r.callback && r.callback<=today()) list.push(r.callback===today()?'오늘 재연락':'재연락 기한 지남');
     if(r.stage==='방문확정' && Date.parse(r.visit_at)<Date.now()) list.push('방문 여부 확인');
     if(!r.callback && r.stage==='견적안내' && days(r.touched||r.quoted)>=2) list.push('견적 후 재연락');
     if(!r.callback && r.stage==='입고대기' && days(r.touched)>=7) list.push('재고 확인');
-    if(['상담중','보류'].includes(r.stage) && !r.callback && days(r.touched)>=14) list.push('상담 유지 확인');
+    if(r.stage==='상담중' && !r.callback && days(r.touched)>=14) list.push('상담 유지 확인');
     if(expired(r)) list.push('견적 재확인');
     return list;
   }
@@ -35,7 +50,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     const title=post?.title||'';
     r.report=record ? record.kind==='보고서' : /고객관리|종합보고|일일보고|\[정리\]|일일 마감/.test(title);
     r.type=r.report?'보고서':quote(r)?'견적서':/A\/S|AS접수|수리|액정|배터리|반품|교환/i.test(title+' '+(r.model||''))?'A/S·수리':r.stage||/개통|상담|신규|방문|예약|기변|가입|내방|번호이동/i.test(title)?'개통·상담':'기타';
-    r.text=[title,post?.content,r.customer,r.model,r.memo,r.terms,r.stage,label(r.stage)!==r.stage?label(r.stage):'',r.price,...comments.map(c=>c.content)].join(' ').toLowerCase();
+    r.text=[title,post?.content,r.customer,r.model,r.memo,r.terms,badge(r),r.price,...comments.map(c=>c.content)].join(' ').toLowerCase();
     return r;
   }
   async function all(make) {
@@ -77,49 +92,50 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     }
   }
   const checks={
-    '전체':()=>true,'남은 것':r=>!r.report&&(!r.stage||open(r)),'고객':r=>!r.report,'개통·상담':r=>r.type==='개통·상담','견적서':r=>!r.report&&quote(r),
+    '미처리':inbox,'조율중':open,'보류':r=>r.stage==='장기보류','개통완료':r=>r.stage==='판매완료',
+    '다시 보기':r=>reminders(r).length>0,'기존 완료':legacy,
+    '전체':()=>true,'남은 것':r=>inbox(r)||open(r),'고객':r=>!r.report,'개통·상담':r=>r.type==='개통·상담','견적서':r=>!r.report&&quote(r),
     'A/S·수리':r=>r.type==='A/S·수리','기타':r=>r.type==='기타','보고서':r=>r.report,
     '오늘 방문':visit,'재확인':r=>reminders(r).length,'견적 대기':r=>r.stage==='견적안내',
     '입고 대기':r=>r.stage==='입고대기','판매':sale,'상담 모수':cohort,'전환':r=>cohort(r)&&r.stage==='판매완료'
   };
   const count=k=>rows.filter(checks[k]).length;
-  const tab=(k,label=k)=>`<button class="${count(k)?'':'rc-zero'}" data-mode="${k}" aria-pressed="${k===mode}">${label} <b>${count(k)}</b></button>`;
+  const tab=(k,label=k)=>`<button class="${count(k)?'':'rc-zero'}" data-mode="${k}" aria-pressed="${!query.trim()&&k===mode}">${label} <b>${count(k)}</b></button>`;
   function render() {
-    $('#rc-stats').innerHTML=['오늘 방문','재확인','견적 대기','입고 대기','판매'].map(k=>tab(k,k==='판매'?Number(month.slice(5))+'월 개통':k)).join('');
-    $('#rc-tabs').innerHTML=['전체','남은 것','고객','개통·상담','견적서','A/S·수리','기타','보고서'].map(k=>tab(k)).join('');
-    $('#rc-onboard').hidden=rows.some(r=>r.stage);
+    const q=query.trim().toLowerCase();
+    $('#rc-stats').innerHTML=['미처리','조율중','보류','개통완료'].map(k=>tab(k)).join('');
+    $('#rc-review').innerHTML=tab('다시 보기');
+    $('#rc-extra').innerHTML=['오늘 방문','견적 대기','입고 대기','판매'].map(k=>tab(k,k==='판매'?Number(month.slice(5))+'월 개통':k)).join('');
+    $('#rc-tabs').innerHTML=['전체','고객','개통·상담','견적서','A/S·수리','기타','기존 완료','보고서'].map(k=>tab(k)).join('');
     const n=count('상담 모수'), wins=count('전환');
     $('#rc-rate').innerHTML=`<strong>상담 전환율 ${n?(100*wins/n).toFixed(1)+'%':'—'}</strong> ${tab('상담 모수','상담')} ${tab('전환','개통 완료')}`;
-    const q=query.trim().toLowerCase();
     const match=r=>!q||r.text.includes(q)||(/^\d{4,}$/.test(q)&&r.text.replace(/(\d)[ -](?=\d)/g,'$1').includes(q));
     const rank=r=>visit(r)?0:reminders(r).length?1:open(r)?2:r.report?5:r.stage?4:3;
     const recent=r=>r.touched||r.comments[0]?.created_at||r.post?.created_at||'';
-    // 남은 것: 다시 볼 날이 지났거나 오늘인 것 → 아직 안 누른 새 건(최근 순) → 나머지(다시 볼 날 가까운 순)
-    const left=r=>r.callback&&r.callback<=today()?0:!r.stage?1:2;
-    const soon=(a,b)=>mode!=='남은 것'?0:left(a)-left(b)||(left(a)===1?recent(b).localeCompare(recent(a)):(a.callback||'9999').localeCompare(b.callback||'9999'));
-    const list=rows.filter(r=>checks[mode](r)&&match(r)&&(mode!=='견적서'||!$('#rc-expired').checked||open(r)&&expired(r))&&(!stage||(stage==='미분류'?!r.stage&&!r.report:r.stage===stage)))
-      .sort((a,b)=> soon(a,b) || rank(a)-rank(b) || (visit(a)&&visit(b)?Date.parse(a.visit_at)-Date.parse(b.visit_at):0) || recent(b).localeCompare(recent(a)));
-    root.classList.toggle('rc-quotes',mode==='견적서');
+    const list=rows.filter(r=>q?!r.report&&match(r):checks[mode](r)&&(mode!=='견적서'||!$('#rc-expired').checked||open(r)&&expired(r))&&(!stage||(stage==='미분류'?inbox(r):r.stage===stage)))
+      .sort((a,b)=>mode==='다시 보기'? (a.callback||a.touched||'').localeCompare(b.callback||b.touched||'') :
+        rank(a)-rank(b)||(visit(a)&&visit(b)?Date.parse(a.visit_at)-Date.parse(b.visit_at):0)||recent(b).localeCompare(recent(a)));
+    root.classList.toggle('rc-quotes',!q&&mode==='견적서');
     if(!list.some(r=>r.key===selected)) selected=wide.matches&&list.length?list[0].key:'';
-    $('#rc-count').textContent=(modeName[mode]||mode)+' · '+list.length+'건';
-    $('#rc-reset').hidden=!q&&!stage&&mode==='전체';
+    $('#rc-count').textContent=(q?'전체 고객 검색':modeName[mode]||mode)+' · '+list.length+'건';
+    $('#rc-reset').hidden=!q&&!stage&&mode==='미처리';
     $('#rc-list').innerHTML=list.map(r=>{
       const alerts=reminders(r);
-      const info=[r.model,r.stage==='방문확정'?local(r.visit_at).replace('T',' '):'',open(r)&&r.callback?'재연락 '+date(r.callback):'',r.memo||(r.post?.title!==short(r)&&r.post?.title)||'',r.comments[0]?.content ? '최근 댓글 · '+r.comments[0].content : ''].filter(Boolean);
+      const info=[r.model,r.stage==='방문확정'?local(r.visit_at).replace('T',' '):'',reviewable(r)&&r.callback?'다시 보기 '+date(r.callback):'',r.memo||(r.post?.title!==short(r)&&r.post?.title)||'',r.comments[0]?.content ? '최근 댓글 · '+r.comments[0].content : ''].filter(Boolean);
       const amount=!r.report&&quote(r)?(r.price!=null?money(r.price):'금액 미입력'):'';
       return `<article class="rc-row"><button class="rc-card" data-card="${r.key}" aria-expanded="${selected===r.key}">
-        <span class="rc-line"><strong>${e(short(r))}</strong><em class="${r.sold?'sold':alerts.length?'alert':r.stage?'active':''}">${e(label(r.stage)||r.type)}</em></span>
+        <span class="rc-line"><strong>${e(short(r))}</strong><em class="${r.sold?'sold':alerts.length?'alert':r.stage?'active':''}">${e(badge(r))}</em></span>
         ${info.length?'<span class="rc-preview">'+e(info.join(' · ').slice(0,160))+'</span>':''}
         ${amount?'<span class="rc-quote">'+e(amount)+' · '+(r.quoted?date(r.quoted)+' 안내 · '+days(r.quoted)+'일 경과':'안내일 미입력')+'</span>':''}
-        <span class="rc-meta">${e(alerts.join(' · ')|| (r.report?'보고서':r.stage?r.type:'상태 미등록'))} <small>${r.comments.length?'댓글 '+r.comments.length+' · ':''}${r.post?e(r.post.author)+' · '+e(date(day(r.post.created_at)))+' 올림':e(date(recent(r).slice(0,10)))}</small></span>
+        <span class="rc-meta">${e([...alerts,elapsed(r)].filter(Boolean).join(' · ')||r.type)} <small>${r.comments.length?'댓글 '+r.comments.length+' · ':''}${r.post?e(r.post.author)+' · '+e(date(day(r.post.created_at)))+' 올림':e(date(recent(r).slice(0,10)))}</small></span>
       </button>${!wide.matches&&selected===r.key?detail(r):''}</article>`;
-    }).join('')||'<p class="rc-empty">조건에 맞는 기록이 없어요.</p>';
+    }).join('')||'<p class="rc-empty">'+(!q&&!stage&&mode==='미처리'?'모든 상담을 확인했어요.':'조건에 맞는 기록이 없어요.')+'</p>';
     $('#rc-side').innerHTML=wide.matches&&selected?detail(list.find(r=>r.key===selected)):'';
     $('#rc-side').scrollTop=0;
   }
   function detail(r) {
     const post=r.post;
-    return `<section class="rc-detail"><div class="rc-line"><b>${e(label(r.stage)||r.type)}</b>${post?'<a href="#/p/'+post.id+'">원문 · 댓글 쓰기 ↗</a>':''}</div>
+    return `<section class="rc-detail"><div class="rc-line"><b>${e(badge(r))}</b>${post?'<a href="#/p/'+post.id+'">원문 · 댓글 쓰기 ↗</a>':''}</div>
       <h3>${e(short(r))}</h3>
       ${post?'<p class="rc-by">'+e(post.author)+' · '+e(local(post.created_at).replace('T',' ').slice(5).replace('-','/'))+' 올림</p>':''}
       ${r.report?'':actions(r)}
@@ -127,7 +143,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       ${r.stage?'<p>상담 시작 '+e(r.started)+' · 최근 확인 '+e(r.touched)+'</p>':''}
       ${r.sold?'<p>개통일 '+e(r.sold)+'</p>':''}
       ${visit(r)||r.stage==='방문확정'?'<p>방문 '+e(local(r.visit_at).replace('T',' '))+'</p>':''}
-      ${open(r)&&r.callback?'<p>재연락 '+e(r.callback)+'</p>':''}
+      ${reviewable(r)&&r.callback?'<p>다시 보기 '+e(r.callback)+'</p>':''}
       ${r.memo?'<div class="rc-note">'+e(r.memo)+'</div>':''}
       ${r.notion_id?link('https://www.notion.so/'+r.notion_id,'노션 고객 원본'):''}
       ${reminders(r).length?'<p class="rc-alert">'+e(reminders(r).join(' · '))+'</p>':''}
@@ -137,29 +153,27 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       <button type="button" class="rc-more" data-edit="${r.key}">${r.report?'분류 변경':'세부 수정 (방문·재연락·견적·노션) ›'}</button>
     </section>`;
   }
-  // 처리 끝(내부 키 '확인') · 조율중(내부 키 '보류') · 개통완료(내부 키 '완료') 세 버튼으로 상태를 바로 바꾼다. DB stage 값은 그대로 쓴다:
-  // 처리 끝 → '종료'( 개통 안 함·견적 폐기 등, 더 볼 필요 없음)
-  // 조율중 → '보류'(다시 볼 날 = callback, 고르면 그날 '오늘 재연락'), 개통완료 → '판매완료'(개통일=오늘). 세 버튼은 누른 뒤 몇 초 동안 토스트의 '되돌리기'로 바로 전 상태로 돌린다.
-  // '남은 것' 탭은 달과 상관없이 아직 안 누른 새 건 + 조율중(+예전 진행 상태) 전부. 나중에 개통완료를 누르면 그날이 개통일이라 그 달 개통으로 잡힌다.
-  const quick=r=>r.stage==='판매완료'?'완료':r.stage==='보류'?'보류':r.stage==='종료'?'확인':'';
+  const quick=r=>r.stage==='판매완료'?'완료':r.stage==='장기보류'?'보류':r.stage==='보류'?'조율중':'';
   function actions(r) {
-    const on=quick(r);
-    const btn=(k,cls)=>`<button type="button" class="${cls}" data-quick="${k}" data-key="${r.key}" aria-pressed="${on===k}">${on===k?'✓ ':''}${k==='완료'?'개통완료':k==='보류'?'조율중':'처리 끝'}</button>`;
-    return `<div class="rc-quick">${btn('확인','q-check')}${btn('보류','q-hold')}${btn('완료','q-done')}</div>`+
-      (r.stage==='판매완료'?`<form class="rc-done" data-done="${r.key}" autocomplete="off"><input name="note" maxlength="200" enterkeyhint="done" aria-label="개통 메모 (선택)" placeholder="개통 메모 (선택) · 예: 번이 · 요금제 6개월"><button>메모 저장</button></form>`:'')+
-      (r.stage==='보류'?`<form class="rc-done rc-hold" data-done="${r.key}" autocomplete="off"><input name="note" maxlength="200" enterkeyhint="done" aria-label="조율 메모 (선택)" placeholder="조율 메모 (선택) · 예: 가격 다시 연락"><button>메모 저장</button>
-        <div class="rc-again"><span>다시 볼 날${r.callback?' <b>'+e(date(r.callback))+'</b>':''}</span>${[['내일',1],['3일 뒤',3],['1주 뒤',7],['1달 뒤','m']].map(([t,n])=>`<button type="button" data-again="${n}" data-key="${r.key}" aria-pressed="${r.callback===after(n)}">${r.callback===after(n)?'✓ ':''}${t}</button>`).join('')}</div></form>`:'');
+    const btn=(k,cls)=>`<button type="button" class="${cls}" data-quick="${k}" data-key="${r.key}" aria-pressed="${quick(r)===k}">${quick(r)===k?'✓ ':''}${k==='완료'?'개통완료':k}</button>`;
+    return `<form class="rc-done rc-hold" data-done="${r.key}" autocomplete="off">
+      <input name="note" maxlength="200" aria-label="상담 메모" placeholder="메모 (선택) · 상태와 함께 저장">
+      ${r.stage?'<button>메모 저장</button>':''}
+      <div class="rc-quick">${btn('조율중','q-hold')}${btn('보류','q-check')}${btn('완료','q-done')}</div>
+      ${reviewable(r)?`<div class="rc-again"><span>${e(elapsed(r))} · 다시 볼 날 ${r.callback?e(date(r.callback)):'자동'}</span>
+      <button type="button" data-again="seen" data-key="${r.key}">확인했음</button>
+      ${[['내일',1],['3일 뒤',3],['1주 뒤',7],['1달 뒤','m']].map(([t,n])=>`<button type="button" data-again="${n}" data-key="${r.key}" aria-pressed="${r.callback===after(n)}">${t}</button>`).join('')}</div>`:''}</form>`;
   }
   function after(n) {
     const d=new Date(today()+'T00:00:00Z');
-    if(n==='m')d.setUTCMonth(d.getUTCMonth()+1); else d.setUTCDate(d.getUTCDate()+Number(n));
+    if(n==='m'){const num=d.getUTCDate();d.setUTCMonth(d.getUTCMonth()+2,0);d.setUTCDate(Math.min(num,d.getUTCDate()));} else d.setUTCDate(d.getUTCDate()+Number(n));
     return d.toISOString().slice(0,10);
   }
   function plainRecord(r, patch) {
     const now=today();
     if(r.id)return patch;
     const started=r.started||(r.post?day(r.post.created_at):now);
-    return {...patch,post_id:r.post?.id||null,kind:'상담',notion_id:null,customer:(r.customer||(r.post?.title||'').trim()||'고객').slice(0,80),model:'',memo:'',terms:'',started:started>now?now:started};
+    return {...patch,post_id:r.post?.id||null,kind:'상담',notion_id:null,customer:(r.customer||(r.post?.title||'').trim()||'고객').slice(0,80),model:'',memo:patch.memo||'',terms:'',started:started>now?now:started};
   }
   async function save(r, patch, msg, undoable) {
     if(saving||!r||r.report)return;
@@ -182,16 +196,16 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       selected=r.key;
       await refresh();
       const text=(demo?'체험 화면에만 반영했어요. ':'')+msg;
-      if(undoable&&toastUndo) toastUndo(text,()=>undo(r.key,id,prev),8000); else toast(text);
+      if(undoable&&toastUndo) toastUndo(text,()=>undo(r.key,id,prev,rec.revision),8000); else toast(text);
     } catch(err) {
       toast(['23505','PGRST116'].includes(err.code)?'다른 변경이 있어. 새로고침 후 다시 눌러 줘.':'저장하지 못했어. 접근 권한을 확인해 줘.');
       render();
     } finally {saving=false;}
   }
   // 바로 전 상태로 되돌리기: 기록이 없던 글이면 새로 만든 기록을 지우고, 있던 기록이면 상태·날짜·메모를 되돌린다.
-  async function undo(key, id, prev) {
+  async function undo(key, id, prev, revision) {
     const cur=rows.find(x=>x.key===key);
-    if(!cur||cur.id!==id)throw new Error('이미 바뀐 기록이야. 새로고침 후 확인해 줘.');
+    if(!cur||cur.id!==id||cur.revision!==revision)throw new Error('이미 바뀐 기록이야. 새로고침 후 확인해 줘.');
     if(demo) {
       sample=sample.filter(x=>x.id!==id).concat(prev?[{...sample.find(x=>x.id===id),...prev}]:[]);
     } else {
@@ -202,21 +216,34 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     selected=key;
     await refresh();
   }
-  function setQuick(r, k) {
-    if(!r||quick(r)===k)return;
-    const now=today();
-    const stage=k==='완료'?'판매완료':k==='보류'?'보류':'종료';
-    save(r,{stage,touched:now,sold:stage==='판매완료'?now:null},k==='완료'?'개통완료로 저장했어요.':k==='보류'?'조율중으로 바꿨어요.':'처리 끝으로 넘겼어요.',true);
+  function withNote(r,note,state){
+    if(!note)return r.memo||'';
+    const value=[`[${state} ${date(today())}] ${note}`,r.memo||''].filter(Boolean).join('\n');
+    if(value.length<=1000)return value;
+    toast('메모가 1,000자를 넘어요. 기존 기록은 유지했어요. 댓글에 남겨 주세요.');
+    return null;
   }
-  const withNote=(r,note)=>note?[`[${r.stage==='보류'?'조율':'개통'} ${date(today())}] ${note}`,r.memo||''].filter(Boolean).join('\n').slice(0,1000):r.memo||'';
-  function saveNote(r, note) {
-    if(!note)return;
-    save(r,{memo:withNote(r,note),touched:today()},'메모를 저장했어요.');
+  function setQuick(r,k,note){
+    if(!r)return;
+    if(quick(r)===k)return saveNote(r,note);
+    const stage=({'완료':'판매완료','조율중':'보류','보류':'장기보류'})[k];
+    const memo=withNote(r,note,label(stage));
+    if(!stage||memo===null)return;
+    save(r,{stage,memo,touched:today(),sold:k==='완료'?today():null,callback:null},label(stage)+' 상태로 저장했어요.',true);
   }
-  function saveAgain(r, n, note) {
-    if(!r||r.stage!=='보류')return;
-    const to=after(n), off=r.callback===to;
-    save(r,{callback:off?null:to,memo:withNote(r,note),touched:today()},off?'다시 볼 날을 지웠어요.':'다시 볼 날 '+date(to)+'로 저장했어요.');
+  function saveNote(r,note){
+    if(!r||!note)return;
+    if(!r.stage)return toast('상태를 선택하면 메모도 함께 저장돼요.');
+    const memo=withNote(r,note,label(r.stage));
+    if(memo!==null)save(r,{memo,touched:today()},'메모를 저장했어요.');
+  }
+  function saveAgain(r,n,note){
+    if(!r||!reviewable(r))return;
+    const memo=withNote(r,note,label(r.stage));
+    if(memo===null)return;
+    const to=n==='seen'?null:after(n);
+    const callback=r.stage==='재연락'&&!to?after(3):to;
+    save(r,{callback,memo,touched:today()},callback?'다시 보기 '+date(callback)+'로 저장했어요.':'확인일을 갱신했어요.',true);
   }
   const options=(a,v)=>a.map(x=>`<option value="${x}" ${v===x?'selected':''}>${label(x)}</option>`).join('');
   const uuid=()=>crypto.randomUUID();
@@ -252,7 +279,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
           <div class="rc-grid">${field('안내 금액 (원)','price','number',r.price??'','min="0" max="999999999"')}${field('안내일','quoted','date',r.quoted||'','max="'+now+'"')}${field('유효기간 종료일','expires','date')}</div>
           <label>당시 정책 · 요금제 · 유지 조건<textarea name="terms" maxlength="1000" rows="2">${e(r.terms)}</textarea></label>
         </details>
-        <small>상태 변경 시 최근 확인일을 오늘로 맞춰. 방문·재연락은 이 화면에서만 표시돼. 당일 알림이 필요하면 후속관리에서 등록해.</small>
+        <small>상태 변경 시 최근 확인일을 오늘로 맞춰. 다시 볼 날짜는 재연락일로 지정해. 보류·처리 끝은 알림이 없어.</small>
       </fieldset>
       <div role="alert" class="rc-alert"></div>
       <footer><button type="button" id="rc-cancel">취소</button><button class="rc-primary">저장</button></footer></form>`;
@@ -270,6 +297,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     el.kind?.addEventListener('change',update);
     el.stage.onchange=()=>{
       el.touched.value=now;
+      if(['판매완료','장기보류','종료'].includes(el.stage.value))el.callback.value='';
       if(el.stage.value==='견적안내'&&!el.quoted.value)el.quoted.value=now;
       update();
     };
@@ -311,7 +339,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
         dlg.close();
         selected=r.post?'p'+r.post.id:'r'+saved.id;
         reset();
-        mode=report?'보고서':'고객';
+        mode=report?'보고서':rec.stage==='장기보류'?'보류':rec.stage==='판매완료'?'개통완료':rec.stage==='종료'?'고객':'조율중';
         await refresh();
         root.querySelector('[aria-expanded=true].rc-card')?.scrollIntoView({block:'nearest'});
         toast(demo?'체험 화면에만 반영했어요.':'저장했어요.');
@@ -321,30 +349,32 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     };
   }
   function reset() {
-    mode='전체';query='';stage='';
+    mode='미처리';query='';stage='';
     $('#rc-expired').checked=false;$('#rc-q').value='';$('#rc-stage').value='';
   }
   root.innerHTML=`
     <div class="rc-line rc-head"><h2>고객예약</h2><div>${demo?'':link(ledger,'고객장부')} <button id="rc-new" class="rc-primary">+ 노션 연결</button></div></div>
     <div id="rc-warn" role="alert" hidden></div>
-    <div id="rc-onboard" hidden>카드를 열고 처리 끝·조율중·개통완료 중 하나를 누르면 현황에 반영돼. 게시글이 없는 건은 ‘+ 노션 연결’로 고객 페이지를 연결해.</div>
     <div id="rc-stats"></div>
-    <div class="rc-line rc-analysis"><input aria-label="성과 기준월" type="month" value="${month}" id="rc-month"><div id="rc-rate"></div></div>
-    <details class="rc-help"><summary>집계 기준 · 재확인 안내</summary>
-    상태를 등록한 개별 상담만 집계해. 전환율은 선택한 달에 시작한 상담 중 현재 개통 완료인 비율이고, 개통 건수는 개통일 기준이야. 카드를 열고 처리 끝·조율중·개통완료 중 하나를 누르면 바로 저장돼(지금 상태엔 ✓). 잘못 눌렀으면 아래 뜨는 ‘되돌리기’를 몇 초 안에 눌러. 처리 끝은 개통 안 함·견적 폐기 등이라 더 안 떠. 개통완료는 오늘을 개통일로 넣고, 조율중은 다시 볼 날(내일·3일·1주·1달 뒤)을 고르면 그날 ‘오늘 재연락’으로 떠. 메모는 둘 다 선택이야. ‘남은 것’ 탭은 달과 상관없이 아직 아무 버튼도 안 누른 새 건과 조율중을 전부 보여 줘(다시 볼 날 된 것 → 새 건 → 나머지 순). 처리 끝·개통완료를 누르면 빠져. 방문·재연락·견적은 맨 아래 ‘세부 수정’에서 넣어. 오늘 방문은 여기서 방문확정한 건이야. 후속관리 일정은 별도로 확인해.<br>
-    재연락일이 되거나 방문 시간이 지나면 표시해. 최근 확인 후 견적 2일, 입고 7일, 상담중·조율중 14일이 지나거나 견적이 만료된 건도 보여 줘. 직접 지정한 재연락일은 견적·입고·상담 경과일보다 우선해. 자동 발송은 없어.</details>
-    <div class="rc-tools"><input id="rc-q" type="search" aria-label="고객 검색" placeholder="고객 · 기종 · 견적 · 댓글 검색"><select id="rc-stage" aria-label="상담 상태"><option value="">상태 전체</option>${options([...stages,'미분류'])}</select></div>
-    <div id="rc-tabs"></div>
+    <div class="rc-tools"><input id="rc-q" type="search" aria-label="전체 고객 검색" placeholder="전체 고객 · 기종 · 견적 · 댓글 검색"><div id="rc-review"></div></div>
+    <details id="rc-details"><summary>상세 분류 · 방문 · 월간 통계</summary>
+      <div id="rc-tabs"></div>
+      <select id="rc-stage" aria-label="상담 상태"><option value="">상태 전체</option>${options([...stages,'미분류'])}</select>
+      <div id="rc-extra"></div>
+      <div class="rc-line rc-analysis"><input aria-label="성과 기준월" type="month" value="${month}" id="rc-month"><div id="rc-rate"></div></div>
+      <p class="rc-help">조율중에는 상담·견적·입고 대기와 방문 예정도 포함돼요. 조율중으로 지정한 건은 3일, 개통완료는 30일 후 다시 보기에 표시돼요. 직접 정한 날짜가 우선이에요. 보류는 자동 표시하지 않아요. 별도 알림은 발송하지 않아요.</p>
+      <p class="rc-help">기존 완료는 게시글만 완료된 건이에요. 월 개통은 개통일, 상담 전환율은 해당 월에 시작한 상담 기준이에요.</p>
+    </details>
     <div class="rc-quote-tools"><label><input type="checkbox" id="rc-expired"> 유효기간 지난 진행 견적만 보기</label></div>
-    <div class="rc-line rc-controls"><b id="rc-count" aria-live="polite"></b><button id="rc-reset" hidden>전체 보기</button><button id="rc-refresh">새로고침</button><button id="rc-classic">기존 목록</button></div>
+    <div class="rc-line rc-controls"><b id="rc-count" aria-live="polite"></b><button id="rc-reset" hidden>미처리로</button><button id="rc-refresh">새로고침</button><button id="rc-classic">기존 목록</button></div>
     <div class="rc-work"><div id="rc-list"></div><aside id="rc-side"></aside></div><dialog aria-label="상담 정보 관리"></dialog>`;
   const measure=()=>root.style.setProperty('--rc-top',document.querySelector('.topbar').offsetHeight+'px');
   const observer=new ResizeObserver(measure); observer.observe(document.querySelector('.topbar'));
   measure();
   $('dialog').oncancel=ev=>{if(saving)ev.preventDefault();};
-  $('#rc-q').oninput=ev=>{query=ev.target.value;render();if(query&&$('.rc-tools').getBoundingClientRect().top<=document.querySelector('.topbar').offsetHeight+1)$('#rc-tabs').scrollIntoView();};
+  $('#rc-q').oninput=ev=>{query=ev.target.value;render();if($('.rc-tools').getBoundingClientRect().top<=document.querySelector('.topbar').offsetHeight+1)$('#rc-details').scrollIntoView();};
   $('#rc-expired').onchange=render;
-  $('#rc-stage').onchange=ev=>{stage=ev.target.value;render();};
+  $('#rc-stage').onchange=ev=>{query=$('#rc-q').value='';stage=ev.target.value;mode='고객';render();};
   $('#rc-month').onchange=ev=>{month=ev.target.value||today().slice(0,7);ev.target.value=month;render();};
   $('#rc-reset').onclick=()=>{reset();render();};
   $('#rc-new').onclick=()=>edit();
@@ -354,7 +384,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     if(!b)return;
     const d=b.dataset;
     if(d.mode){
-      if(b.closest('#rc-stats,#rc-rate'))reset();
+      reset();if(b.closest('#rc-stats,#rc-review'))$('#rc-details').open=false;
       mode=d.mode;
       $('#rc-expired').checked=false;
       if(mode==='보고서')stage=$('#rc-stage').value='';
@@ -363,7 +393,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       if (tab) $('#rc-tabs').scrollLeft+=tab.getBoundingClientRect().left-$('#rc-tabs').getBoundingClientRect().left-10;
     }
     if(d.edit)edit(rows.find(r=>r.key===d.edit));
-    if(d.quick)setQuick(rows.find(r=>r.key===d.key),d.quick);
+    if(d.quick)setQuick(rows.find(r=>r.key===d.key),d.quick,b.closest('form').elements.note.value.trim());
     if(d.again)saveAgain(rows.find(r=>r.key===d.key),d.again,b.closest('form')?.elements.note.value.trim()||'');
     if(d.card){
       selected=selected===d.card&&!wide.matches?'':d.card;
@@ -385,5 +415,5 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
   }
   document.addEventListener('visibilitychange',refreshDates);
   const timer=setInterval(()=>{if(!root.isConnected)clearInterval(timer);else refreshDates();},60000);
-  return {destroy(){request++;observer.disconnect();wide.removeEventListener('change',refreshDates);clearInterval(timer);document.removeEventListener('visibilitychange',refreshDates);},async show(sub){reset();mode=checks[sub]?sub:'전체';await refresh();},refresh};
+  return {destroy(){request++;observer.disconnect();wide.removeEventListener('change',refreshDates);clearInterval(timer);document.removeEventListener('visibilitychange',refreshDates);},async show(sub){reset();selected='';$('#rc-details').open=false;if(sub&&sub!=='전체'&&checks[sub])mode=sub;render();await refresh();},refresh};
 };

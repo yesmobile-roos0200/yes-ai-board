@@ -3179,3 +3179,38 @@ summary.arch-month:hover{color:var(--ink)}
   #tabs #nav-lines-row .ln-n{font-size:11px}
   #tabs #nav-lines-row .sub-add{height:40px;padding:0 10px;font-size:12.6px}
 }
+
+/* 고객예약 · 미처리함과 상태별 조회 */
+#rc-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+#reservations #rc-stats button{font-size:14px;padding:9px 2px;border-radius:12px}
+#rc-stats button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #1783cd}
+#rc-review button{height:44px;font-size:14px;white-space:nowrap}
+#rc-review b{color:#a24100;margin-left:3px}
+#rc-details{scroll-margin-top:calc(var(--rc-top) + 62px);color:#526782}
+#rc-details summary{padding:8px 0;font-size:13px}
+#rc-extra{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#rc-extra button{font-size:13px}
+#reservations .rc-done{margin:10px 0 12px}
+#reservations .rc-quick{flex-basis:100%;margin:3px 0;grid-template-columns:repeat(3,minmax(0,1fr))}
+#reservations .rc-quick button{padding:4px;font-size:16px}
+#reservations .rc-done input{min-width:0;font-size:14px}
+#reservations .rc-again button{height:44px}
+#reservations .rc-meta{flex-wrap:wrap}
+#reservations .rc-empty{text-align:center;color:#526782;margin:0}
+.rc-work:has(.rc-empty){grid-template-columns:1fr}
+@media(max-width:600px){
+  #reservations .rc-done{padding:0}
+  #reservations .rc-quick button{font-size:14px}
+  #reservations #rc-stats button{font-size:13px}
+  #reservations .rc-done input{font-size:16px}
+  #reservations .rc-done input::placeholder{font-size:12px}
+  #rc-review button{padding:6px 9px}
+}
+@media(max-width:600px){
+  body:has(#view-list.rc-on:not([hidden])) #toast:has(.toast-undo):not([hidden]){
+    width:calc(100% - 20px);max-width:420px;display:flex;align-items:center;justify-content:space-between;
+    padding:6px 10px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:13px;text-align:left;box-sizing:border-box
+  }
+  body:has(#view-list.rc-on:not([hidden])) .toast-undo{flex:none;padding:0 10px}
+  #reservations{padding-bottom:86px}
+}
