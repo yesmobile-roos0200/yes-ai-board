@@ -3214,3 +3214,22 @@ summary.arch-month:hover{color:var(--ink)}
   body:has(#view-list.rc-on:not([hidden])) .toast-undo{flex:none;padding:0 10px}
   #reservations{padding-bottom:86px}
 }
+
+/* 고객예약 상세 · 견적, 이력, 메모, 상태 선택 */
+.rc-detail .rc-sheet{margin:12px 0 16px;padding:15px;background:#f0f6ff;border:1px solid #cfdef4;border-radius:12px}
+.rc-sheet>.rc-line{color:#11497d;font-size:16px}
+.rc-sheet>.rc-line strong{font-size:21px;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.rc-sheet .post-body{margin-top:10px}
+.rc-detail .rc-record{padding:12px;border-left:3px solid #9cbad8;background:#f6f8fb}
+.rc-detail .rc-by{margin:12px 0;color:#627188}
+#reservations .rc-detail .rc-quick{
+  position:sticky;bottom:0;z-index:4;background:white;margin:0 -4px -8px;
+  padding:10px 4px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #dce5ef;
+  box-shadow:0 -8px 10px -10px #17375c55
+}
+#reservations .rc-detail :is(input,a,.rc-more,.rc-again button){scroll-margin-bottom:94px}
+#reservations .rc-detail .rc-again{margin-bottom:8px}
+@media(max-width:959px){
+  #reservations .rc-detail .rc-quick{margin-inline:-10px;padding-inline:10px}
+  .rc-detail .rc-sheet{padding:12px}
+}

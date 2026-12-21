@@ -133,36 +133,70 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     $('#rc-side').innerHTML=wide.matches&&selected?detail(list.find(r=>r.key===selected)):'';
     $('#rc-side').scrollTop=0;
   }
+  // 제목이나 본문에 명시된 견적만 분리한다. 금액은 임의로 계산하지 않는다.
+  function splitDetail(r) {
+    const body=(r.post?.content||'').trim();
+    if(r.report||!body)return {sheet:'',body};
+    const lines=body.split(/\r?\n/);
+    const quoteTitle=/^\s*(?:#{1,6}\s*)?(?:\*\*|\[|■\s*)?(?:고객\s*)?견적서(?:\*\*|\])?(?=\s|$|[:：·])/;
+    const start=lines.findIndex(line=>quoteTitle.test(line));
+    if(start>=0){
+      const level=lines[start].trim().match(/^#+/)?.[0].length||6;
+      let end=start+1;
+      for(;end<lines.length;end++){
+        const next=lines[end].trim(), heading=next.match(/^(#+)\s/);
+        if((heading&&heading[1].length<=level)||/^---+$/.test(next)||/^(?:\*\*|\[|■\s*)?(?:상담\s*(?:이력|내용|기록)|요청사항|특이사항|기타 내용|메모|후속관리|원본 링크)(?:$|[\]*:： ])/.test(next))break;
+      }
+      const headingOnly=!lines[start].replace(quoteTitle,'').replace(/[:：*]/g,'').trim();
+      const sheet=lines.slice(headingOnly?start+1:start,end).join('\n').trim();
+      if(sheet){
+        return {sheet,body:[...lines.slice(0,start),...lines.slice(end)].join('\n').trim()};
+      }
+    }
+    return r.post.category==='견적서'||/견적/.test(r.post.title||'')?{sheet:body,body:''}:{sheet:'',body};
+  }
   function detail(r) {
-    const post=r.post;
-    return `<section class="rc-detail"><div class="rc-line"><b>${e(badge(r))}</b>${post?'<a href="#/p/'+post.id+'">원문 · 댓글 쓰기 ↗</a>':''}</div>
+    const post=r.post, {sheet,body}=splitDetail(r);
+    const showQuote=!r.report&&(sheet||r.price!=null||r.terms||r.quoted||r.expires);
+    const dates=[r.quoted&&'안내 '+r.quoted,r.expires&&'유효기간 '+r.expires].filter(Boolean).join(' · ');
+    const history=r.comments.map(c=>`<div class="rc-comment"><b>${e(c.author)} · ${e(local(c.created_at).replace('T',' '))}</b><div class="rc-note">${e(c.content)}</div></div>`).join('');
+    return `<section class="rc-detail">
+      <div class="rc-line"><b>${e(badge(r))}</b>${post?'<a href="#/p/'+post.id+'">원문 · 댓글 쓰기 ↗</a>':''}</div>
       <h3>${e(short(r))}</h3>
-      ${post?'<p class="rc-by">'+e(post.author)+' · '+e(local(post.created_at).replace('T',' ').slice(5).replace('-','/'))+' 올림</p>':''}
-      ${r.report?'':actions(r)}
       ${r.model?'<p>'+e(r.model)+'</p>':''}
+      ${showQuote?`<section class="rc-sheet">
+        <div class="rc-line"><b>고객 견적서</b>${r.price!=null?'<strong>'+e(money(r.price))+'</strong>':''}</div>
+        ${dates?'<p>'+e(dates)+'</p>':''}
+        ${expired(r)?'<strong class="rc-alert">유효기간 경과 · 정책 재확인</strong>':''}
+        ${r.terms?'<div class="rc-note">'+e(r.terms)+'</div>':''}
+        ${sheet?'<div class="post-body">'+renderBody(sheet)+'</div>':''}
+      </section>`:''}
+      ${history||r.memo?'<h4>'+(r.report?'댓글':'상담 이력')+'</h4>':''}
+      ${history}
+      ${r.memo?'<div class="rc-note rc-record"><b>메모</b><br>'+e(r.memo)+'</div>':''}
+      ${body?'<h4>'+(r.report?'보고서':showQuote?'기타 내용':'상담 내용')+'</h4><div class="post-body">'+renderBody(body)+'</div>':''}
+      ${post?'<p class="rc-by">'+e(post.author)+' · '+e(local(post.created_at).replace('T',' '))+' 올림</p>':''}
       ${r.stage?'<p>상담 시작 '+e(r.started)+' · 최근 확인 '+e(r.touched)+'</p>':''}
       ${r.sold?'<p>개통일 '+e(r.sold)+'</p>':''}
-      ${visit(r)||r.stage==='방문확정'?'<p>방문 '+e(local(r.visit_at).replace('T',' '))+'</p>':''}
+      ${r.stage==='방문확정'?'<p>방문 '+e(local(r.visit_at).replace('T',' '))+'</p>':''}
       ${reviewable(r)&&r.callback?'<p>다시 보기 '+e(r.callback)+'</p>':''}
-      ${r.memo?'<div class="rc-note">'+e(r.memo)+'</div>':''}
       ${r.notion_id?link('https://www.notion.so/'+r.notion_id,'노션 고객 원본'):''}
       ${reminders(r).length?'<p class="rc-alert">'+e(reminders(r).join(' · '))+'</p>':''}
-      ${quote(r)&&!r.report?`<div class="rc-box"><b>견적 · ${money(r.price)}</b><p>안내 ${e(r.quoted||'미입력')} · 유효기간 ${e(r.expires||'미입력')}</p><div class="rc-note">${e(r.terms||'원문에서 조건 확인')}</div>${expired(r)?'<strong class="rc-alert">유효기간 경과 · 정책 재확인</strong>':''}</div>`:''}
-      ${r.comments.length?'<h4>상담 댓글 · 최신순</h4>'+r.comments.map(c=>'<div class="rc-comment"><b>'+e(c.author)+' · '+e(local(c.created_at).replace('T',' '))+'</b><div class="rc-note">'+e(c.content)+'</div></div>').join(''):''}
-      ${post?'<h4>게시글 · '+e(post.author)+' · '+e(day(post.created_at))+'</h4><div class="post-body">'+renderBody(post.content)+'</div>':''}
       <button type="button" class="rc-more" data-edit="${r.key}">${r.report?'분류 변경':'세부 수정 (방문·재연락·견적·노션) ›'}</button>
+      ${r.report?'':actions(r)}
     </section>`;
   }
   const quick=r=>r.stage==='판매완료'?'완료':r.stage==='장기보류'?'보류':r.stage==='보류'?'조율중':'';
   function actions(r) {
     const btn=(k,cls)=>`<button type="button" class="${cls}" data-quick="${k}" data-key="${r.key}" aria-pressed="${quick(r)===k}">${quick(r)===k?'✓ ':''}${k==='완료'?'개통완료':k}</button>`;
     return `<form class="rc-done rc-hold" data-done="${r.key}" autocomplete="off">
-      <input name="note" maxlength="200" aria-label="상담 메모" placeholder="메모 (선택) · 상태와 함께 저장">
-      ${r.stage?'<button>메모 저장</button>':''}
-      <div class="rc-quick">${btn('조율중','q-hold')}${btn('보류','q-check')}${btn('완료','q-done')}</div>
       ${reviewable(r)?`<div class="rc-again"><span>${e(elapsed(r))} · 다시 볼 날 ${r.callback?e(date(r.callback)):'자동'}</span>
       <button type="button" data-again="seen" data-key="${r.key}">확인했음</button>
-      ${[['내일',1],['3일 뒤',3],['1주 뒤',7],['1달 뒤','m']].map(([t,n])=>`<button type="button" data-again="${n}" data-key="${r.key}" aria-pressed="${r.callback===after(n)}">${t}</button>`).join('')}</div>`:''}</form>`;
+      ${[['내일',1],['3일 뒤',3],['1주 뒤',7],['1달 뒤','m']].map(([t,n])=>`<button type="button" data-again="${n}" data-key="${r.key}" aria-pressed="${r.callback===after(n)}">${t}</button>`).join('')}</div>`:''}
+      <input name="note" maxlength="200" aria-label="상담 메모" placeholder="메모 (선택) · 상태와 함께 저장">
+      ${r.stage?'<button>메모 저장</button>':''}
+    </form>
+      <div class="rc-quick">${btn('조율중','q-hold')}${btn('보류','q-check')}${btn('완료','q-done')}</div>`;
   }
   function after(n) {
     const d=new Date(today()+'T00:00:00Z');
@@ -393,7 +427,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       if (tab) $('#rc-tabs').scrollLeft+=tab.getBoundingClientRect().left-$('#rc-tabs').getBoundingClientRect().left-10;
     }
     if(d.edit)edit(rows.find(r=>r.key===d.edit));
-    if(d.quick)setQuick(rows.find(r=>r.key===d.key),d.quick,b.closest('form').elements.note.value.trim());
+    if(d.quick)setQuick(rows.find(r=>r.key===d.key),d.quick,b.closest('.rc-detail').querySelector('.rc-done').elements.note.value.trim());
     if(d.again)saveAgain(rows.find(r=>r.key===d.key),d.again,b.closest('form')?.elements.note.value.trim()||'');
     if(d.card){
       selected=selected===d.card&&!wide.matches?'':d.card;
