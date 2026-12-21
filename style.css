@@ -1533,7 +1533,7 @@ body.modal-open{overflow:hidden}
 .decide-owner{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#5f667a}
 .decide-owner select{height:32px;border:1px solid #d2e3ed;border-radius:8px;padding:0 8px;font-size:13px;font-family:inherit;background:#fff}
 .decide-form-btns{display:flex;gap:6px}
-.toast-undo{margin-left:8px;border:0;background:#fff;color:#1b1f2c;border-radius:6px;padding:7px 12px;min-height:34px;font-size:13.5px;font-weight:700;cursor:pointer;font-family:inherit}
+.toast-undo{margin-left:10px;border:0;background:#fff;color:#1b1f2c;border-radius:8px;padding:0 18px;min-height:44px;min-width:88px;font-size:16px;font-weight:800;vertical-align:middle;cursor:pointer;font-family:inherit}
 /* 댓글: 최신이 위 → 쓰는 칸도 목록 위로 (2026-11-30 #67) */
 .comments{display:flex;flex-direction:column}
 .comments .comments-title{order:-2}
