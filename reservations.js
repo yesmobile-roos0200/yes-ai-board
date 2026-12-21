@@ -4,7 +4,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
   const stages=['상담중','견적안내','재연락','방문확정','입고대기','판매완료','보류','장기보류','종료'];
   const table='board_reservations';
   const wide=matchMedia('(min-width:960px)');
-  let rows=[], sample=[], selected='', mode='미처리', query='', stage='', month=today().slice(0,7), request=0, saving=false;
+  let rows=[], sample=[], loadedAt='', selected='', mode='미처리', query='', stage='', month=today().slice(0,7), request=0, saving=false;
   // 사용자에게는 '개통 완료'·'조율중'·'처리 끝'으로 보여 주고 DB 값(stage '판매완료'·'보류'·'종료')은 그대로 둔다 — 기존 기록·전환율 유지.
   const label=s=>s==='판매완료'?'개통 완료':s==='보류'?'조율중':s==='장기보류'?'보류':s==='종료'?'처리 끝':s;
   const modeName={'판매':'개통','상담 모수':'상담','전환':'개통 완료'};
@@ -24,6 +24,9 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
   const inbox=r=>!r.report&&!r.stage&&!legacy(r);
   const badge=r=>legacy(r)?'기존 완료':label(r.stage)||(inbox(r)?'미처리':r.type);
   const reviewable=r=>open(r)||r.stage==='판매완료';
+  // 다시 볼 날: 직접 정한 날 우선, 없으면 조율중 3일·개통완료 30일 뒤(다시 보기 규칙과 같음)
+  const plus=(s,n)=>{if(!s)return '';const d=new Date(String(s).slice(0,10)+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
+  const nextLook=r=>!reviewable(r)?'':r.callback||(r.stage==='보류'?plus(r.touched,3):r.stage==='판매완료'?plus(r.touched||r.sold,30):'');
   const elapsed=r=>r.touched?'마지막 확인 '+(days(r.touched)>0?days(r.touched)+'일 전':'오늘'):'';
   function reminders(r) {
     if(r.stage==='판매완료'){
@@ -80,6 +83,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       }
       if(ticket!==request)return;
       const byPost=new Map(records.map(r=>[r.post_id,r]));
+      loadedAt=new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
       rows=posts.map(p=>classify(p,byPost.get(p.id),comments.get(p.id)||[]))
         .concat(records.filter(r=>!r.post_id).map(r=>classify(null,r,[])));
       $('#rc-warn').hidden=true;
@@ -118,18 +122,22 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     root.classList.toggle('rc-quotes',!q&&mode==='견적서');
     if(!list.some(r=>r.key===selected)) selected=wide.matches&&list.length?list[0].key:'';
     $('#rc-count').textContent=(q?'전체 고객 검색':modeName[mode]||mode)+' · '+list.length+'건';
+    const oldest=!q&&mode==='미처리'&&list.length?list.reduce((m,r)=>{const t=(r.post?.created_at||'').slice(0,10);return t&&(!m||t<m)?t:m;},''):'';
+    $('#rc-sort').textContent=q?'정렬: 오늘 방문 → 다시 볼 것 → 진행 중 → 최근 순 · 카드마다 지금 상태 표시':mode==='다시 보기'?'정렬: 다시 볼 날 오래된 것부터':
+      '정렬: 최근 올라온·댓글 단 순 (오래된 건 아래)'+(oldest?' · 가장 오래된 건 '+(days(oldest)>0?days(oldest)+'일 전':'오늘')+' 올림':'');
     $('#rc-reset').hidden=!q&&!stage&&mode==='미처리';
     $('#rc-list').innerHTML=list.map(r=>{
       const alerts=reminders(r);
-      const info=[r.model,r.stage==='방문확정'?local(r.visit_at).replace('T',' '):'',reviewable(r)&&r.callback?'다시 보기 '+date(r.callback):'',r.memo||(r.post?.title!==short(r)&&r.post?.title)||'',r.comments[0]?.content ? '최근 댓글 · '+r.comments[0].content : ''].filter(Boolean);
+      const info=[r.model,r.stage==='방문확정'?local(r.visit_at).replace('T',' '):'',r.memo||(r.post?.title!==short(r)&&r.post?.title)||'',r.comments[0]?.content ? '최근 댓글 · '+r.comments[0].content : ''].filter(Boolean);
       const amount=!r.report&&quote(r)?(r.price!=null?money(r.price):'금액 미입력'):'';
       return `<article class="rc-row"><button class="rc-card" data-card="${r.key}" aria-expanded="${selected===r.key}">
         <span class="rc-line"><strong>${e(short(r))}</strong><em class="${r.sold?'sold':alerts.length?'alert':r.stage?'active':''}">${e(badge(r))}</em></span>
         ${info.length?'<span class="rc-preview">'+e(info.join(' · ').slice(0,160))+'</span>':''}
         ${amount?'<span class="rc-quote">'+e(amount)+' · '+(r.quoted?date(r.quoted)+' 안내 · '+days(r.quoted)+'일 경과':'안내일 미입력')+'</span>':''}
+        ${nextLook(r)?'<span class="rc-look">다시 볼 날 '+e(date(nextLook(r)))+(r.callback?'':' (자동)')+'</span>':''}
         <span class="rc-meta">${e([...alerts,elapsed(r)].filter(Boolean).join(' · ')||r.type)} <small>${r.comments.length?'댓글 '+r.comments.length+' · ':''}${r.post?e(r.post.author)+' · '+e(date(day(r.post.created_at)))+' 올림':e(date(recent(r).slice(0,10)))}</small></span>
       </button>${!wide.matches&&selected===r.key?detail(r):''}</article>`;
-    }).join('')||'<p class="rc-empty">'+(!q&&!stage&&mode==='미처리'?'모든 상담을 확인했어요.':'조건에 맞는 기록이 없어요.')+'</p>';
+    }).join('')||'<p class="rc-empty">'+(!q&&!stage&&mode==='미처리'?'<b>미처리 0건</b><br>새로 올라온 상담·견적을 모두 분류했어요.'+(loadedAt?'<br><small>'+e(loadedAt)+' 기준 · 새로 올라오면 여기 떠요</small>':''):'조건에 맞는 기록이 없어요.')+'</p>';
     $('#rc-side').innerHTML=wide.matches&&selected?detail(list.find(r=>r.key===selected)):'';
     $('#rc-side').scrollTop=0;
   }
@@ -195,6 +203,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       ${[['내일',1],['3일 뒤',3],['1주 뒤',7],['1달 뒤','m']].map(([t,n])=>`<button type="button" data-again="${n}" data-key="${r.key}" aria-pressed="${r.callback===after(n)}">${t}</button>`).join('')}</div>`:''}
       <input name="note" maxlength="200" aria-label="상담 메모" placeholder="메모 (선택) · 상태와 함께 저장">
       ${r.stage?'<button>메모 저장</button>':''}
+      <small class="rc-unsaved" role="status" hidden>● 아직 저장 안 됨 · ${r.stage?'메모 저장이나 ':''}아래 상태 버튼을 누르면 저장돼</small>
     </form>
       <div class="rc-quick">${btn('조율중','q-hold')}${btn('보류','q-check')}${btn('완료','q-done')}</div>`;
   }
@@ -401,6 +410,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     </details>
     <div class="rc-quote-tools"><label><input type="checkbox" id="rc-expired"> 유효기간 지난 진행 견적만 보기</label></div>
     <div class="rc-line rc-controls"><b id="rc-count" aria-live="polite"></b><button id="rc-reset" hidden>미처리로</button><button id="rc-refresh">새로고침</button><button id="rc-classic">기존 목록</button></div>
+    <p id="rc-sort" class="rc-sort"></p>
     <div class="rc-work"><div id="rc-list"></div><aside id="rc-side"></aside></div><dialog aria-label="상담 정보 관리"></dialog>`;
   const measure=()=>root.style.setProperty('--rc-top',document.querySelector('.topbar').offsetHeight+'px');
   const observer=new ResizeObserver(measure); observer.observe(document.querySelector('.topbar'));
@@ -436,6 +446,10 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       if(active&&!wide.matches) active.scrollIntoView({block:'start'});
       if(active) active.focus({preventScroll:true});
     }
+  });
+  root.addEventListener('input',ev=>{
+    const f=ev.target.closest('.rc-done');
+    if(f&&ev.target.name==='note')f.querySelector('.rc-unsaved').hidden=!ev.target.value.trim();
   });
   root.addEventListener('submit',ev=>{
     const f=ev.target.closest('.rc-done');
