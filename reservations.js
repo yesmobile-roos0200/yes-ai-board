@@ -292,7 +292,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
   root.innerHTML=`
     <div class="rc-line rc-head"><h2>고객예약</h2><div>${demo?'':link(ledger,'고객장부')} <button id="rc-new" class="rc-primary">+ 노션 연결</button></div></div>
     <div id="rc-warn" role="alert" hidden></div>
-    <div id="rc-onboard" hidden>기존 글을 열고 ‘개별 상담 등록’을 누르면 현황에 반영돼. 게시글이 없는 건은 ‘+ 노션 연결’로 고객 페이지를 연결해.</div>
+    <div id="rc-onboard" hidden>카드를 열고 확인·보류·개통완료 중 하나를 누르면 현황에 반영돼. 게시글이 없는 건은 ‘+ 노션 연결’로 고객 페이지를 연결해.</div>
     <div id="rc-stats"></div>
     <div class="rc-line rc-analysis"><input aria-label="성과 기준월" type="month" value="${month}" id="rc-month"><div id="rc-rate"></div></div>
     <details class="rc-help"><summary>집계 기준 · 재확인 안내</summary>
