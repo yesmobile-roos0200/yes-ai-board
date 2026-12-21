@@ -2990,6 +2990,12 @@ body:not(.is-monthly-view) #tabs.is-pp.has-subrow{background:#ffffff;border-bott
 #reservations .rc-done{display:flex;gap:6px;margin:-4px 0 12px;padding:0}
 #reservations .rc-done input{flex:1;font-size:16px;height:44px}
 #reservations .rc-done button{flex:none;height:44px;padding:0 14px}
+#reservations .rc-hold{flex-wrap:wrap}
+.rc-again{flex-basis:100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:#526782;font-weight:650}
+.rc-again span{flex-basis:100%}
+.rc-again b{color:#a24100}
+#reservations .rc-again button{height:40px;padding:0 13px;border-radius:20px;font-size:14px}
+#reservations .rc-again button[aria-pressed=true]{background:#fff4e0;border-color:#f59e0b;color:#8a4b00}
 .rc-detail .rc-by{color:#526782;font-size:13px;font-weight:650;margin:-4px 0 4px}
 #reservations .rc-more{display:block;margin:18px auto 0;border:none;background:none;color:#6b7a90;font-size:13px;font-weight:600;padding:8px}
 @media(max-width:959px){
