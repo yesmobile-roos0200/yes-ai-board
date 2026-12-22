@@ -311,6 +311,28 @@
       ),
       is_pinned: false, status: '', priority: null, owner: null, due_date: null,
       created_at: iso(-0.15), updated_at: iso(-0.15)
+    },
+    /* 2026-12-22: 블로그 메뉴 탭별 고정 공지 샘플 — 전체 탭엔 이번 달 목록, 블로그 탭엔 그 블로그 목록만 맨 위 */
+    {
+      id: 18, category: '블로그', author: '매장비서',
+      title: '[블로그] 12월 발행 글 목록 — 세 곳 합계 (가상 샘플)',
+      content: L('이번 달 세 블로그 발행 글을 날짜순으로 모읍니다. (가상 샘플)'),
+      is_pinned: true, status: '', priority: null, owner: null, due_date: null,
+      created_at: iso(-3), updated_at: iso(-0.1)
+    },
+    {
+      id: 19, category: '블로그', author: '매장비서',
+      title: '[블로그] xnara 발행 글 전체 목록 (가상 샘플)',
+      content: L('xnara 발행 글 전체를 최신순으로 모읍니다. (가상 샘플)'),
+      is_pinned: true, status: '', priority: null, owner: null, due_date: null,
+      created_at: iso(-3), updated_at: iso(-0.1)
+    },
+    {
+      id: 20, category: '블로그', author: '매장비서',
+      title: '[블로그] 꽃송이 발행 글 전체 목록 (가상 샘플)',
+      content: L('꽃송이 발행 글 전체를 최신순으로 모읍니다. (가상 샘플)'),
+      is_pinned: true, status: '', priority: null, owner: null, due_date: null,
+      created_at: iso(-3), updated_at: iso(-0.1)
     }
   ];
 

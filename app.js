@@ -1723,11 +1723,23 @@
     return !!(p && (isHomePinned(p) || /^\s*\[공지\]/.test(String(p.title || ''))));
   }
   /* 목록 화면 고정 — `전체 글` 목록은 홈과 같은 기준(업무 고정만), 말머리 메뉴는 그 말머리 고정 글을 맨 위에 */
+  /* 2026-12-22 종훈: 블로그 메뉴는 소제목 탭마다 공지가 다르다.
+     · xnara·꽃송이·예스통신 탭 — 제목에 그 블로그 이름이 든 고정 글만 그 탭 맨 위에
+     · 전체 탭 — 어느 블로그 탭에도 안 걸리는 고정 글(이번 달 발행 목록)만 맨 위에
+     블로그별 고정 글은 전체 탭에선 일반 글 줄로 내려간다. */
+  const SCOPED_PIN_CATS = ['블로그'];
+  function inPinScope(p) {
+    if (state.category === ALL || !SCOPED_PIN_CATS.includes(canonicalCategory(state.category))) return true;
+    const subs = (p && (p._subs || postSubLabels(p, state.category))) || [];
+    const tab = state.subcat || '전체';
+    if (tab === '전체') return subs.length === 1 && subs[0] === SUB_ETC;
+    return tab !== SUB_ETC && subs.includes(tab);
+  }
   function isListPinned(p) {
-    return state.category === ALL ? isHomePinned(p) : !!(p && p.is_pinned);
+    return state.category === ALL ? isHomePinned(p) : (!!(p && p.is_pinned) && inPinScope(p));
   }
   function isListNoticePost(p) {
-    return state.category === ALL ? isHomeNoticePost(p) : isNoticePost(p);
+    return state.category === ALL ? isHomeNoticePost(p) : (isNoticePost(p) && inPinScope(p));
   }
 
   function renderNoticeStrip(list, sel) {
@@ -6488,7 +6500,7 @@
       if (!window.YES_DEMO) {
         await new Promise((ok) => {
           const s = document.createElement('script');
-          s.src = 'demo.js?v=20261219-2';
+          s.src = 'demo.js?v=20261222-1';
           s.onload = s.onerror = ok;
           document.head.appendChild(s);
         });
