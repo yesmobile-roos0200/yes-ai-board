@@ -3250,3 +3250,6 @@ summary.arch-month:hover{color:var(--ink)}
 #view-dashboard #home-notices .pp-notice{min-height:64px;padding-top:12px;padding-bottom:12px}
 #home-fold{height:64px}
 #home-fold[aria-expanded=false]{height:48px}
+
+/* 2026-12-22 뮤즈 #461, 종훈 "선 넣어줘": 공지 줄이 두 줄 이상이면 사이에 옅은 회색 선 (게시판 회색 선 #eef0f3) */
+.pp-notice + .pp-notice{border-top:1px solid #eef0f3}
