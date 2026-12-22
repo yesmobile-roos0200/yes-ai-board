@@ -3240,3 +3240,13 @@ summary.arch-month:hover{color:var(--ink)}
 .rc-sort{margin:-6px 0 10px;font-size:12px;color:#526782}
 #reservations .rc-empty b{font-size:16px;color:var(--ink)}
 #reservations .rc-empty small{font-size:12px;color:#6b7a90}
+
+/* 2026-12-22 뮤즈 #461, 종훈 "키워줘": 공지 줄이 일반 글 줄보다 얇아 누르기 어렵다 →
+   홈·목록 공지 줄 높이를 64px 이상(폰 터치 44px 넉넉히)으로, 제목은 일반 글 제목과 같은 16px. */
+.pp-notice{min-height:64px;padding-top:12px;padding-bottom:12px}
+.pp-notice-badge{height:22px;padding:0 7px;font-size:12px}
+.pp-notice-title{font-size:16px}
+#view-list .pp-notice-title{font-size:16px}
+#view-dashboard #home-notices .pp-notice{min-height:64px;padding-top:12px;padding-bottom:12px}
+#home-fold{height:64px}
+#home-fold[aria-expanded=false]{height:48px}
