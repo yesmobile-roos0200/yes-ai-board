@@ -1714,6 +1714,21 @@
   function isNoticePost(p) {
     return !!(p && (p.is_pinned || /^\s*\[공지\]/.test(String(p.title || ''))));
   }
+  /* 홈 전용 고정 — 2026-12-22 종훈: 업무 말머리 고정 글만 홈(공지 줄·고정 칸)에 띄우고,
+     다른 말머리 고정 글(예: 블로그 #460)은 그 메뉴 목록 맨 위에만 둔다. */
+  function isHomePinned(p) {
+    return !!(p && p.is_pinned && canonicalCategory(p.category) === '업무');
+  }
+  function isHomeNoticePost(p) {
+    return !!(p && (isHomePinned(p) || /^\s*\[공지\]/.test(String(p.title || ''))));
+  }
+  /* 목록 화면 고정 — `전체 글` 목록은 홈과 같은 기준(업무 고정만), 말머리 메뉴는 그 말머리 고정 글을 맨 위에 */
+  function isListPinned(p) {
+    return state.category === ALL ? isHomePinned(p) : !!(p && p.is_pinned);
+  }
+  function isListNoticePost(p) {
+    return state.category === ALL ? isHomeNoticePost(p) : isNoticePost(p);
+  }
 
   function renderNoticeStrip(list, sel) {
     const box = $(sel || '#notice-list');
@@ -1729,16 +1744,17 @@
      1줄 = 제목(진한 검정) · 2줄 = 왼쪽 [말머리] 💬 N 작성자 배지 상태, 오른쪽 끝 작성일시.
      글 번호(#154 — AI가 글을 부르는 번호)는 메타 줄에 아주 흐리게 남긴다. */
   function renderListRows(rows, actMap, sort) {
-    const notices = rows.filter(isNoticePost).slice(0, 3);
+    const notices = rows.filter(isListNoticePost).slice(0, 3);
     const noticeIds = new Set(notices.map((p) => p.id));
     renderNoticeStrip(notices);
     const html = rows.filter((p) => !noticeIds.has(p.id)).map((p) => {
       const a = actMap.get(p.id) || {};
       const cmt = a.count || 0;
       const posted = fmtShort(p.created_at);
-      return `<li class="feed-item${p.is_pinned ? ' is-pinned' : ''}">
+      const pinned = isListPinned(p);
+      return `<li class="feed-item${pinned ? ' is-pinned' : ''}">
         <a class="feed-link" href="#/p/${p.id}">
-          <span class="feed-title">${p.is_pinned ? '<span class="feed-pin">고정</span>' : ''}${titleParts(p.title)}${cmt ? `<span class="feed-cn">[${cmt}]</span>` : ''}${nbHtml(p, a.list, cmt)}</span>
+          <span class="feed-title">${pinned ? '<span class="feed-pin">고정</span>' : ''}${titleParts(p.title)}${cmt ? `<span class="feed-cn">[${cmt}]</span>` : ''}${nbHtml(p, a.list, cmt)}</span>
           <span class="feed-meta">
             <span class="feed-cat">[${esc(canonicalCategory(p.category))}]</span>
             ${p.author ? badge(p.author) : ''}
@@ -1859,9 +1875,9 @@
       const picked = state.subcat === '전체' ? all : all.filter((p) => (p._subs || []).includes(state.subcat));
       if (sort === 'act') {
         const stamp = (p) => Math.max(msOf(p.created_at), msOf((actMap.get(p.id) || {}).last));
-        picked.sort((a, b) => (Number(!!b.is_pinned) - Number(!!a.is_pinned)) || (stamp(b) - stamp(a)) || (b.id - a.id));
+        picked.sort((a, b) => (Number(isListPinned(b)) - Number(isListPinned(a))) || (stamp(b) - stamp(a)) || (b.id - a.id));
       } else {
-        picked.sort((a, b) => (Number(!!b.is_pinned) - Number(!!a.is_pinned)) || (msOf(b.created_at) - msOf(a.created_at)) || (b.id - a.id));
+        picked.sort((a, b) => (Number(isListPinned(b)) - Number(isListPinned(a))) || (msOf(b.created_at) - msOf(a.created_at)) || (b.id - a.id));
       }
       total = picked.length;
       rows = picked.slice((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE);
@@ -1876,17 +1892,31 @@
       actMap = await fetchCommentActivity(all.map((p) => p.id));
       if (state.listKey !== key) return;
       const stamp = (p) => Math.max(msOf(p.created_at), msOf((actMap.get(p.id) || {}).last));
-      all.sort((a, b) => (Number(!!b.is_pinned) - Number(!!a.is_pinned)) || (stamp(b) - stamp(a)) || (b.id - a.id));
+      all.sort((a, b) => (Number(isListPinned(b)) - Number(isListPinned(a))) || (stamp(b) - stamp(a)) || (b.id - a.id));
       rows = all.slice((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE);
     } else {
-      const { data, error, count } = await listFilterQuery(LIST_SELECT, { count: 'exact' })
-        .order('is_pinned', { ascending: false })
+      /* 2026-12-22: `전체 글`은 업무 고정만 위로 — DB는 is_pinned 전체로만 줄을 세우니 작성순으로 받고,
+         1쪽에서만 업무 고정 글을 따로 받아 맨 앞에 붙인다. 말머리 메뉴는 예전처럼 고정 글이 맨 위. */
+      const allView = state.category === ALL;
+      let q = listFilterQuery(LIST_SELECT, { count: 'exact' });
+      if (!allView) q = q.order('is_pinned', { ascending: false });
+      const { data, error, count } = await q
         .order('created_at', { ascending: false })
         .range((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE - 1);
       if (state.listKey !== key) return;
       if (error) { onError(error); return; }
       rows = data || [];
       total = count || 0;
+      if (allView) {
+        let pins = [];
+        if (state.page === 1) {
+          const pr = await listFilterQuery(LIST_SELECT).eq('is_pinned', true).order('created_at', { ascending: false }).limit(20);
+          if (state.listKey !== key) return;
+          pins = (pr.data || []).filter(isHomePinned);
+        }
+        const pinIds = new Set(pins.map((p) => p.id));
+        rows = pins.concat(rows.filter((p) => !pinIds.has(p.id)));
+      }
       actMap = await fetchCommentActivity(rows.map((p) => p.id));
       if (state.listKey !== key) return; /* 그새 다른 페이지·검색으로 바뀌었으면 그리지 않는다 (2026-11-28) */
     }
@@ -2134,7 +2164,7 @@
         || byNewest(a, b);
     });
     const mineIds = new Set(mine.map((p) => p.id));
-    const pinned = base.filter((p) => p.is_pinned && !mineIds.has(p.id)).sort(byNewest);
+    const pinned = base.filter((p) => isHomePinned(p) && !mineIds.has(p.id)).sort(byNewest);
     const pinIds = new Set(pinned.map((p) => p.id));
     const rest = base.filter((p) => !mineIds.has(p.id) && !pinIds.has(p.id) && p.category !== '고객예약' && !isDevSectionPost(p));
     /* AI 진행 중 — 2026-12-01 수정: 예전에는 `rest`가 개발을 통째로 뺀 탓에 알리 배송 글만 남았다.
@@ -2335,7 +2365,7 @@
   function forumHot(posts, byPost, enabled) {
     const box = $('#forum-hot');
     const since = Date.now()-NEW_WINDOW_MS;
-    const items = enabled ? posts.filter(p=>!isNoticePost(p)).map(p=>({
+    const items = enabled ? posts.filter(p=>!isHomeNoticePost(p)).map(p=>({
       p, n:(byPost.get(p.id)||[]).filter(c=>msOf(c.created_at)>=since).length
     })).filter(x=>x.n).sort((a,b)=>b.n-a.n || lastTouch(b.p,byPost.get(b.p.id))-lastTouch(a.p,byPost.get(a.p.id))).slice(0,3) : [];
     box.hidden=!items.length;
@@ -2393,7 +2423,7 @@
     const writer=$('#forum-writer');
     writer.hidden=!forumWriter;
     writer.textContent=forumWriter+' 작성 글  ×';
-    const notices=main?list.filter(isNoticePost).sort((a,b)=>Number(b.is_pinned)-Number(a.is_pinned)).slice(0,2):[];
+    const notices=main?list.filter(isHomeNoticePost).sort((a,b)=>Number(isHomePinned(b))-Number(isHomePinned(a))).slice(0,2):[];
     renderHomeNotices(notices);
     forumHot(list,byPost,main);
     const rows=list.filter(p=>!notices.includes(p));
