@@ -2615,8 +2615,8 @@ function nowPatchV49_(d, a){
     const tiles = [];
     if(rc){
       /* 2026-12-23 뮤즈 #478-3: 다른 카드처럼 원 단위 전체 금액. 큰 숫자는 금액, 대수는 아래 줄 */
-      tiles.push(tile('어제 ' + escapeHtml(nowMdV49_(rc.yesterday)), won(rc.ydProfit), '중고 ' + rc.ydCount + '대 마진' + (rc.ydCash ? ' · 현금 ' + won(rc.ydCash) : '')));
-      tiles.push(tile('최근 7일', won(rc.week.profit), '중고 ' + rc.week.count + '대 마진 · 그 전 7일 ' + rc.lastWeek.count + '대 ' + won(rc.lastWeek.profit)));
+      tiles.push(tile('어제 ' + escapeHtml(nowMdV49_(rc.yesterday)), won(rc.ydProfit), '<span class="mv-nw">중고 ' + rc.ydCount + '대 마진</span>' + (rc.ydCash ? ' · <span class="mv-nw">현금 ' + won(rc.ydCash) + '</span>' : '')));
+      tiles.push(tile('최근 7일', won(rc.week.profit), '<span class="mv-nw">중고 ' + rc.week.count + '대 마진</span> · 그 전 7일 <span class="mv-nw">' + rc.lastWeek.count + '대 ' + won(rc.lastWeek.profit) + '</span>'));
     }
     const tm = a.topModels || [];
     const tmHtml = tm.length ? '<div class="board-panel"><div style="font-weight:800;margin-bottom:6px">이번 달 많이 팔린 모델</div>' + tm.map((o, i) => '<div style="display:flex;justify-content:space-between;padding:5px 0;' + (i ? 'border-top:1px solid rgba(0,0,0,.06)' : '') + '"><span style="font-weight:700">' + (i + 1) + '. ' + escapeHtml(o.model) + '</span><span><b>' + o.count + '대</b> <span style="font-size:12px;opacity:.65">평균 마진 ' + Number(o.avg || 0).toLocaleString('ko-KR') + '원</span></span></div>').join('') + '</div>' : '';

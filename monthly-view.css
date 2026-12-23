@@ -2255,3 +2255,4 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
 #summary.mv-kpis .stat-card .more-mini::before{content:'';position:absolute;top:-9px;bottom:-9px;left:-13px;right:-12px}
 #summary.mv-kpis .more-btn{position:relative}
 #summary.mv-kpis .more-btn::before{content:'';position:absolute;top:-8px;bottom:-8px;left:-6px;right:-10px}
+#content .mv-flow-sub .mv-nw{white-space:nowrap}
