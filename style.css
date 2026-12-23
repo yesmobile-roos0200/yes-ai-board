@@ -3253,3 +3253,6 @@ summary.arch-month:hover{color:var(--ink)}
 
 /* 2026-12-22 뮤즈 #461, 종훈 "선 넣어줘": 공지 줄이 두 줄 이상이면 사이에 옅은 회색 선 (게시판 회색 선 #eef0f3) */
 .pp-notice + .pp-notice{border-top:1px solid #eef0f3}
+
+/* 2026-12-23 #478 선택 탭 글자 겹침: 굵기 800 + 좁은 자간이 겹쳐 보여 선택 탭만 자간을 풀고 굵기를 700으로 */
+.pp-tab.on,.mv-line .pp-tabs .pp-tab.on,.pp-navrow .pp-tab.on{letter-spacing:-.1px;font-weight:700}
