@@ -3256,3 +3256,12 @@ summary.arch-month:hover{color:var(--ink)}
 
 /* 2026-12-23 #478 선택 탭 글자 겹침: 굵기 800 + 좁은 자간이 겹쳐 보여 선택 탭만 자간을 풀고 굵기를 700으로 */
 .pp-tab.on,.mv-line .pp-tabs .pp-tab.on,.pp-navrow .pp-tab.on{letter-spacing:-.1px;font-weight:700}
+
+/* 2026-12-23 뮤즈 #478-4: 월 이동 화살표·월 선택·이번 달로 — 보이는 크기는 그대로, 손가락 누르는 자리만 40px 안팎으로.
+   위아래로 넓히고, 화살표는 바깥쪽으로 더 넓힌다(옆 탭·월 선택 칸을 덮지 않게 안쪽은 4px만). */
+.navm-step,.navm-today{position:relative}
+.navm-step::before,.navm-today::before{content:'';position:absolute;top:-9px;bottom:-9px;left:-4px;right:-4px}
+.navm-step[data-step="-1"]::before{left:-8px}
+.navm-step[data-step="1"]::before{right:-14px}
+.navm-sel{top:-9px;bottom:-9px;height:auto}
+.mv-today-line .navm-today::before{top:-4px}

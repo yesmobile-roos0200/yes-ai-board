@@ -15,7 +15,7 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261219-3';
+  const VER = '20261223-1';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, todayEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
@@ -26,6 +26,8 @@
   function n_(v){ if (v === null || v === undefined || v === '') return 0; return Number(String(v).replace(/,/g, '').replace(/원/g, '').replace(/대/g, '').replace(/건/g, '').replace(/개/g, '').trim()) || 0; }
   function roundWon_(v){ const n = n_(v); return n < 0 ? -Math.round(Math.abs(n)) : Math.round(n); }
   function formatWon_(v){ return roundWon_(v).toLocaleString('ko-KR') + '원'; }
+  /* '2026-12' → '12월 ' (형식이 다르면 빈 글자) */
+  function monthName_(m){ const x = /^\d{4}-(\d{2})$/.exec(String(m || '')); return x ? Number(x[1]) + '월 ' : ''; }
   function formatSignedWon_(v){ const n = roundWon_(v); if (n > 0) return '+' + n.toLocaleString('ko-KR') + '원'; if (n < 0) return n.toLocaleString('ko-KR') + '원'; return '+0원'; }
   function formatWonClient_(n){ return (Math.round(Number(n) || 0)).toLocaleString('ko-KR') + '원'; }
   function nowSignedV49_(n){ n = Math.round(Number(n) || 0); return (n > 0 ? '+' : (n < 0 ? '-' : '')) + formatWonClient_(Math.abs(n)); }
@@ -673,7 +675,7 @@
   function fixedProfitNote_(d, period){
     if (!period) return;
     const label = S.root.querySelector('.pf-profit-label');
-    if (label) label.textContent = '이달 순이익 · 고정비 ' + period.day + '/' + period.days + '일 반영';
+    if (label) label.textContent = monthName_(S.month) + '순이익 · 고정비 ' + period.day + '/' + period.days + '일 반영';
     // 손익분기 기준선만 월 전액 기준으로 유지한다.
     const bep = S.root.querySelector('.pf-bep');
     if (!bep) return;
@@ -1479,7 +1481,8 @@
     hero.classList.add('mv-balance');
     /* 2026-12-15 종훈 확정: 순이익 옆 반원 게이지(초침형). 후불 네이비 · 중고 주황, 지난달은 흐린 바늘만, 설명 문구 없음 */
     const label = hero.querySelector('.hero-label');
-    if (label) label.textContent = '순이익';
+    /* 2026-12-23 뮤즈 #478-2: 캡처·스크롤해도 어느 달인지 보이게 '12월 순이익' */
+    if (label) label.textContent = monthName_(S.month) + '순이익';
     hero.querySelectorAll('.hero-meta:not(.mv-close-tag)').forEach(el => el.remove());
     const split = hero.querySelector('.hero-donut, .split-note');
     if (split && !d.usedLinkMissing && p >= 0 && u >= 0 && p + u > 0) {
@@ -1544,7 +1547,7 @@
           core.client.renderUsed(tweakUsedData(d, d0, a && a.status === 'success' ? a : null)); afterUsedRender(d, core);
           wireClicks(); paintNav(d0); saveSnap(); return;
         }
-        if (S.tab === 'profit') { core.client.renderProfit(d); try { afterProfitRender(d0); fixedProfitNote_(d, d0.period); } catch (e) { console.warn('월간 손익 보조', e); } wireClicks(); paintCloseBadge_(); paintNav(d0); saveSnap(); return; }
+        if (S.tab === 'profit') { core.client.renderProfit(d); try { afterProfitRender(d0); const pl = S.root.querySelector('.pf-profit-label'); if (pl) pl.textContent = monthName_(month) + '순이익'; fixedProfitNote_(d, d0.period); } catch (e) { console.warn('월간 손익 보조', e); } wireClicks(); paintCloseBadge_(); paintNav(d0); saveSnap(); return; }
         core.client.render(d);
         if (d0.isCur) {
           let a = null; try { a = core.server.analysis(month); } catch (e) { console.warn('월간 분석', e); }

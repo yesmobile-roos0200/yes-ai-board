@@ -2610,19 +2610,19 @@ function nowPatchV49_(d, a){
   const board = nowForecastElV49_();
   if(board){
     const p = a.projection, rc = a.recent;
-    const man = (n) => { const v = Math.round((Number(n) || 0) / 10000); return v.toLocaleString('ko-KR') + '만'; };
-    const tile = (title, value, sub, cls) => '<article class="op-card ' + (cls || 'income') + '"><div class="op-title"><span>' + title + '</span></div><div class="op-value">' + value + '</div>' + (sub ? '<div style="font-size:11.5px;opacity:.65;margin-top:2px">' + sub + '</div>' : '') + '</article>';
+    const won = (n) => Math.round(Number(n) || 0).toLocaleString('ko-KR') + '원';
+    const tile = (title, value, sub, cls) => '<article class="op-card ' + (cls || 'income') + '"><div class="op-title"><span>' + title + '</span></div><div class="op-value">' + value + '</div>' + (sub ? '<div class="mv-flow-sub">' + sub + '</div>' : '') + '</article>';
     const tiles = [];
     if(rc){
-      tiles.push(tile('어제 ' + escapeHtml(nowMdV49_(rc.yesterday)), rc.ydCount + '대 · ' + man(rc.ydProfit), '중고 마진' + (rc.ydCash ? ' · 현금 ' + man(rc.ydCash) : '')));
-      const diffN = rc.week.count - rc.lastWeek.count;
-      tiles.push(tile('최근 7일', rc.week.count + '대 · ' + man(rc.week.profit), '그 전 7일 ' + rc.lastWeek.count + '대 · ' + man(rc.lastWeek.profit)));
+      /* 2026-12-23 뮤즈 #478-3: 다른 카드처럼 원 단위 전체 금액. 큰 숫자는 금액, 대수는 아래 줄 */
+      tiles.push(tile('어제 ' + escapeHtml(nowMdV49_(rc.yesterday)), won(rc.ydProfit), '중고 ' + rc.ydCount + '대 마진' + (rc.ydCash ? ' · 현금 ' + won(rc.ydCash) : '')));
+      tiles.push(tile('최근 7일', won(rc.week.profit), '중고 ' + rc.week.count + '대 마진 · 그 전 7일 ' + rc.lastWeek.count + '대 ' + won(rc.lastWeek.profit)));
     }
     const tm = a.topModels || [];
     const tmHtml = tm.length ? '<div class="board-panel"><div style="font-weight:800;margin-bottom:6px">이번 달 많이 팔린 모델</div>' + tm.map((o, i) => '<div style="display:flex;justify-content:space-between;padding:5px 0;' + (i ? 'border-top:1px solid rgba(0,0,0,.06)' : '') + '"><span style="font-weight:700">' + (i + 1) + '. ' + escapeHtml(o.model) + '</span><span><b>' + o.count + '대</b> <span style="font-size:12px;opacity:.65">평균 마진 ' + Number(o.avg || 0).toLocaleString('ko-KR') + '원</span></span></div>').join('') + '</div>' : '';
     const target = Number(a.target && a.target.example || 0), tp = Number(d.totalProfit || 0);
     let targetLine = '';
-    if(a.target && a.target.confirmed && target){ const gap = target - tp; targetLine = gap <= 0 ? '목표 ' + man(target) + '원 달성' : '목표까지 ' + man(gap) + '원' + (p && p.remainDays ? ' · 하루 ' + nowWonV49_(Math.ceil(gap / p.remainDays)) : ''); }
+    if(a.target && a.target.confirmed && target){ const gap = target - tp; targetLine = gap <= 0 ? '목표 ' + won(target) + ' 달성' : '목표까지 ' + won(gap) + (p && p.remainDays ? ' · 하루 ' + nowWonV49_(Math.ceil(gap / p.remainDays)) : ''); }
     board.innerHTML = '<div class="section-head"><div><div class="section-title">판매 흐름</div></div></div>' +
       (tiles.length ? '<div class="ops-grid">' + tiles.join('') + '</div>' : '') + tmHtml +
       (targetLine ? '<div class="board-panel"><div style="font-weight:800">' + escapeHtml(targetLine) + '</div></div>' : '');
