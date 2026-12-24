@@ -3361,3 +3361,18 @@ summary.arch-month:hover{color:var(--ink)}
 #view-issues .iss-imp.is-must{background:#eef1f6;color:#01113c}
 #view-issues .ic-chip.ic-reserve,#arch-pane-history .ic-chip.ic-reserve{background:#e8f3fc;color:#0a6aa8}
 #view-issues .iss-st.is-check,#view-issues .iss-pr.is-high{background:#eef1f6;color:#01113c}
+
+/* 고객예약 — 상태는 글자와 옅은 배경으로 함께 구분 */
+#reservations .rc-card em.active,
+#reservations #rc-stats [data-mode="상담중"][aria-pressed=true],
+#reservations .rc-quick .q-hold[aria-pressed=true]{background:#eaf3fc;color:#245783;border-color:#83afd4}
+#reservations .rc-card em.condition,
+#reservations #rc-stats [data-mode="조건대기"][aria-pressed=true],
+#reservations .rc-quick .q-check[aria-pressed=true]{background:#f2effb;color:#614989;border-color:#ac9bce}
+#reservations .rc-card em.sold,
+#reservations #rc-stats [data-mode="개통완료"][aria-pressed=true],
+#reservations .rc-quick .q-done[aria-pressed=true]{background:#e6f5ef;color:#20624e;border-color:#83b9a6}
+#reservations #rc-stats button[data-mode]:not([data-mode="진행 중"])[aria-pressed=true]{box-shadow:inset 0 0 0 1px currentColor}
+#reservations .rc-look{margin-right:4px;font-size:13px}
+#reservations .rc-visit{background:#edf4fa;color:#285577;border-color:#d4e4f2}
+#reservations .rc-latest{font-size:14px;color:#33465f;font-weight:600}
