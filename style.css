@@ -3300,3 +3300,21 @@ summary.arch-month:hover{color:var(--ink)}
   .pp-notice-more{padding:0 14px 0 12px}
   #view-list .pp-notices.has-fold .pp-notice:first-child{padding-right:92px}
 }
+
+/* 2026-12-24 뮤즈 #498, 종훈 "둘 다 ㄱㄱ":
+   ① 칩·정렬 누르는 높이 29 → PC 34px · 폰 40px (자료실 칩 폰 40px과 맞춤). 글자 크기는 그대로.
+   ② `결정필요` 칩 옆 글 수 — 0이면 회색, 있으면 결정필요 주황. */
+#view-list .is-one-line .list-filter{height:34px;padding:0 12px;display:inline-flex;align-items:center;gap:5px}
+#view-list .is-one-line .list-sort{height:34px;display:inline-flex;align-items:center}
+#view-list .list-filter .lf-n{
+  display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;
+  border-radius:9px;background:#f1f2f4;color:#8a909b;font-size:11px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;
+}
+#view-list .list-filter .lf-n[hidden]{display:none}
+#view-list .list-filter.lf-decide.has-n .lf-n{background:#fdeadd;color:#a2440a}
+#view-list .list-filter.lf-decide.has-n.on .lf-n{background:#fff;color:#a2440a}
+@media (max-width:720px){
+  #view-list .is-one-line .list-filter{height:40px;padding:0 13px}
+  #view-list .is-one-line .list-sort{height:40px;padding:0 7px}
+}
+#view-list .is-one-line .ls-long{white-space:pre}   /* 높이를 맞추려 버튼을 flex로 바꾸면 '최근 ' 뒤 띄어쓰기가 사라져서 */

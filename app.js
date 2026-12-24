@@ -1871,6 +1871,7 @@
     $('#list-empty').hidden = true;
     syncListFilters();
     syncListSorts();
+    refreshDecideCount(key);
 
     const term = sanitizeTerm(state.q);
     const onError = (error) => {
@@ -1989,6 +1990,32 @@
       /* 2026-12-24 뮤즈 #497-1: `결정필요` 칩은 말머리 메뉴에서만 — 전체 글은 위 탭에 결정필요가 이미 있다 */
       if (b.dataset.lf === '결정필요') b.hidden = state.category === ALL && !on;
     });
+  }
+
+  /* 2026-12-24 뮤즈 #498-2, 종훈 'ㄱㄱ': `결정필요` 칩 옆에 지금 메뉴(·소제목)의 상태 결정필요 글 수.
+     켜기 전에 몇 건인지 보이게 — 결정필요 글만 따로 가볍게 받아(제목·말머리만) 브라우저에서 센다.
+     전체 글 화면은 칩이 숨어 있어 세지 않는다. 검색어는 세지 않는다. */
+  async function refreshDecideCount(key) {
+    const chip = $('#list-filters .lf-decide');
+    if (!chip) return;
+    let n = chip.querySelector('.lf-n');
+    if (!n) { n = document.createElement('span'); n.className = 'lf-n'; chip.appendChild(n); }
+    if (state.category === ALL) { n.hidden = true; return; }
+    try {
+      const { data, error } = await db.from('ai_board_posts').select('id,category,title').eq('status', '결정필요').limit(400);
+      if (state.listKey !== key || error) return;
+      const cat = state.category;
+      const merge = CATEGORY_VIEW_MERGE[canonicalCategory(cat)] || null;
+      const names = [cat].concat(CATEGORY_ALIASES[cat] || []);
+      const count = (data || [])
+        .filter((p) => merge ? inMergedView(p, merge) : (names.includes(p.category) || canonicalCategory(p.category) === cat))
+        .filter((p) => state.subcat === '전체' || (postSubLabels(p, cat) || []).includes(state.subcat))
+        .length;
+      n.hidden = false;
+      n.textContent = count > 99 ? '99+' : String(count);
+      chip.classList.toggle('has-n', count > 0);
+      chip.setAttribute('aria-label', `결정필요 ${count}건`);
+    } catch (_) { /* 못 세면 숫자 없이 칩만 둔다 */ }
   }
 
   function setListFilter(key) {
