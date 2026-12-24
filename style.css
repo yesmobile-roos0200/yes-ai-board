@@ -3329,6 +3329,7 @@ summary.arch-month:hover{color:var(--ink)}
 .rc-card em.hold{background:#fff5e6;color:#a3600f}
 .rc-card em.active{background:#f1f4f8;color:#4a5d75}
 .rc-card em.alert{background:#fff0e3;color:#b0581c}
+.rc-card:has(.alert) .rc-meta,.rc-look{color:#a8641e}
 .rc-card em.sold{background:#eaf6f0;color:#2c7a62}
 #reservations .rc-quick button[aria-pressed=true]{font-weight:800;border-width:2px}
 #reservations .rc-quick .q-hold[aria-pressed=true]{background:#fff7ea;border-color:#f0c27e;color:#8a5a12}
