@@ -477,6 +477,21 @@
       result_note: null, is_active: true, completed_at: null,
       created_at: iso(-1), updated_at: iso(-1)
     },
+    /* 2026-12-24 #503 체험용: 개통 전(고객예약 화면으로) · 개통 후(후속관리 '고객 후속') 한 건씩 */
+    {
+      id: 9, title: '이*희 고객님 S25 번호이동 견적 후 개통', category: '고객예약', task_type: '개통·상담', customer: '이*희',
+      status: '대기', priority: '보통', due_date: ymd(2), scheduled_at: null,
+      next_action: '견적 확인 전화 후 개통일 잡기', amount: null,
+      result_note: null, is_active: true, completed_at: null,
+      created_at: iso(-1), updated_at: iso(-1)
+    },
+    {
+      id: 10, title: '정*호 고객님 요금제 변경', category: '고객예약', task_type: '요금제 변경', customer: '정*호',
+      status: '대기', priority: '보통', due_date: ymd(5), scheduled_at: null,
+      next_action: '95일 경과 후 5G 슬림으로 변경', amount: null,
+      result_note: null, is_active: true, completed_at: null,
+      created_at: iso(-90), updated_at: iso(-90)
+    },
     {
       id: 7, title: '10월 부가세 신고 제출', category: '세금·행정',
       status: '완료', priority: '보통', due_date: ymd(-25), scheduled_at: null,

@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="assets/yes-icon-180.png?v=20261215-6">
 <link rel="manifest" href="manifest.webmanifest?v=20261215-6">
 <meta name="apple-mobile-web-app-title" content="YES CORE">
-<link rel="stylesheet" href="style.css?v=20261224-2">
+<link rel="stylesheet" href="style.css?v=20261224-3">
 <!-- 2026-12-19 최적화: 스크립트 CDN·게시판 DB 서버와 미리 연결해 둔다 (월간 스크립트는 월간 열 때만 받음) -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://mveldownctofvhwcgnzz.supabase.co" crossorigin>
@@ -291,7 +291,7 @@
                 <div class="ln-head">
           <div class="ln-filters" id="arch-hist-filters" role="group" aria-label="완료 기록 분류">
             <button type="button" class="ln-filter active" data-arch-hist-filter="전체" aria-pressed="true">전체</button>
-            <button type="button" class="ln-filter" data-arch-hist-filter="고객예약" aria-pressed="false">고객예약</button>
+            <button type="button" class="ln-filter" data-arch-hist-filter="고객예약" aria-pressed="false">고객 후속</button>
             <button type="button" class="ln-filter" data-arch-hist-filter="금전" aria-pressed="false">금전</button>
             <button type="button" class="ln-filter" data-arch-hist-filter="법무" aria-pressed="false">법무</button>
             <button type="button" class="ln-filter" data-arch-hist-filter="매장" aria-pressed="false">매장</button>
@@ -380,6 +380,9 @@
         <input type="search" id="iss-q" class="iss-q" autocomplete="off" placeholder="전체 기간 검색 · 고객, 할 일, 번호 뒷자리" aria-label="후속관리 검색"><button id="fu-clear" class="ln-btn" hidden>검색 종료</button>
       </div>
 
+      <!-- 2026-12-24 #503: 개통 전 건은 고객예약에서 챙긴다 — 후속관리에선 빠졌다는 안내 한 줄 -->
+      <a class="iss-preopen" id="iss-preopen" href="#/c/%EA%B3%A0%EA%B0%9D%EC%98%88%EC%95%BD" hidden></a>
+
       <!-- 2026-12-13 월별 보기 합의안: 지연된 미완료 건은 어느 보기에서나 맨 위에 배너 + `먼저 보기` -->
       <div class="iss-latebar" id="iss-latebar" hidden>
         <span class="iss-latebar-k">지연</span>
@@ -423,9 +426,8 @@
         <div class="ln-filters iss-filters" id="iss-filters" role="group" aria-label="후속관리 필터">
           <button type="button" class="ln-filter active" data-iss-filter="전체" aria-pressed="true">전체 <span class="ln-n">0</span></button>
           <button type="button" class="ln-filter" data-iss-filter="오늘" aria-pressed="false">오늘 <span class="ln-n">0</span></button>
-          <button type="button" class="ln-filter" data-iss-filter="오늘 방문" aria-pressed="false">오늘 방문 <span class="ln-n">0</span></button>
           <button type="button" class="ln-filter" data-iss-filter="7일 이내" aria-pressed="false">7일 이내 <span class="ln-n">0</span></button>
-          <button type="button" class="ln-filter" data-iss-filter="고객예약" aria-pressed="false">고객예약 <span class="ln-n">0</span></button>
+          <button type="button" class="ln-filter" data-iss-filter="고객예약" aria-pressed="false">고객 후속 <span class="ln-n">0</span></button>
           <button type="button" class="ln-filter" data-iss-filter="금전" aria-pressed="false">금전 <span class="ln-n">0</span></button>
           <button type="button" class="ln-filter" data-iss-filter="법무" aria-pressed="false">법무 <span class="ln-n">0</span></button>
           <button type="button" class="ln-filter" data-iss-filter="매장" aria-pressed="false">매장 <span class="ln-n">0</span></button>
@@ -436,7 +438,7 @@
         </div>
         <div class="iss-quick">
           <span class="iss-quick-k">빠른 등록</span>
-          <button type="button" class="ln-btn" data-iss-quick="고객예약">+ 고객예약</button>
+          <button type="button" class="ln-btn" data-iss-quick="고객예약">+ 고객 후속</button>
           <button type="button" class="ln-btn" data-iss-quick="금전">+ 금전</button>
           <button type="button" class="ln-btn" data-iss-quick="법무">+ 법무</button>
           <button type="button" class="ln-btn" data-iss-quick="물류">+ 물류</button>
@@ -786,7 +788,7 @@
       <div class="ln-fld">
         <span>분류 *</span>
         <div class="ln-seg" id="iss-f-cats">
-          <button type="button" data-iss-cat="고객예약" aria-pressed="false">고객예약</button>
+          <button type="button" data-iss-cat="고객예약" aria-pressed="false">고객 후속</button>
           <button type="button" data-iss-cat="금전" aria-pressed="false">금전</button>
           <button type="button" data-iss-cat="법무" aria-pressed="false">법무</button>
           <button type="button" data-iss-cat="매장" aria-pressed="false">매장</button>
@@ -810,7 +812,7 @@
         </div>
       </div>
       <div class="ln-fld">
-        <span>중요도 (고객예약)</span>
+        <span>중요도 (고객 후속)</span>
         <div class="ln-seg" id="iss-f-imp">
           <button type="button" data-iss-imp="필수" aria-pressed="false">필수 · 누락 금지</button>
           <button type="button" data-iss-imp="참고" aria-pressed="false">참고</button>
@@ -887,8 +889,8 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="reservations.js?v=20261221-7"></script>
-<script src="app.js?v=20261224-2"></script>
+<script src="reservations.js?v=20261224-1"></script>
+<script src="app.js?v=20261224-3"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')

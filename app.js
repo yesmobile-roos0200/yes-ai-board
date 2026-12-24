@@ -1461,9 +1461,21 @@
     const label = !kind || kind === '기타' ? i.title : kind;
     return VISIT_RE.test(label || '') && !/비대면|미방문|취소|방문\s*없|내방\s*없|택배|보류|연기/.test(label + ' ' + (i.title || ''));
   }
+  /* 2026-12-24 #503·#6 18번 종훈 확정: 고객예약 = 개통 전 / 후속관리 = 개통 후. 둘이 섞이면 안 된다.
+     issues DB의 분류값 '고객예약'은 예스매장 알림·시트 백업·예스일정이 그대로 읽으니 값은 바꾸지 않고,
+     화면에서만 개통 전 건(할 일 종류 개통·상담/개통/방문 예약, 또는 방문 예약으로 읽히는 건)을 후속관리에서 뺀다.
+     이 건들은 고객예약 화면 '진행 중'에 따로 보인다(reservations.js preOpen). */
+  const ISSUE_PRE_OPEN_TYPES = ['개통·상담', '개통', '방문 예약'];
+  function issueIsPreOpen(i) {
+    if (!i || i.category !== '고객예약') return false;
+    return ISSUE_PRE_OPEN_TYPES.includes(String(i.task_type || '').trim()) || isStoreVisit(i);
+  }
+  /* 후속관리 화면에서는 분류값 '고객예약'을 '고객 후속'으로 보여 준다(개통 후 고객 일). DB 값은 그대로. */
+  const ISSUE_CAT_LABEL = { '고객예약': '고객 후속' };
+  function issueCatLabel(c) { return ISSUE_CAT_LABEL[c] || c || '기타'; }
   function countToday(rows, day) {
     const active = rows.filter(i => !issueIsDone(i) && issueWhen(i) === day);
-    return { issues: active.length, 고객예약: active.filter(isStoreVisit).length };
+    return { issues: active.filter(i => !issueIsPreOpen(i)).length, 고객예약: active.filter(isStoreVisit).length };
   }
   const tileHints = { issues: '오늘 미완료 후속관리', 고객예약: '오늘 남은 방문 예약', 업무: '오늘 마감 및 기한 초과 업무' };
   let tileCounts = {}, tileStamp = 0, tileEpoch = 0, tileDay = '';
@@ -1489,8 +1501,9 @@
     });
     const link = $('#visit-shortcut');
     if (link) {
-      link.hidden = !(state.view === 'list' && state.category === '고객예약' && tileCounts.고객예약 > 0);
-      link.textContent = link.hidden ? '' : '오늘 방문 예약 ' + tileCounts.고객예약 + '건 · 후속관리에서 보기 ›';
+      /* 2026-12-24 #503: 방문 예약(개통 전)은 이제 고객예약 화면 '진행 중' 안에 보이므로 후속관리로 보내는 링크는 끈다 */
+      link.hidden = true;
+      link.textContent = '';
     }
   }
   async function refreshTileCounts(force = false) {
@@ -1856,7 +1869,7 @@
       if(!booking || bookingUser!==uid) {
         if(booking){booking.destroy();root.replaceWith(root.cloneNode(false));booking=null;return loadPosts();}
         bookingUser=uid;
-        booking=window.createReservations({root,db,demo:DEMO,uid,esc,renderBody,today:todayKstYmd,day:kstYmd,local:kstInputValue,iso:kstInputToIso,ledger:AREA_EXTRA_LINK['고객예약'].href,toast,toastUndo});
+        booking=window.createReservations({root,db,demo:DEMO,uid,esc,renderBody,today:todayKstYmd,day:kstYmd,local:kstInputValue,iso:kstInputToIso,ledger:AREA_EXTRA_LINK['고객예약'].href,toast,toastUndo,preOpen:issueIsPreOpen});
         $('#rc-classic').onclick=()=>{classic=true;state.page=1;buildTabs();loadPosts();};
       }
       buildTabs();
@@ -4171,8 +4184,11 @@
     return d ? `${pad(d.getMonth() + 1)}.${pad(d.getDate())}` : '';
   }
 
-  function issueStore() { return state.issues || { list: [], at: null }; }
-  function issueById(id) { return issueStore().list.find((i) => String(i.id) === String(id)) || null; }
+  /* 2026-12-24 #503: 후속관리 화면이 쓰는 목록은 개통 후 건만(개통 전은 고객예약으로). 원본은 issueAll() */
+  function issueAll() { return state.issues || { list: [], at: null }; }
+  function issueStore() { const s = issueAll(); return { list: s.list.filter((i) => !issueIsPreOpen(i)), at: s.at }; }
+  function issuePreOpen() { return issueAll().list.filter((i) => issueIsPreOpen(i) && !issueIsDone(i)); }
+  function issueById(id) { return issueAll().list.find((i) => String(i.id) === String(id)) || null; }
   function issueIsDone(i) { return i.status === ISSUE_DONE; }
   function issueDueYmd(i) { return i && i.due_date ? String(i.due_date).slice(0, 10) : null; }
   /* D-day 기준 날짜 — 예약일시가 있으면 그 날, 없으면 목표일 */
@@ -4537,17 +4553,17 @@
     /* 카드에 남기는 핵심 배지 2개 — 업무 종류(없으면 말머리) + `필수`만 */
     const keyTask = task
       ? `<span class="iss-task">${esc(task)}</span>`
-      : `<span class="ic-chip ${catCls}">${esc(i.category || '기타')}</span>`;
+      : `<span class="ic-chip ${catCls}">${esc(issueCatLabel(i.category))}</span>`;
     const keyImp = imp === '필수' ? '<span class="iss-imp is-must">필수</span>' : '';
     const did = `iss-detail-${esc(i.id)}`;
     /* 2026-12-18 종훈 님 추가 지시 — `[수정]·[완료]`를 상세와 같은 줄에 두면 보려다 잘못 눌린다.
        카드(제목·본문)를 누르면 상세가 열리고, `[수정]·[완료]`는 **펼친 상세 맨 아래**에만 둔다. */
     const detail = `<div class="iss-detail" id="${did}" hidden>
         <strong class="fu-heading">${esc(i.title)}</strong>
-        <p class="fu-date">${esc(i.scheduled_at ? fmtKstDateTime(i.scheduled_at) : i.due_date || '날짜 없음')} · ${esc(task || i.category)}</p>
+        <p class="fu-date">${esc(i.scheduled_at ? fmtKstDateTime(i.scheduled_at) : i.due_date || '날짜 없음')} · ${esc(task || issueCatLabel(i.category))}</p>
         <div class="iss-detail-row">
           ${cust ? `<span class="iss-cust">${esc(cust)}</span>` : ''}
-          <span class="ic-chip ${catCls}">${esc(i.category || '기타')}</span>
+          <span class="ic-chip ${catCls}">${esc(issueCatLabel(i.category))}</span>
           <span class="iss-st ${stCls}">${esc(i.status || '대기')}</span>
           <span class="iss-pr ${prCls}">${esc(i.priority || '보통')}</span>
           ${imp !== '필수' ? `<span class="iss-imp is-ref">${esc(imp)}</span>` : ''}
@@ -4590,7 +4606,7 @@
       </div>
       <div class="ln-item-meta">
         <span class="iss-chips">
-          <span class="ic-chip ${catCls}">${esc(i.category || '기타')}</span>
+          <span class="ic-chip ${catCls}">${esc(issueCatLabel(i.category))}</span>
           ${issueDueYmd(i) ? `<span class="iss-pr">목표 ${esc(fmtMd(issueDueYmd(i)))}</span>` : ''}
           ${i.amount != null ? `<span class="iss-pr">${esc(won(i.amount))}</span>` : ''}
         </span>
@@ -4644,6 +4660,13 @@
 
   function renderIssues() {
     const s = issueStats();
+    /* 2026-12-24 #503: 후속관리에서 뺀 개통 전 건 수 — 고객예약으로 가는 안내 한 줄 */
+    const pre = $('#iss-preopen');
+    if (pre) {
+      const np = issuePreOpen().length;
+      pre.hidden = !np;
+      pre.textContent = np ? `개통 전 일정 ${np}건은 고객예약에서 챙겨요 · 고객예약 보기 ›` : '';
+    }
     $('#iss-sum-soon').textContent = String(s.soon);
     $('#iss-sum-active').textContent = String(s.active);
     $('#iss-sum-over').textContent = String(s.over);
@@ -5848,16 +5871,12 @@
 
     /* #/issues = 후속관리 — 러버블 yescom-game-hq /missions·/history 의 issues 를 그대로 쓴다 */
     if (path === '/issues' || path === '/issues/') {
-      if (params.get('filter') === 'visits') {
-        state.issuesFilter = '오늘 방문';
-        state.issuesMonth = '전체';
-        state.issuesNavMonth = todayKstYmd().slice(0, 7);
-        state.issuesLate = false;
-        savedSearch=null;
-        state.issuesQ = '';
-        $('#iss-q').value = '';
-        await loadIssues(true);
-      } else await loadIssues();
+      /* 2026-12-24 #503: 방문 예약은 개통 전 = 고객예약. 옛 링크(?filter=visits)는 고객예약으로 보낸다 */
+      if (params.get('filter') === 'visits') { location.replace('#/c/' + encodeURIComponent('고객예약')); return; }
+      await loadIssues();
+      /* 고객예약 '진행 중'의 개통 전 일정에서 누르면 그 건의 수정 창을 바로 연다 */
+      const openId = params.get('open');
+      if (openId && issueById(openId)) openIssueForm(openId);
       return;
     }
 
@@ -6555,7 +6574,7 @@
       if (!window.YES_DEMO) {
         await new Promise((ok) => {
           const s = document.createElement('script');
-          s.src = 'demo.js?v=20261222-1';
+          s.src = 'demo.js?v=20261224-1';
           s.onload = s.onerror = ok;
           document.head.appendChild(s);
         });
