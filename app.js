@@ -1742,14 +1742,37 @@
     return state.category === ALL ? isHomeNoticePost(p) : (isNoticePost(p) && inPinScope(p));
   }
 
+  /* 2026-12-24 뮤즈 #497-2: 말머리 메뉴 공지는 기본으로 첫 줄 하나만(줄 높이 64px·제목 16px은 #461 그대로),
+     오른쪽 `외 N건 ▾`로 펼친다. 펼친 상태는 이 기기에 기억한다. 홈 공지(#home-notices)는 따로 접기 버튼이 있어 그대로. */
+  const LIST_NOTICE_OPEN_KEY = 'yescore.list.notices.open';
+  let listNoticesOpen = false;
+  try { listNoticesOpen = localStorage.getItem(LIST_NOTICE_OPEN_KEY) === '1'; } catch (_) {}
+  function syncListNoticeFold(box) {
+    const btn = box.querySelector('.pp-notice-more');
+    if (!btn) return;
+    const n = box.querySelectorAll('.pp-notice').length - 1;
+    box.classList.toggle('is-folded', !listNoticesOpen);
+    btn.setAttribute('aria-expanded', String(listNoticesOpen));
+    btn.textContent = listNoticesOpen ? '접기 ▴' : `외 ${n}건 ▾`;
+  }
   function renderNoticeStrip(list, sel) {
     const box = $(sel || '#notice-list');
     if (!box) return;
     box.hidden = !list.length;
+    const foldable = !sel && list.length > 1;
+    box.classList.toggle('has-fold', foldable);
     box.innerHTML = list.map((p) => `<a class="pp-notice" href="#/p/${p.id}">
         <span class="pp-notice-badge">공지</span>
         <span class="pp-notice-title">${esc(splitTitle(p.title) || p.title)}</span>
-      </a>`).join('');
+      </a>`).join('') + (foldable ? '<button type="button" class="pp-notice-more" aria-controls="notice-list"></button>' : '');
+    if (foldable) {
+      box.querySelector('.pp-notice-more').onclick = () => {
+        listNoticesOpen = !listNoticesOpen;
+        try { localStorage.setItem(LIST_NOTICE_OPEN_KEY, listNoticesOpen ? '1' : '0'); } catch (_) {}
+        syncListNoticeFold(box);
+      };
+      syncListNoticeFold(box);
+    } else box.classList.remove('is-folded');
   }
 
   /* 목록 행 — 2026-12-07 종훈 님 요청: 뽐뿌 피드식
@@ -1963,6 +1986,8 @@
       const on = (b.dataset.lf || 'all') === state.listFilter;
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', String(on));
+      /* 2026-12-24 뮤즈 #497-1: `결정필요` 칩은 말머리 메뉴에서만 — 전체 글은 위 탭에 결정필요가 이미 있다 */
+      if (b.dataset.lf === '결정필요') b.hidden = state.category === ALL && !on;
     });
   }
 
@@ -1980,7 +2005,8 @@
     if (!term) term = sanitizeTerm(state.q);
     const f = LIST_FILTERS.find((x) => x.key === state.listFilter);
     const sub = state.subcat && state.subcat !== '전체' ? `${esc(state.subcat)} · ` : '';
-    const prefix = (f && f.key !== 'all' ? `${esc(f.label)} · ` : '') + sub;
+    /* 2026-12-24 #497-2: 건수·필터·정렬이 한 줄이라 켜진 칩·소제목 탭이 이미 보인다 — 건수 앞 이름표는 뺀다 */
+    const prefix = $('#view-list .board-toolbar.is-one-line') ? '' : (f && f.key !== 'all' ? `${esc(f.label)} · ` : '') + sub;
     $('#board-title').innerHTML = term
       ? `‘${esc(term)}’ 검색 <b>${state.total}</b>건`
       : `${prefix}<b>${state.total}</b>건`;
@@ -6090,7 +6116,9 @@
       lf.addEventListener('click', (e) => {
         const btn = e.target.closest('.list-filter');
         if (!btn) return;
-        setListFilter(btn.dataset.lf || 'all');
+        /* 2026-12-24 #497: 말머리 메뉴엔 `전체` 칩이 없어서, 켜진 칩을 한 번 더 누르면 전체로 돌아간다 */
+        const k = btn.dataset.lf || 'all';
+        setListFilter(k === state.listFilter ? 'all' : k);
       });
     }
 

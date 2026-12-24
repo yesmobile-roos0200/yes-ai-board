@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="assets/yes-icon-180.png?v=20261215-6">
 <link rel="manifest" href="manifest.webmanifest?v=20261215-6">
 <meta name="apple-mobile-web-app-title" content="YES CORE">
-<link rel="stylesheet" href="style.css?v=20261223-2">
+<link rel="stylesheet" href="style.css?v=20261224-1">
 <!-- 2026-12-19 최적화: 스크립트 CDN·게시판 DB 서버와 미리 연결해 둔다 (월간 스크립트는 월간 열 때만 받음) -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://mveldownctofvhwcgnzz.supabase.co" crossorigin>
@@ -460,23 +460,26 @@
       <a id="visit-shortcut" href="#/issues?filter=visits" hidden></a>
       <!-- 2026-12-07 뽐뿌 스타일: 탭 바로 아래 공지·고정 글 한 줄 -->
       <div class="pp-notices" id="notice-list" hidden></div>
-      <!-- 목록 제목 줄 — 글 수(왼쪽) · 정렬(오른쪽). 2026-12-07 뽐뿌 피드에서는 공지 줄 아래로 옮겼다. -->
-      <div class="board-toolbar">
+      <!-- 목록 제목 줄 — 글 수(왼쪽) · 정렬(오른쪽). 2026-12-07 뽐뿌 피드에서는 공지 줄 아래로 옮겼다.
+           2026-12-24 뮤즈 #497-2, 종훈 'ㄱㄱ': 건수·상태 필터·정렬을 한 줄로 합쳤다(필터 칩이 가운데, 넘치면 옆으로 밀어 본다). -->
+      <div class="board-toolbar is-one-line">
         <div class="toolbar-left">
           <span class="board-title" id="board-title"><b id="total-count">0</b>건</span>
         </div>
+        <div class="list-filters" id="list-filters" role="group" aria-label="상태·담당 필터">
+          <!-- 2026-12-07 뽐뿌: `전체·결정필요`는 전체 글 위 탭에 있다. 2026-12-24 #497-1: 말머리 메뉴에는 그 탭이 없어 `결정필요` 칩을 맨 앞에 둔다(전체 글에서는 숨김).
+               켜진 칩을 한 번 더 누르면 전체로 돌아간다. -->
+          <button type="button" class="list-filter lf-decide" data-lf="결정필요" aria-pressed="false">결정필요</button>
+          <button type="button" class="list-filter" data-lf="진행" aria-pressed="false">진행</button>
+          <button type="button" class="list-filter" data-lf="검수대기" aria-pressed="false">검수대기</button>
+          <button type="button" class="list-filter" data-lf="완료" aria-pressed="false">완료</button>
+          <button type="button" class="list-filter" data-lf="owner:종훈" aria-pressed="false">종훈 담당</button>
+        </div>
         <div class="list-sorts" id="list-sorts" role="group" aria-label="목록 정렬">
           <span class="ls-label">정렬</span>
-          <button type="button" class="list-sort on" data-sort="act" aria-pressed="true">최근 활동순</button>
+          <button type="button" class="list-sort on" data-sort="act" aria-pressed="true"><span class="ls-long">최근 </span>활동순</button>
           <button type="button" class="list-sort" data-sort="new" aria-pressed="false">작성순</button>
         </div>
-      </div>
-      <div class="list-filters" id="list-filters" role="group" aria-label="상태·담당 필터">
-        <!-- 2026-12-07 뽐뿌: `전체·결정필요`는 위 3탭으로 옮겼다 — 여기에는 나머지 상태·담당만 -->
-        <button type="button" class="list-filter" data-lf="진행" aria-pressed="false">진행</button>
-        <button type="button" class="list-filter" data-lf="검수대기" aria-pressed="false">검수대기</button>
-        <button type="button" class="list-filter" data-lf="완료" aria-pressed="false">완료</button>
-        <button type="button" class="list-filter" data-lf="owner:종훈" aria-pressed="false">종훈 담당</button>
       </div>
       <ul class="feed-list" id="post-rows"></ul>
       <div class="empty" id="list-empty" hidden>글이 없습니다. 첫 글을 남겨 보세요.</div>
@@ -885,7 +888,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="reservations.js?v=20261221-7"></script>
-<script src="app.js?v=20261223-3"></script>
+<script src="app.js?v=20261224-1"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')

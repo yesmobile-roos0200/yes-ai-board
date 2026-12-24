@@ -3265,3 +3265,38 @@ summary.arch-month:hover{color:var(--ink)}
 .navm-step[data-step="1"]::before{right:-14px}
 .navm-sel{top:-9px;bottom:-9px;height:auto}
 .mv-today-line .navm-today::before{top:-4px}
+
+/* 2026-12-24 뮤즈 #497-1·2, 종훈 "1·2번 ㄱㄱ": 업무 등 말머리 메뉴 목록 위를 줄인다.
+   ① 건수 · 상태 필터 칩(결정필요 추가) · 정렬을 한 줄로 — 칩이 넘치면 가운데에서 옆으로 밀어 본다.
+   ② 공지 줄은 첫 줄 하나만 보이고 `외 N건 ▾`로 펼친다 — 줄 높이 64px·제목 16px·사이 선(#461)은 그대로. */
+#view-list .board-toolbar.is-one-line{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;margin:8px 2px 4px}
+#view-list .is-one-line .toolbar-left{flex:none}
+#view-list .is-one-line .board-title{white-space:nowrap}
+#view-list .is-one-line .list-filters{
+  flex:1 1 auto;min-width:0;margin:0;padding:0;border:0;gap:6px;overflow-x:auto;
+}
+#view-list .is-one-line .list-sorts{flex:none;white-space:nowrap}
+#view-list .list-filter[hidden]{display:none}
+#view-list .list-filter.lf-decide.on{background:#fdeadd;border-color:#f0b183;color:#a2440a}
+
+.pp-notices.has-fold{position:relative}
+.pp-notices.is-folded .pp-notice + .pp-notice{display:none}
+.pp-notices.has-fold .pp-notice:first-child{padding-right:86px}
+.pp-notice-more{
+  position:absolute;top:0;right:0;z-index:1;height:64px;padding:0 4px 0 12px;
+  border:0;background:transparent;font:inherit;font-size:13px;font-weight:600;color:#50627b;cursor:pointer;white-space:nowrap;
+}
+.pp-notice-more:hover{color:#0077c8}
+
+@media (max-width:720px){
+  #view-list .board-toolbar.is-one-line{gap:8px;margin:8px 0 4px}
+  #view-list .is-one-line .list-filters{
+    -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent);
+            mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent);
+    padding-right:14px;
+  }
+  #view-list .is-one-line .ls-long{display:none}
+  #view-list .is-one-line .list-sort{padding:6px 6px}
+  .pp-notice-more{padding:0 14px 0 12px}
+  #view-list .pp-notices.has-fold .pp-notice:first-child{padding-right:92px}
+}
