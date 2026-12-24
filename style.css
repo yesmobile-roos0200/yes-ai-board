@@ -3319,22 +3319,30 @@ summary.arch-month:hover{color:var(--ink)}
 }
 #view-list .is-one-line .ls-long{white-space:pre}   /* 높이를 맞추려 버튼을 flex로 바꾸면 '최근 ' 뒤 띄어쓰기가 사라져서 */
 
-/* 2026-12-24 #503·#504 고객예약 '진행 중' + 종훈 "색 톤 많이 약하게" —
-   꽉 찬 주황·파랑·초록 → 옅은 바탕 + 테두리, 숫자·배지 톤도 낮춤. 대기(새 건)와 조율중은 배지 색만 다르게. */
-#rc-stats button:nth-child(2) b,#rc-review b{color:#c4701f}
-#rc-stats button:last-child b,#rc-rate strong{color:#2f8a6f}
-#rc-stats .rc-zero b{color:#8a96a8}
-.rc-card em{background:#f3f5f8;color:#56657a;font-weight:650}
-.rc-card em.wait{background:#eaf4fc;color:#2b6fa3}
-.rc-card em.hold{background:#fff5e6;color:#a3600f}
-.rc-card em.active{background:#f1f4f8;color:#4a5d75}
-.rc-card em.alert{background:#fff0e3;color:#b0581c}
-.rc-card:has(.alert) .rc-meta,.rc-look{color:#a8641e}
-.rc-card em.sold{background:#eaf6f0;color:#2c7a62}
-#reservations .rc-quick button[aria-pressed=true]{font-weight:800;border-width:2px}
-#reservations .rc-quick .q-hold[aria-pressed=true]{background:#fff7ea;border-color:#f0c27e;color:#8a5a12}
-#reservations .rc-quick .q-check[aria-pressed=true]{background:#f0f6fc;border-color:#a9cbe8;color:#2f5f8a}
-#reservations .rc-quick .q-done[aria-pressed=true]{background:#ebf7f2;border-color:#97d0ba;color:#23705a}
+/* 2026-12-24 #503·#504 + 종훈 "주황 너무 빡세, 일반적인 색으로" (2차) —
+   고객관리(고객예약) 안 주황을 걷어내고 게시판 기본 톤: 흰 바탕·회색 선·네이비 글자, 포인트는 로고 파랑.
+   상태 배지만 옅게 구분: 대기(새 건)=옅은 파랑, 조율중=옅은 회색, 개통 완료=옅은 초록. */
+#rc-stats button b,#rc-stats button:nth-child(2) b,#rc-stats button:last-child b{color:#01113c}
+#rc-stats .rc-zero b{color:#9aa4b2}
+#rc-review b{color:#0086db}
+#rc-rate strong{color:#01113c}
+.rc-alert{color:#0a6aa8}
+#rc-warn{color:#b42318}
+#reservations .rc-quote-tools label{color:#4b5563}
+.rc-card em{background:#f1f3f6;color:#4b5563;font-weight:650}
+.rc-card em.wait{background:#e8f3fc;color:#0a6aa8}
+.rc-card em.hold{background:#eef0f3;color:#374151}
+.rc-card em.active{background:#f1f3f6;color:#4b5563}
+.rc-card em.alert{background:#eef0f3;color:#374151}
+.rc-card em.sold{background:#ecf6f1;color:#2f6f5a}
+.rc-card:has(.alert) .rc-meta{color:#0a6aa8}
+.rc-look{color:#4b5563;background:#f3f5f8;border-color:#e2e7ee}
+.rc-unsaved,.rc-again b{color:#0a6aa8}
+#reservations .rc-quick button[aria-pressed=true],
+#reservations .rc-quick .q-hold[aria-pressed=true],
+#reservations .rc-quick .q-check[aria-pressed=true],
+#reservations .rc-quick .q-done[aria-pressed=true]{background:#eaf4fc;border-color:#0086db;color:#01113c;font-weight:800;border-width:2px}
+#reservations .rc-again button[aria-pressed=true]{background:#eaf4fc;border-color:#0086db;color:#01113c}
 /* 후속관리에 적혀 있던 개통 전 일정 — 진행 중 맨 위 */
 .rc-pre{background:#f7fafd;border:1px solid #e1e9f2;border-radius:13px;padding:10px 12px;margin-bottom:9px}
 .rc-pre-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:0 0 6px;font-size:14px;color:#33465f}
@@ -3342,7 +3350,14 @@ summary.arch-month:hover{color:var(--ink)}
 .rc-pre-i{display:block;background:#fff;border:1px solid #e4e9f0;border-radius:10px;padding:10px 12px;margin-top:6px;color:inherit;text-decoration:none;min-height:44px}
 .rc-pre-i strong{font-size:15px;color:var(--ink)}
 .rc-pre-i em{font-size:12px;font-style:normal;font-weight:650;border-radius:6px;padding:3px 7px;flex:none;background:#eaf4fc;color:#2b6fa3}
-.rc-pre-i em.alert{background:#fff0e3;color:#b0581c}
+.rc-pre-i em.alert{background:#eef0f3;color:#374151}
 /* 후속관리 위 안내 한 줄: 개통 전 건은 고객예약에서 */
 #view-issues .iss-preopen{display:block;margin:8px 0;padding:10px 12px;border-radius:10px;background:#f4f8fc;border:1px solid #dfe8f2;color:#2b5f8c;font-size:13px;font-weight:650;text-decoration:none;min-height:40px;box-sizing:border-box}
 #view-issues .iss-preopen[hidden]{display:none}
+/* 고객 후속(후속관리) 안 주황도 걷어냄 — 오늘·임박은 네이비 톤, 기한 지남만 옅은 빨강 유지 */
+#view-issues .fu-stats [data-fu=today] b{color:#01113c}
+#view-issues [data-tone=near] .ln-dday{color:#01113c;background:#eef1f6}
+#view-issues .ln-dday.is-soon{background:#eef1f6;border-color:#dde3ec;color:#374151}
+#view-issues .iss-imp.is-must{background:#eef1f6;color:#01113c}
+#view-issues .ic-chip.ic-reserve,#arch-pane-history .ic-chip.ic-reserve{background:#e8f3fc;color:#0a6aa8}
+#view-issues .iss-st.is-check,#view-issues .iss-pr.is-high{background:#eef1f6;color:#01113c}
