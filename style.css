@@ -3376,3 +3376,17 @@ summary.arch-month:hover{color:var(--ink)}
 #reservations .rc-look{margin-right:4px;font-size:13px}
 #reservations .rc-visit{background:#edf4fa;color:#285577;border-color:#d4e4f2}
 #reservations .rc-latest{font-size:14px;color:#33465f;font-weight:600}
+
+/* 2026-12-25 뮤즈 #520, 종훈 '다 반영해' — 뉴스 화면만
+   ① 날짜 옆 오늘·어제·N일 전(로고 파랑), 오늘 글은 제목 앞 점 하나
+   ② 상태 필터 줄 숨김 → 건수(왼쪽)·정렬(오른쪽)만
+   ③ [뉴스]·완료 대신 제목 앞 소제목 칩 + 제목 아래 요약 한 줄 */
+#view-list .is-one-line .list-filters[hidden] + .list-sorts{margin-left:auto}
+#view-list .bt-wait{color:#c5cad3}
+.feed-item.is-news .t-tag.t-chip{display:inline-block;font-size:11.5px;font-weight:700;background:#eaf5fd;color:#006daf;border-radius:6px;padding:2px 7px;vertical-align:2px;letter-spacing:-.2px;margin-right:6px}
+.feed-today{display:inline-block;width:7px;height:7px;border-radius:50%;background:#007bc7;vertical-align:middle;position:relative;top:-2px;margin-right:7px}
+.feed-sum{display:block;margin-top:5px;font-size:13.5px;line-height:1.45;color:#4b5563;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.feed-item.is-news .feed-meta{margin-top:6px}
+@media (max-width:720px){
+  .feed-sum{font-size:13.5px}
+}

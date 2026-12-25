@@ -1788,20 +1788,72 @@
     } else box.classList.remove('is-folded');
   }
 
+  /* 2026-12-25 뮤즈 #520, 종훈 '다 반영해': 뉴스 화면 전용 표시
+     · 날짜 옆 `오늘`·`어제`·`N일 전`(7일 안), 오늘 글은 제목 앞 점 하나
+     · 상태 필터 줄 숨김(건수·정렬만), 카드의 [뉴스]·완료 대신 소제목 칩 + 제목 아래 요약 한 줄 */
+  function isNewsView() { return canonicalCategory(state.category) === '뉴스'; }
+  function dayDiff(iso) {
+    const d = new Date(iso);
+    if (isNaN(d)) return null;
+    const a = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const n = new Date(); const b = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+    return Math.round((b - a) / 86400000);
+  }
+  function relDay(iso) {
+    const n = dayDiff(iso);
+    if (n === null || n < 0 || n > 6) return '';
+    return n === 0 ? '오늘' : n === 1 ? '어제' : `${n}일 전`;
+  }
+  /* 요약 한 줄 — 지금 쪽(15건)의 본문만 따로 받아 첫 내용 줄을 쓴다 */
+  async function fetchSummaries(ids) {
+    const map = new Map();
+    if (!ids || !ids.length) return map;
+    const { data, error } = await db.from('ai_board_posts').select('id,content').in('id', ids);
+    if (error) return map;
+    (data || []).forEach((r) => { const t = actSummary(r.content, false); if (t) map.set(r.id, t); });
+    return map;
+  }
+  /* 뉴스 카드 제목 — 앞 `[소제목]`을 칩으로, 없으면 분류된 소제목(통신뉴스·시세·모비고)을 칩으로 */
+  function newsTitleParts(p) {
+    const t = splitTitle(p.title);
+    const m = t.match(/^\s*\[([^\]\n]{1,12})\]\s*/);
+    const subs = (p._subs || postSubLabels(p, '뉴스') || []).filter((x) => x && x !== SUB_ETC);
+    const label = m ? m[1] : (subs[0] || '');
+    const rest = m ? t.slice(m[0].length) : t;
+    return (label ? `<span class="t-tag t-chip">${esc(label)}</span>` : '') + esc(rest);
+  }
+
   /* 목록 행 — 2026-12-07 종훈 님 요청: 뽐뿌 피드식
      1줄 = 제목(진한 검정) · 2줄 = 왼쪽 [말머리] 💬 N 작성자 배지 상태, 오른쪽 끝 작성일시.
      글 번호(#154 — AI가 글을 부르는 번호)는 메타 줄에 아주 흐리게 남긴다. */
-  function renderListRows(rows, actMap, sort) {
+  function renderListRows(rows, actMap, sort, sumMap) {
     const notices = rows.filter(isListNoticePost).slice(0, 3);
     const noticeIds = new Set(notices.map((p) => p.id));
     renderNoticeStrip(notices);
+    const news = isNewsView();
     const html = rows.filter((p) => !noticeIds.has(p.id)).map((p) => {
       const a = actMap.get(p.id) || {};
       const cmt = a.count || 0;
       const posted = fmtShort(p.created_at);
       const pinned = isListPinned(p);
+      if (news) {
+        const rel = relDay(p.created_at);
+        const sum = sumMap && sumMap.get(p.id);
+        return `<li class="feed-item is-news${pinned ? ' is-pinned' : ''}">
+        <a class="feed-link" href="#/p/${p.id}" data-list-id="${p.id}">
+          <span class="feed-title">${rel === '오늘' ? '<span class="feed-today" title="오늘 올라온 글"></span>' : ''}${pinned ? '<span class="feed-pin">고정</span>' : ''}${newsTitleParts(p)}${cmt ? `<span class="feed-cn">[${cmt}]</span>` : ''}${nbHtml(p, a.list, cmt)}</span>
+          ${sum ? `<span class="feed-sum">${esc(sum)}</span>` : ''}
+          <span class="feed-meta">
+            ${p.author ? badge(p.author) : ''}
+            ${p.status && p.status !== '완료' ? flagChips(p, { noOwner: true, noPriority: true }) : ''}
+            <span class="feed-no">#${p.id}</span>
+            <span class="feed-time">${rel ? `<span class="feed-rel">${rel}</span>` : ''}${posted}</span>
+          </span>
+        </a>
+      </li>`;
+      }
       return `<li class="feed-item${pinned ? ' is-pinned' : ''}">
-        <a class="feed-link" href="#/p/${p.id}">
+        <a class="feed-link" href="#/p/${p.id}" data-list-id="${p.id}">
           <span class="feed-title">${pinned ? '<span class="feed-pin">고정</span>' : ''}${titleParts(p.title)}${cmt ? `<span class="feed-cn">[${cmt}]</span>` : ''}${nbHtml(p, a.list, cmt)}</span>
           <span class="feed-meta">
             <span class="feed-cat">[${esc(canonicalCategory(p.category))}]</span>
@@ -1882,6 +1934,8 @@
     state.listKey = key;
     $('#post-rows').innerHTML = '<li class="feed-loading">불러오는 중…</li>';
     $('#list-empty').hidden = true;
+    /* 2026-12-25 #520: 탭을 바꿔 불러오는 동안 이전 건수(예: 67건)가 남지 않게 */
+    $('#board-title').innerHTML = '<b class="bt-wait">…</b>건';
     syncListFilters();
     syncListSorts();
     refreshDecideCount(key);
@@ -1980,8 +2034,13 @@
       return loadPosts();
     }
 
+    let sumMap = null;
+    if (isNewsView() && rows.length) {
+      sumMap = await fetchSummaries(rows.map((p) => p.id));
+      if (state.listKey !== key) return;
+    }
     renderBoardTitle(term);
-    renderListRows(rows, actMap, sort);
+    renderListRows(rows, actMap, sort, sumMap);
     $('#list-empty').hidden = rows.length > 0;
     if (!rows.length) {
       $('#list-empty').textContent = term
@@ -1996,6 +2055,8 @@
 
   /* #/list 빠른 필터 칩 상태 표시 */
   function syncListFilters() {
+    const lfBox = $('#list-filters');
+    if (lfBox) lfBox.hidden = isNewsView();   /* 2026-12-25 #520-2: 뉴스는 대부분 완료라 상태 필터 줄을 뺀다 */
     $$('#list-filters .list-filter').forEach((b) => {
       const on = (b.dataset.lf || 'all') === state.listFilter;
       b.classList.toggle('on', on);
@@ -5791,7 +5852,20 @@
     location.hash = target;
   }
 
-  function setCategory(cat, sub) {
+  /* 2026-12-25 뮤즈 #520: 목록에서 글을 열었다가 돌아오면 그 글이 있던 자리로 (홈 forumReturn과 같은 방식) */
+  let listReturn = null;
+  function restoreListScroll(pos) {
+    if (!pos || state.view !== 'list') return;
+    const anchor = pos.id && document.querySelector('#post-rows [data-list-id="' + pos.id + '"]');
+    window.scrollTo({ top: anchor ? scrollY + anchor.getBoundingClientRect().top - pos.y : pos.scroll, behavior: 'instant' });
+  }
+  function takeListReturn(here) {
+    const pos = listReturn;
+    listReturn = null;
+    return pos && pos.hash === here ? pos : null;
+  }
+
+  function setCategory(cat, sub, page) {
     const c2 = canonicalCategory(cat);
     const nextCat = CATEGORIES.includes(c2) ? c2 : ALL;
     if (nextCat !== state.category) state.subcatCounts = null;   /* 말머리가 바뀔 때만 탭 글 수를 다시 센다 */
@@ -5800,13 +5874,13 @@
     /* 말머리를 바꾸면 소제목은 `전체`로 — 주소에 ?sub=가 있으면 그것으로 */
     const labels = subTabLabels(state.category) || ['전체'];
     state.subcat = labels.includes(sub) ? sub : '전체';
-    state.page = 1;
+    state.page = Math.max(1, Number(page) || 1);
     state.q = '';
     state.listFilter = 'all';
     buildTabs();
     if (state.view !== 'list') showView('list');
     syncTopSearch();
-    loadPosts();
+    return loadPosts();
   }
 
   async function route() {
@@ -5844,7 +5918,9 @@
       const sub = subLabels.includes(subRaw) ? subRaw : '전체';
       const already = state.view === 'list' && state.category === cat && state.subcat === sub && !state.q && state.page === 1;
       if (already && state.loaded && !state.dirty && cat!=='고객예약') return;
-      setCategory(cat, sub);
+      const back = takeListReturn(here);
+      const done = setCategory(cat, sub, back ? back.page : 1);
+      if (back) { await done; restoreListScroll(back); }
       return;
     }
 
@@ -5909,9 +5985,12 @@
       state.page = 1;
       state.listFilter = lf;
       state.listSort = sort;
+      const back = takeListReturn(here);
+      if (back) state.page = back.page;
       buildTabs();
       showView('list');
       await loadPosts();
+      if (back) restoreListScroll(back);
       return;
     }
 
@@ -6194,6 +6273,11 @@
     hot.open=false; /* 2026-12-19 B안: 인기글 기본 접힘, 직접 펼치면 기억 */
     try{hot.open=localStorage.getItem('yescore.hot.folded')==='0';}catch{}
     hot.addEventListener('toggle',()=>{try{localStorage.setItem('yescore.hot.folded',hot.open?'0':'1');}catch{}});
+    $('#post-rows').addEventListener('click', (e) => {
+      const a = e.target.closest('a[data-list-id]');
+      if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      listReturn = { hash: location.hash || '#/list', scroll: scrollY, id: a.dataset.listId, y: a.getBoundingClientRect().top, page: state.page };
+    });
     $('#view-dashboard').addEventListener('click',e=>{
       if(e.target.closest('#forum-more')){
         forumLimit+=FORUM_PAGE;
