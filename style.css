@@ -3390,3 +3390,8 @@ summary.arch-month:hover{color:var(--ink)}
 @media (max-width:720px){
   .feed-sum{font-size:13.5px}
 }
+
+/* 2026-12-25 뮤즈 #521 댓글, 종훈 '둘 다 고쳐' — 오늘 점이 있으면 N 배지는 뺌(app.js), 칩·날짜·글번호 한 단계 진하게 */
+.feed-item.is-news .t-tag.t-chip{background:#ddeefa;color:#00558a}
+.feed-item.is-news .feed-time{color:#5f6673}
+.feed-item.is-news .feed-no{color:#8a919c}

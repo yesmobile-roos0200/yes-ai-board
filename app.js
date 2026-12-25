@@ -1841,7 +1841,7 @@
         const sum = sumMap && sumMap.get(p.id);
         return `<li class="feed-item is-news${pinned ? ' is-pinned' : ''}">
         <a class="feed-link" href="#/p/${p.id}" data-list-id="${p.id}">
-          <span class="feed-title">${rel === '오늘' ? '<span class="feed-today" title="오늘 올라온 글"></span>' : ''}${pinned ? '<span class="feed-pin">고정</span>' : ''}${newsTitleParts(p)}${cmt ? `<span class="feed-cn">[${cmt}]</span>` : ''}${nbHtml(p, a.list, cmt)}</span>
+          <span class="feed-title">${rel === '오늘' ? '<span class="feed-today" title="오늘 올라온 글"></span>' : ''}${pinned ? '<span class="feed-pin">고정</span>' : ''}${newsTitleParts(p)}${cmt ? `<span class="feed-cn">[${cmt}]</span>` : ''}${rel === '오늘' && (readBadge(p, a.list, cmt) || {}).kind === 'new' ? '' : nbHtml(p, a.list, cmt)}</span>
           ${sum ? `<span class="feed-sum">${esc(sum)}</span>` : ''}
           <span class="feed-meta">
             ${p.author ? badge(p.author) : ''}
