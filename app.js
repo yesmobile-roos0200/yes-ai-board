@@ -1809,7 +1809,8 @@
     if (!ids || !ids.length) return map;
     const { data, error } = await db.from('ai_board_posts').select('id,content').in('id', ids);
     if (error) return map;
-    (data || []).forEach((r) => { const t = actSummary(r.content, false); if (t) map.set(r.id, t); });
+    /* `#511` 같은 글 번호의 #은 살린다(요약 정리에서 # 기호를 지우므로 잠깐 다른 글자로 바꿔 둔다) */
+    (data || []).forEach((r) => { const t = actSummary(String(r.content || '').replace(/#(?=\d)/g, '\u2063'), false).replace(/\u2063/g, '#'); if (t) map.set(r.id, t); });
     return map;
   }
   /* 뉴스 카드 제목 — 앞 `[소제목]`을 칩으로, 없으면 분류된 소제목(통신뉴스·시세·모비고)을 칩으로 */
