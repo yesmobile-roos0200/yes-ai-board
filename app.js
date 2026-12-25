@@ -1792,12 +1792,11 @@
      · 날짜 옆 `오늘`·`어제`·`N일 전`(7일 안), 오늘 글은 제목 앞 점 하나
      · 상태 필터 줄 숨김(건수·정렬만), 카드의 [뉴스]·완료 대신 소제목 칩 + 제목 아래 요약 한 줄 */
   function isNewsView() { return canonicalCategory(state.category) === '뉴스'; }
+  /* 오늘·어제는 한국 날짜 기준 — 기기 시간대가 달라도 같게 */
   function dayDiff(iso) {
-    const d = new Date(iso);
-    if (isNaN(d)) return null;
-    const a = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    const n = new Date(); const b = new Date(n.getFullYear(), n.getMonth(), n.getDate());
-    return Math.round((b - a) / 86400000);
+    const a = kstYmd(iso), b = todayKstYmd();
+    if (!a || !b) return null;
+    return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
   }
   function relDay(iso) {
     const n = dayDiff(iso);
