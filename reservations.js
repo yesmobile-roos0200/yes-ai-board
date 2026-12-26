@@ -159,13 +159,12 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     const showPre=!q&&!stage&&(mode==='진행 중'||mode==='방문 예정')&&preList.length>0;
     $('#rc-count').textContent=(q?'전체 고객 검색':modeName[mode]||mode)+' · '+list.length+'건'+(showPre?' + 개통 전 일정 '+preList.length+'건':'');
     const oldest=!q&&mode==='진행 중'&&list.length?list.reduce((m,r)=>{const t=(r.post?.created_at||'').slice(0,10);return t&&(!m||t<m)?t:m;},''):'';
-    $('#rc-sort').textContent=q?'정렬: 오늘 방문 → 다가오는 방문 → 대기·최근 수정(최신 순) → 중요도 → 다시 볼 것 → 상담중 → 최근 순 · 카드마다 지금 상태 표시':mode==='다시 보기'?'정렬: 다시 볼 날 오래된 것부터':
-      mode==='진행 중'?'개통 완료 전까지 여기 남아요 · 오늘 방문 → 다가오는 방문 → 대기·최근 재연락 → 중요도 → 다시 볼 것 → 상담중 순 · 날짜 없는 단순 문의는 메인 방문예정 탭에 안 떠요':
-      mode==='방문 예정'?'방문확정 건을 방문일 빠른 순으로 · 오늘부터 모아 봐요 · 날짜 없는 단순 문의는 메인 방문예정 탭에 안 떠요':
-      '정렬: 오늘 방문 → 다가오는 방문 → 대기·최근 수정(최신 순) → 중요도 → 다시 볼 것 → 상담중 → 최근 순'+(oldest?' · 가장 오래된 건 '+(days(oldest)>0?days(oldest)+'일 전':'오늘')+' 올림':'');
+    const sortText=mode==='다시 보기'?'다시 볼 날 오래된 순':'';
+    $('#rc-sort').textContent=sortText;
+    $('#rc-sort').hidden=!sortText;
     $('#rc-reset').hidden=!q&&!stage&&mode==='진행 중';
     const dleft=s=>{const n=-days(s);return n===0?'오늘':n>0?'D-'+n:(-n)+'일 지남';};
-    const preBox=showPre?`<section class="rc-pre" aria-label="후속관리에 적힌 개통 전 일정"><p class="rc-pre-h"><b>개통 전 일정 ${preList.length}건</b><small>후속관리에 적혀 있던 건 · 누르면 수정 창</small></p>${preList.map(i=>`<a class="rc-pre-i" href="#/issues?open=${encodeURIComponent(i.id)}"><span class="rc-line"><strong>${e(i.customer||i.title||'')}</strong><em class="${i.at&&i.at<=today()?'alert':'wait'}">${i.at?e(dleft(i.at)):'날짜 없음'}</em></span><span class="rc-preview">${e([i.task_type,i.at?date(i.at):'',i.linked?'글은 '+badge(i.linked):''].filter(Boolean).join(' · '))}</span></a>`).join('')}</section>`:'';
+    const preBox=showPre?`<section class="rc-pre" aria-label="개통 전 일정"><p class="rc-pre-h"><b>개통 전 일정 ${preList.length}건</b></p>${preList.map(i=>`<a class="rc-pre-i" href="#/issues?open=${encodeURIComponent(i.id)}"><span class="rc-line"><strong>${e(i.customer||i.title||'')}</strong><em class="${i.at&&i.at<=today()?'alert':'wait'}">${i.at?e(dleft(i.at)):'날짜 없음'}</em></span><span class="rc-preview">${e([i.task_type,i.at?date(i.at):'',i.linked?'글은 '+badge(i.linked):''].filter(Boolean).join(' · '))}</span></a>`).join('')}</section>`:'';
     $('#rc-list').innerHTML=preBox+list.map(r=>{
       const alerts=reminders(r);
       const note=(r.memo||'').trim().split(/\r?\n/,1)[0];
@@ -182,7 +181,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
         ${amount?'<span class="rc-quote">'+e(amount)+' · '+(r.quoted?date(r.quoted)+' 안내 · '+days(r.quoted)+'일 경과':'안내일 미입력')+'</span>':''}
         <span class="rc-meta">${e([...alerts,elapsed(r)].filter(Boolean).join(' · ')||r.type)} <small>${r.comments.length?'댓글 '+r.comments.length+' · ':''}${r.post?e(r.post.author)+' · '+e(date(day(r.post.created_at)))+' 올림'+(r.post.updated_at&&day(r.post.updated_at)!==day(r.post.created_at)?' · '+e(date(day(r.post.updated_at)))+' 수정':''):e(date(recent(r).slice(0,10)))}</small></span>
       </button>${!wide.matches&&selected===r.key?detail(r):''}</article>`;
-    }).join('')||'<p class="rc-empty">'+(!q&&!stage&&mode==='진행 중'?'<b>진행 중 0건</b><br>개통 전에 챙길 상담·견적이 없어요.'+(loadedAt?'<br><small>'+e(loadedAt)+' 기준 · 새로 올라오면 여기 떠요</small>':''):'조건에 맞는 기록이 없어요.')+'</p>';
+    }).join('')||'<p class="rc-empty">'+(!q&&!stage&&mode==='진행 중'?'<b>진행 중 0건</b>':'조건에 맞는 기록이 없어요.')+'</p>';
     $('#rc-side').innerHTML=wide.matches&&selected?detail(list.find(r=>r.key===selected)):'';
     $('#rc-side').scrollTop=0;
   }
