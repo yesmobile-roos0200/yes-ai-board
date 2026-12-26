@@ -2557,12 +2557,13 @@
       if (r.visit_at) resPostIds.add(String(r.post_id));
     });
     // a) 방문확정 예약
+    const VISIT_MAX_DAYS = 14;   /* 홈 방문 탭에는 지난 기한~14일 이내만 노출(먼 미래 연락 예정 제외) */
     reservations.forEach((r) => {
       if (!r || r.kind === '보고서' || !r.visit_at) return;
       if (VISIT_CLOSED_STAGES.includes(String(r.stage || ''))) return;
       const ymd = kstYmd(r.visit_at);
       const diff = visitDayDiff(ymd);
-      if (diff === null) return;
+      if (diff === null || diff > VISIT_MAX_DAYS) return;
       const p = r.post_id != null ? postById.get(r.post_id) : null;
       const postTitle = p ? splitTitle(p.title) : '';
       const memo = [r.model, firstLine(r.memo) || postTitle].filter(Boolean).join(' · ').slice(0, 120);
@@ -2583,7 +2584,7 @@
       if (m && resPostIds.has(m[1])) return;   // 같은 글에 예약확정이 이미 있으면 그쪽만
       const ymd = i.scheduled_at ? kstYmd(i.scheduled_at) : (i.due_date ? String(i.due_date).slice(0, 10) : '');
       const diff = visitDayDiff(ymd);
-      if (diff === null) return;   // 날짜 없는 건은 안 띄운다
+      if (diff === null || diff > VISIT_MAX_DAYS) return;   // 날짜 없거나 14일 넘게 남은 건은 안 띄운다
       const rawTitle = String(i.title || '').trim();
       const customer = String(i.customer || '').trim();
       const title = customer && rawTitle && !rawTitle.includes(customer) ? customer + ' · ' + rawTitle : (rawTitle || customer || '고객 일정');
@@ -2603,7 +2604,7 @@
       if (resPostIds.has(String(p.id)) || issuePostIds.has(String(p.id))) return;
       const ymd = String(p.due_date).slice(0, 10);
       const diff = visitDayDiff(ymd);
-      if (diff === null) return;
+      if (diff === null || diff > VISIT_MAX_DAYS) return;
       const memo = [p.status && p.status !== '진행' ? '상태 ' + p.status : '', p.owner ? '담당 ' + p.owner : ''].filter(Boolean).join(' · ');
       items.push({
         key: 'p' + p.id, diff, ymd, sortTime: 0, time: '',
