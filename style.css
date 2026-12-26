@@ -2972,7 +2972,8 @@ body:not(.is-monthly-view) #tabs.is-pp.has-subrow{background:#ffffff;border-bott
 .rc-analysis{margin-top:10px;background:#eff5fa;border-radius:12px;padding:9px 12px}
 #rc-month{max-width:165px}
 #rc-rate{flex-wrap:wrap;font-size:13px}
-#rc-rate button,#reservations .rc-controls button{font-size:12px;padding:6px 9px}
+#rc-rate button,#reservations .rc-controls button,#reservations .rc-more-actions button{font-size:12px;padding:6px 9px}
+.rc-more-actions{margin-top:10px;gap:6px;justify-content:flex-end}
 .rc-help{color:#57667e;font-size:13px;margin:8px 2px;line-height:1.8}
 #reservations summary{cursor:pointer;font-weight:700}
 .rc-tools{position:sticky;top:var(--rc-top);z-index:10;background:#f6f8fc;padding:8px 0}

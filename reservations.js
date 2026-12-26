@@ -448,16 +448,15 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     <div id="rc-warn" role="alert" hidden></div>
     <div id="rc-stats"></div>
     <div class="rc-tools"><input id="rc-q" type="search" aria-label="전체 고객 검색" placeholder="전체 고객 · 기종 · 견적 · 댓글 검색"><div id="rc-review"></div></div>
-    <details id="rc-details"><summary>상세 분류 · 방문 · 월간 통계</summary>
+    <details id="rc-details"><summary>더보기</summary>
       <div id="rc-tabs"></div>
       <select id="rc-stage" aria-label="상담 상태"><option value="">상태 전체</option>${options([...stages,'미분류'])}</select>
       <div id="rc-extra"></div>
       <div class="rc-line rc-analysis"><input aria-label="성과 기준월" type="month" value="${month}" id="rc-month"><div id="rc-rate"></div></div>
-      <p class="rc-help">상담중에는 견적·입고 대기와 방문 예정도 포함돼요. 빠른 버튼으로 상담중을 선택하면 3일, 개통완료는 30일 후 다시 보기에 떠요. 직접 지정한 날짜가 우선이에요. 조건대기는 기간과 관계없이 별도로 보관해요.</p>
-      <p class="rc-help">기존 완료는 게시글만 완료된 건이에요. 월 개통은 개통일, 상담 전환율은 해당 월에 시작한 상담 기준이에요.</p>
+      <div class="rc-line rc-more-actions"><button id="rc-refresh">새로고침</button><button id="rc-classic">기존 목록</button></div>
     </details>
     <div class="rc-quote-tools"><label><input type="checkbox" id="rc-expired"> 유효기간 지난 진행 견적만 보기</label></div>
-    <div class="rc-line rc-controls"><b id="rc-count" aria-live="polite"></b><button id="rc-reset" hidden>진행 중으로</button><button id="rc-refresh">새로고침</button><button id="rc-classic">기존 목록</button></div>
+    <div class="rc-line rc-controls"><b id="rc-count" aria-live="polite"></b><button id="rc-reset" hidden>진행 중으로</button></div>
     <p id="rc-sort" class="rc-sort"></p>
     <div class="rc-work"><div id="rc-list"></div><aside id="rc-side"></aside></div><dialog aria-label="상담 정보 관리"></dialog>`;
   const measure=()=>root.style.setProperty('--rc-top',document.querySelector('.topbar').offsetHeight+'px');
