@@ -2549,7 +2549,8 @@
     const resPostIds = new Set();
     const issuePostIds = new Set();
     issues.forEach((i) => {
-      const m = /^post:(\d+)$/.exec(String((i && i.source_ref) || '').trim());
+      if (!i || i.is_active !== true || i.status === '완료') return;
+      const m = /^post:(\d+)$/.exec(String(i.source_ref || '').trim());
       if (m) issuePostIds.add(m[1]);
     });
     reservations.forEach((r) => { if (r && r.post_id != null) resPostIds.add(String(r.post_id)); });
