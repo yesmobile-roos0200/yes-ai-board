@@ -851,9 +851,43 @@
   function stripInlineMarkup(text) {
     const re = new RegExp('\\{(?:' + MD_KEY_ALT + '):([^\n{}]*)\\}', 'gi');
     let prev = null;
-    let t = String(text == null ? '' : text);
+    /* 본문 이미지 `![설명](주소)`는 목록·요약에서 `[이미지: 설명]`으로만 보인다 (#549, 2026-12-26) */
+    let t = String(text == null ? '' : text).replace(MD_IMG_RE, (m, alt) => {
+      const a = String(alt || '').replace(/[*_`~]/g, '').trim();
+      return a ? `[이미지: ${a}]` : '[이미지]';
+    });
     for (let n = 0; n < 4 && t !== prev; n++) { prev = t; t = t.replace(re, '$1'); }
     return t;
+  }
+
+  /* ---------- 본문 이미지 (#549, 2026-12-26) ----------
+     · `![설명](주소)` 중 **우리 Storage 버킷 board-images 주소만** 이미지로 보여 준다. 외부 주소는 글자로만 남긴다.
+     · 버킷은 비공개라 <img>에 바로 못 넣는다. 화면에 붙은 뒤 로그인 세션으로 서명 주소(1시간)를 받아 채운다(hydrateBoardImages).
+     · 파일 이름 끝 `-가로x세로.png`(board-api v41이 붙임)로 자리 크기를 먼저 잡아 화면이 덜컹이지 않게 한다. */
+  const MD_IMG_RE = /!\[([^\]\n]*)\]\(([^\s)]+)\)/g;
+  const BOARD_IMG_BUCKET = 'board-images';
+  const BOARD_IMG_URL_RE = /^https:\/\/mveldownctofvhwcgnzz\.supabase\.co\/storage\/v1\/object\/(?:public\/|authenticated\/|sign\/)?board-images\/([A-Za-z0-9][A-Za-z0-9/_.-]{0,200}\.(?:png|jpe?g|webp))(?:\?[^\s]*)?$/i;
+  function boardImagePath(url) {
+    const raw = String(url == null ? '' : url).replace(/&amp;/g, '&');
+    const m = raw.match(BOARD_IMG_URL_RE);
+    if (!m || m[1].includes('..') || m[1].includes('//')) return '';
+    return m[1];
+  }
+  /* altEsc·urlEsc는 esc()를 거친 값. 반환: { ok, html } */
+  function mdImageHtml(altEsc, urlEsc) {
+    const alt = String(altEsc || '').trim();
+    const path = boardImagePath(urlEsc);
+    if (!path) {
+      return { ok: false, html: `<span class="md-img-blocked">[이미지${alt ? ': ' + alt : ''} · 외부 주소라 표시 안 함]</span>` };
+    }
+    const dim = path.match(/-(\d{1,4})x(\d{1,4})\.[a-z]+$/i);
+    const wh = dim ? ` width="${+dim[1]}" height="${+dim[2]}"` : '';
+    const label = alt || '이미지';
+    return {
+      ok: true,
+      html: `<button type="button" class="md-img" data-img-path="${esc(path)}" aria-label="${label} 크게 보기">` +
+        `<img alt="${label}"${wh} decoding="async"></button>`
+    };
   }
 
   function inlineMd(s) {
@@ -863,10 +897,17 @@
       codes.push(c);
       return '\u0000' + (codes.length - 1) + '\u0000';
     });
+    /* 이미지는 굵게·색·링크 규칙에 안 걸리게 먼저 바꿔 두고 마지막에 되살린다 (#549) */
+    const imgs = [];
+    t = t.replace(MD_IMG_RE, (m, alt, url) => {
+      imgs.push(mdImageHtml(alt, url).html);
+      return '\u0001' + (imgs.length - 1) + '\u0001';
+    });
     t = mdReviveEscapedSpans(t)
       .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
     t = mdBraceFormat(t);
     t = t.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    t = t.replace(/\u0001(\d+)\u0001/g, (m, i) => imgs[+i]);
     return t.replace(/\u0000(\d+)\u0000/g, (m, i) => '<code>' + codes[+i] + '</code>');
   }
 
@@ -1004,6 +1045,18 @@
       if (line.trim() === '') {
         flushAll();
         continue;
+      }
+
+      // 이미지만 있는 줄 → 그림 한 장(설명은 아래 작은 글씨) (#549)
+      const imgLine = line.trim().match(/^!\[([^\]\n]*)\]\(([^\s)]+)\)$/);
+      if (imgLine) {
+        const im = mdImageHtml(esc(imgLine[1]), esc(imgLine[2]));
+        if (im.ok) {
+          flushAll();
+          const cap = esc(imgLine[1]).trim();
+          out.push(`<figure class="md-figure">${im.html}${cap ? `<figcaption>${cap}</figcaption>` : ''}</figure>`);
+          continue;
+        }
       }
 
       // 일반 문단
@@ -6928,6 +6981,7 @@
 
   /* ---------- 시작 ---------- */
   async function boot() {
+    initBoardImages();
     bind();
     bindLines();
     bindIssues();
@@ -6942,7 +6996,7 @@
       if (!window.YES_DEMO) {
         await new Promise((ok) => {
           const s = document.createElement('script');
-          s.src = 'demo.js?v=20261224-1';
+          s.src = 'demo.js?v=20261226-1';
           s.onload = s.onerror = ok;
           document.head.appendChild(s);
         });
@@ -6981,6 +7035,146 @@
 
     const { data } = await db.auth.getSession();
     await enter(data.session);
+  }
+
+  /* ---------- 본문 이미지 채우기 · 크게 보기 (#549, 2026-12-26) ----------
+     · 화면에 `.md-img`가 붙으면(글·댓글·고객예약 어디든) 모아서 서명 주소를 한 번에 받는다.
+     · 서명 주소는 1시간짜리, 50분 동안 다시 쓴다. 로그인 멤버만 받을 수 있다(Storage 정책).
+     · 누르면 화면 가득 보기. 그림을 누르면 원래 크기 ↔ 화면 맞춤, 바깥·✕·Esc·뒤로 가기로 닫는다. */
+  const imgUrlCache = new Map();   /* path → { url, exp } */
+  const IMG_SIGN_SEC = 3600;
+  const IMG_CACHE_MS = 50 * 60 * 1000;
+  async function signedImageUrls(paths) {
+    const now = Date.now();
+    const out = {};
+    const need = [];
+    paths.forEach((p) => {
+      const c = imgUrlCache.get(p);
+      if (c && c.exp > now) out[p] = c.url; else if (!need.includes(p)) need.push(p);
+    });
+    if (need.length && db && db.storage && typeof db.storage.from === 'function') {
+      try {
+        const { data, error } = await db.storage.from(BOARD_IMG_BUCKET).createSignedUrls(need, IMG_SIGN_SEC);
+        if (!error && Array.isArray(data)) {
+          data.forEach((row) => {
+            if (row && row.path && row.signedUrl && !row.error) {
+              imgUrlCache.set(row.path, { url: row.signedUrl, exp: now + IMG_CACHE_MS });
+              out[row.path] = row.signedUrl;
+            }
+          });
+        }
+      } catch (e) { /* 아래에서 실패 표시 */ }
+    }
+    return out;
+  }
+  let imgHydrateQueued = false;
+  function queueImageHydrate() {
+    if (imgHydrateQueued) return;
+    imgHydrateQueued = true;
+    requestAnimationFrame(() => { imgHydrateQueued = false; hydrateBoardImages(); });
+  }
+  async function hydrateBoardImages() {
+    const btns = Array.from(document.querySelectorAll('.md-img:not([data-img-state])'));
+    if (!btns.length) return;
+    btns.forEach((b) => b.setAttribute('data-img-state', 'loading'));
+    const urls = await signedImageUrls(btns.map((b) => b.getAttribute('data-img-path')));
+    btns.forEach((b) => {
+      const img = b.querySelector('img');
+      const u = urls[b.getAttribute('data-img-path')];
+      if (!img || !u) { markImageFailed(b); return; }
+      img.addEventListener('load', () => b.setAttribute('data-img-state', 'ok'), { once: true });
+      img.addEventListener('error', () => markImageFailed(b), { once: true });
+      img.src = u;
+    });
+  }
+  function markImageFailed(b) {
+    b.setAttribute('data-img-state', 'error');
+    b.disabled = true;
+    if (!b.querySelector('.md-img-err')) {
+      const s = document.createElement('span');
+      s.className = 'md-img-err';
+      s.textContent = '이미지를 불러오지 못했어요';
+      b.appendChild(s);
+    }
+  }
+
+  let imgViewer = null;
+  function closeImageViewer(fromPop) {
+    if (!imgViewer || imgViewer.hidden) return;
+    imgViewer.hidden = true;
+    document.body.classList.remove('img-viewer-on');
+    const img = imgViewer.querySelector('.img-viewer-img');
+    img.removeAttribute('src');
+    if (!fromPop && history.state && history.state.yesImgViewer) history.back();
+  }
+  function ensureImageViewer() {
+    if (imgViewer) return imgViewer;
+    const v = document.createElement('div');
+    v.className = 'img-viewer';
+    v.hidden = true;
+    v.setAttribute('role', 'dialog');
+    v.setAttribute('aria-modal', 'true');
+    v.setAttribute('aria-label', '이미지 크게 보기');
+    v.innerHTML = '<div class="img-viewer-bar"><span class="img-viewer-title"></span>' +
+      '<a class="img-viewer-orig" target="_blank" rel="noopener noreferrer">원본</a>' +
+      '<button type="button" class="img-viewer-close" aria-label="닫기">✕</button></div>' +
+      '<div class="img-viewer-stage"><img class="img-viewer-img" alt=""></div>' +
+      '<div class="img-viewer-hint">그림을 누르면 원래 크기 · 바깥을 누르면 닫기</div>';
+    document.body.appendChild(v);
+    v.querySelector('.img-viewer-close').addEventListener('click', () => closeImageViewer(false));
+    v.querySelector('.img-viewer-stage').addEventListener('click', (e) => {
+      if (e.target.classList.contains('img-viewer-img')) { v.classList.toggle('is-actual'); return; }
+      closeImageViewer(false);
+    });
+    imgViewer = v;
+    return v;
+  }
+  async function openImageViewer(btn) {
+    const path = btn.getAttribute('data-img-path');
+    const alt = (btn.querySelector('img') || {}).alt || '이미지';
+    const v = ensureImageViewer();
+    const img = v.querySelector('.img-viewer-img');
+    const open = v.querySelector('.img-viewer-orig');
+    const thumb = btn.querySelector('img');
+    v.classList.remove('is-actual');
+    v.querySelector('.img-viewer-title').textContent = alt;
+    img.alt = alt;
+    if (thumb && thumb.src) img.src = thumb.src;
+    v.hidden = false;
+    document.body.classList.add('img-viewer-on');
+    try { history.pushState(Object.assign({}, history.state || {}, { yesImgViewer: true }), ''); } catch (e) { /* 무시 */ }
+    v.querySelector('.img-viewer-close').focus({ preventScroll: true });
+    const urls = await signedImageUrls([path]);   /* 1시간 넘게 열어 둔 화면이면 새 주소로 바꾼다 */
+    if (urls[path]) {
+      if (img.src !== urls[path]) img.src = urls[path];
+      open.href = urls[path];
+      open.hidden = false;
+    } else {
+      open.hidden = true;
+    }
+  }
+  function initBoardImages() {
+    document.addEventListener('click', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('.md-img') : null;
+      if (!btn || btn.disabled || btn.getAttribute('data-img-state') === 'error') return;
+      e.preventDefault();
+      e.stopPropagation();
+      openImageViewer(btn);
+    }, true);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && imgViewer && !imgViewer.hidden) {
+        e.stopImmediatePropagation();
+        closeImageViewer(false);
+      }
+    }, true);
+    window.addEventListener('popstate', () => closeImageViewer(true));
+    window.addEventListener('hashchange', () => closeImageViewer(true));
+    new MutationObserver((list) => {
+      for (const m of list) {
+        if (m.addedNodes && m.addedNodes.length) { queueImageHydrate(); return; }
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+    queueImageHydrate();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

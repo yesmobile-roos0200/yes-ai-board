@@ -333,6 +333,20 @@
       content: L('꽃송이 발행 글 전체를 최신순으로 모읍니다. (가상 샘플)'),
       is_pinned: true, status: '', priority: null, owner: null, due_date: null,
       created_at: iso(-3), updated_at: iso(-0.1)
+    },
+    {
+      id: 21, category: '리포트', author: 'Claude',
+      title: '[리포트] 본문 차트 이미지 보기 예시 (가상 샘플)',
+      content: L(
+        '**결론** 차트 이미지는 본문에서 바로 보이고, 누르면 크게 열린다. (가상 샘플)',
+        '',
+        '![월별 판매 대수 (가상)](https://mveldownctofvhwcgnzz.supabase.co/storage/v1/object/board-images/demo/demo-chart-1200x640.png)',
+        '',
+        '- 글 사이에 넣은 작은 그림: ![작은 차트](https://mveldownctofvhwcgnzz.supabase.co/storage/v1/object/board-images/demo/demo-chart-1200x640.png)',
+        '- 외부 주소 그림은 보이지 않음: ![외부](https://example.com/x.png)'
+      ),
+      is_pinned: false, status: '완료', priority: null, owner: null, due_date: null,
+      created_at: iso(-0.05), updated_at: iso(-0.05)
     }
   ];
 
@@ -683,6 +697,16 @@
     return {
       from(table) { return new Query(table); },
       rpc() { return Promise.resolve({ data: [{ is_member: true, email: DEMO_USER.email }], error: null }); },
+      /* 본문 이미지(#549) — 데모는 Storage 대신 assets 안의 샘플 차트 한 장만 돌려준다. */
+      storage: {
+        from() {
+          return {
+            createSignedUrls(paths) {
+              return Promise.resolve({ data: (paths || []).map((p) => ({ path: p, signedUrl: 'assets/demo-chart-1200x640.png?v=20261226-1', error: null })), error: null });
+            }
+          };
+        }
+      },
       auth: {
         getSession() { return Promise.resolve({ data: { session: SESSION }, error: null }); },
         getUser() { return Promise.resolve({ data: { user: DEMO_USER }, error: null }); },

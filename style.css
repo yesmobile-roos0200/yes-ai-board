@@ -3461,3 +3461,33 @@ summary.arch-month:hover{color:var(--ink)}
   #view-list .is-one-line .list-sorts{gap:5px}
   #view-list .is-one-line .list-sort{padding:0 11px;font-size:13px}
 }
+
+/* 본문 이미지·크게 보기 (#549, 2026-12-26) — 우리 Storage(board-images) 이미지만, 눌러서 화면 가득 */
+.md-figure{margin:14px 0 16px}
+.md-figure figcaption{margin-top:6px;font-size:12.8px;line-height:1.5;color:var(--muted);text-align:center}
+.md-img{
+  display:block;width:100%;max-width:100%;margin:0;padding:0;border:1px solid #e4e8ed;border-radius:10px;
+  background:#f6f8fb;cursor:zoom-in;overflow:hidden;font:inherit;color:inherit;text-align:center;position:relative;
+}
+.md-img img{display:block;width:100%;height:auto;max-height:560px;object-fit:contain;background:#ffffff}
+.md-img[data-img-state="loading"] img:not([src]){min-height:120px}
+.md-img[data-img-state="error"]{cursor:default;min-height:64px}
+.md-img[data-img-state="error"] img{display:none}
+.md-img-err{display:block;padding:20px 12px;font-size:13px;color:var(--muted)}
+.md-img:focus-visible{outline:3px solid #0086db;outline-offset:2px}
+li .md-img,p .md-img{margin:6px 0}
+.comment-body .md-img img{max-height:360px}
+.md-img-blocked{color:var(--muted);font-size:13px}
+body.img-viewer-on{overflow:hidden}
+.img-viewer{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:contain;background:rgba(10,14,22,.94);color:#fff}
+.img-viewer[hidden]{display:none}
+.img-viewer-bar{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px 16px;min-height:56px}
+.img-viewer-title{flex:1;min-width:0;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.img-viewer-orig{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid rgba(255,255,255,.35);border-radius:999px;color:#fff;font-size:14px;text-decoration:none}
+.img-viewer-orig[hidden]{display:none}
+.img-viewer-close{width:44px;height:44px;border:0;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font-size:20px;line-height:1;cursor:pointer}
+.img-viewer-stage{flex:1;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;padding:8px;overflow:hidden;touch-action:pan-x pan-y pinch-zoom}
+.img-viewer-img{display:block;min-width:0;min-height:0;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;cursor:zoom-in;background:#ffffff;border-radius:4px}
+.img-viewer.is-actual .img-viewer-stage{display:block;text-align:left;overflow:auto;-webkit-overflow-scrolling:touch}
+.img-viewer.is-actual .img-viewer-img{max-width:none;max-height:none;cursor:zoom-out}
+.img-viewer-hint{padding:6px 12px calc(10px + env(safe-area-inset-bottom));font-size:12.5px;color:rgba(255,255,255,.7);text-align:center}
