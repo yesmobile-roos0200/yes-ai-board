@@ -77,7 +77,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     if(!rows.length) $('#rc-list').textContent='고객예약을 불러오는 중…';
     try {
       const [posts,records,issues]=await Promise.all([
-        all(()=>db.from('ai_board_posts').select('id,category,title,author,content,created_at,status').in('category',['고객예약','견적서']).order('id',{ascending:false})),
+        all(()=>db.from('ai_board_posts').select('id,category,title,author,content,created_at,updated_at,status,priority,is_pinned,due_date').in('category',['고객예약','견적서']).order('id',{ascending:false})),
         demo?sample:all(()=>db.from(table).select('*').order('id')),
         // 2026-12-24 #503: 후속관리(issues)에 적힌 개통 전 건은 여기서 챙긴다. 읽기만 하고 issues 값은 바꾸지 않는다.
         preOpen?Promise.resolve(db.from('issues').select('id,title,customer,category,task_type,status,due_date,scheduled_at,source_ref').eq('category','고객예약').eq('is_active',true)).then(x=>x.error?[]:(x.data||[]),()=>[]):Promise.resolve([])
