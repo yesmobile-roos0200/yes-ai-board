@@ -1416,11 +1416,9 @@
      그리드에 없는 `세무·개인·정책·견적서`는 탭 옆 말머리 선택(select)으로 빠짐없이 고를 수 있다. */
   const PP_TABS = [
     { key: 'all', label: '전체' },
-    { key: 'decide', label: '결정필요' },
-    { key: 'new', label: '최근활동' },
-    { key: 'today', label: '오늘매장' },
-    { key: 'visit', label: '방문예정' },
-    { key: 'dev', label: '개발' }
+    { key: 'visit', label: '방문' },
+    { key: 'new', label: '최근' },
+    { key: 'decide', label: '결정' }
   ];
   const HOME_TABS = PP_TABS.map((t) => t.key);
   const HOME_ROW_MAX = 60;   /* 결정 요청 본문 미리보기 상한 */
