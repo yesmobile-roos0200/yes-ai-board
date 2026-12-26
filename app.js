@@ -459,8 +459,8 @@
     editing: false,
     dash: null,          // { posts, cmts, at }
     dashDirty: true,
-    homeTab: 'all',       // 홈(#/) 5탭 — all · decide · new · today · dev (2026-12-07)
-    homeCounts: null,     // 탭 옆 배지 숫자 { decide, unread, today, dev } — renderHome이 채운다
+    homeTab: 'all',       // 홈(#/) 6탭 — all · decide · new · today · visit · dev (2026-12-26 방문예정 추가)
+    homeCounts: null,     // 탭 옆 배지 숫자 { decide, unread, today, dev, visit } — renderHome이 채운다
     newOnly: false,       // 최근활동 탭 `안 읽은 글만` 칩 (2026-12-07)
     detailFrom: '#/',     // 글을 열기 전 화면 — 목록 버튼이 그 자리로 돌아간다
     arch: null,          // 결산·자료실 { posts, counts, at }
@@ -1408,15 +1408,18 @@
     { key: '리포트', label: '리포트', icon: 'report' }
   ];
 
-  /* 뽐뿌식 5탭 — 아래 말머리 11칸 탭 바를 대신한다 (2026-12-07 종훈 님 확정).
+  /* 뽐뿌식 홈 탭 — 아래 말머리 11칸 탭 바를 대신한다 (2026-12-07 종훈 님 확정, 2026-12-26 `방문예정` 추가로 6탭).
      · 전체 — 작성순 · 결정필요 — 상태 결정필요만
-     · 최근활동 — 글·댓글·수정순 · 오늘매장 — 오늘 올라왔거나 아직 안 끝난 매장 글 · 개발 — 개발 말머리
+     · 최근활동 — 글·댓글·수정순 · 오늘매장 — 오늘 올라왔거나 아직 안 끝난 매장 글
+     · 방문예정 — 날짜가 정해진 개통 전·중고 내방 예정만 D-day 순(단순 문의·상담은 안 띄운다)
+     · 개발 — 개발 말머리
      그리드에 없는 `세무·개인·정책·견적서`는 탭 옆 말머리 선택(select)으로 빠짐없이 고를 수 있다. */
   const PP_TABS = [
     { key: 'all', label: '전체' },
     { key: 'decide', label: '결정필요' },
     { key: 'new', label: '최근활동' },
     { key: 'today', label: '오늘매장' },
+    { key: 'visit', label: '방문예정' },
     { key: 'dev', label: '개발' }
   ];
   const HOME_TABS = PP_TABS.map((t) => t.key);
@@ -1505,6 +1508,72 @@
       link.hidden = true;
       link.textContent = '';
     }
+    paintTileDots();
+  }
+  /* ---------- 2026-12-26 추가 지시: 그리드 10칸 `새 글` 작은 점 ----------
+     숫자 배지(고객예약·후속관리·업무)가 켜져 있으면 숫자만 두고, 그 외 타일은
+     말머리별 최신 글(작성·수정) 시각이 마지막 열람 시각(`yes_board_tile_seen`)보다 크면
+     우상단에 작은 점 하나를 켠다. 타일을 누르면 그 시각으로 즉시 갱신해 점을 끈다. */
+  const TILE_SEEN_KEY = 'yes_board_tile_seen';
+  const TILE_POST_MATCH = {
+    '업무': (p) => canonicalCategory(p.category) === '업무',
+    '뉴스': (p) => canonicalCategory(p.category) === '뉴스',
+    '일일보고': (p) => ['일일보고', '사입'].includes(canonicalCategory(p.category)),
+    '블로그': (p) => canonicalCategory(p.category) === '블로그',
+    '리포트': (p) => canonicalCategory(p.category) === '리포트',
+    '자료실': (p) => isArchivePost(p),
+    '고객예약': (p) => canonicalCategory(p.category) === '고객예약'
+  };
+  let tileSeen = null;
+  function loadTileSeen() {
+    if (tileSeen) return tileSeen;
+    tileSeen = {};
+    if (!DEMO) {
+      try {
+        const d = JSON.parse(localStorage.getItem(TILE_SEEN_KEY) || 'null');
+        if (d && typeof d === 'object') tileSeen = d;
+      } catch (_) { tileSeen = {}; }
+    }
+    return tileSeen;
+  }
+  /* 저장값이 없는 타일(첫 접속)은 오늘 0시(KST)를 기준으로 둔다 — 오늘 올라온 글이 있는 타일만 점을 켜서 10칸 도배를 막는다. */
+  function tileSeenAt(key) {
+    const saved = Number(loadTileSeen()[key]);
+    if (Number.isFinite(saved) && saved > 0) return saved;
+    const t = Date.parse(todayKstYmd() + 'T00:00:00+09:00');
+    return Number.isFinite(t) ? t : Date.now();
+  }
+  function tileLatestMap(posts) {
+    const map = {};
+    Object.keys(TILE_POST_MATCH).forEach((k) => { map[k] = 0; });
+    (posts || []).forEach((p) => {
+      if (!p) return;
+      const t = postStamp(p);
+      Object.keys(TILE_POST_MATCH).forEach((k) => {
+        if (t > map[k] && TILE_POST_MATCH[k](p)) map[k] = t;
+      });
+    });
+    return map;
+  }
+  function paintTileDots() {
+    const grid = $('#nav-grid');
+    if (!grid) return;
+    const latest = tileLatestMap((state.dash && state.dash.posts) || []);
+    $$('#nav-grid .pp-tile').forEach((button) => {
+      const key = button.dataset.nav;
+      const dot = button.querySelector('.pp-tile-dot');
+      if (!dot) return;
+      const hasNew = Object.hasOwn(TILE_POST_MATCH, key) && latest[key] > tileSeenAt(key);
+      const numbered = tileCounts[key] > 0;
+      dot.hidden = !(hasNew && !numbered);
+    });
+  }
+  function markTileSeen(key) {
+    if (!Object.hasOwn(TILE_POST_MATCH, key)) return;
+    const seen = loadTileSeen();
+    seen[key] = Date.now();
+    if (!DEMO) { try { localStorage.setItem(TILE_SEEN_KEY, JSON.stringify(seen)); } catch (_) {} }
+    paintTileDots();
   }
   async function refreshTileCounts(force = false) {
     if (!state.member || !state.session || !db || DEMO || document.hidden || $('#nav-grid')?.hidden) return;
@@ -1536,13 +1605,15 @@
           <span class="pp-tile-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${PP_ICONS[d.icon] || ''}</svg></span>
           <span class="pp-tile-label">${esc(d.label)}</span>
           <span class="pp-count" hidden aria-hidden="true"></span>
+          <span class="pp-tile-dot" hidden aria-hidden="true"></span>
         </button>`;
     }).join('');
-    /* 탭 옆 배지 — 결정필요는 미완료 건수, 최근활동은 아직 안 읽은 새 글·새 댓글 건수 (2026-12-07) */
+    /* 탭 옆 배지 — 결정필요는 미완료 건수, 최근활동은 아직 안 읽은 새 글·새 댓글 건수 (2026-12-07), 방문예정은 날짜 있는 방문 건수 (2026-12-26) */
     const hc = state.homeCounts || {};
     const badgeOf = (key) => {
       if (key === 'decide') return hc.decide ? `<span class="pp-tab-n" title="결정필요 글">${hc.decide > 99 ? '99+' : hc.decide}</span>` : '';
       if (key === 'new') return hc.unread ? `<span class="pp-tab-n is-new" title="아직 안 읽은 새 글·새 댓글">${hc.unread > 99 ? '99+' : hc.unread}</span>` : '';
+      if (key === 'visit') return hc.visit ? `<span class="pp-tab-n" title="방문 예정">${hc.visit > 99 ? '99+' : hc.visit}</span>` : '';
       return '';
     };
     tabEl.innerHTML = PP_TABS.map((d) => {
@@ -2156,6 +2227,28 @@
   const HOME_POST_SELECT = 'id,category,author,title,is_pinned,created_at,updated_at,status,priority,owner,due_date';
   const HOME_POST_LIMIT = 500;
   const HOME_OLDER_LIMIT = 300;
+  /* 2026-12-26 `방문예정` 탭 재료 — board_reservations(방문확정)·issues(개통 전 고객예약).
+     둘 다 읽기만 한다(DB 값 변경 없음). 실패·권한 오류·DEMO면 빈 배열로 떨어져 기존 홈이 절대 깨지지 않는다. */
+  async function fetchVisitExtra() {
+    if (DEMO || !db) return { reservations: [], visitIssues: [] };
+    const safe = async (make) => {
+      try {
+        const r = await make();
+        if (r && !r.error && Array.isArray(r.data)) return r.data;
+      } catch (_) { /* 표가 없거나 권한이 없으면 조용히 비운다 */ }
+      return [];
+    };
+    const [reservations, visitIssues] = await Promise.all([
+      safe(() => db.from('board_reservations')
+        .select('id,post_id,kind,stage,customer,model,memo,visit_at,touched')
+        .limit(500)),
+      safe(() => db.from('issues')
+        .select('id,title,customer,category,task_type,status,due_date,scheduled_at,is_active,source_ref,next_action')
+        .eq('category', '고객예약')
+        .limit(500))
+    ]);
+    return { reservations, visitIssues };
+  }
   async function loadDashboard(force) {
     showView('dashboard');
     if (state.dash && !force && !state.dashDirty) {
@@ -2167,6 +2260,7 @@
       $('#home-empty').hidden = true;
     }
 
+    const visitPromise = fetchVisitExtra();
     const { data, error } = await db.from('ai_board_posts')
       .select(HOME_POST_SELECT)
       .order('created_at', { ascending: false })
@@ -2252,7 +2346,12 @@
       }
     }
 
-    state.dash = { posts, cmts, capped, at: new Date() };
+    const visitExtra = await visitPromise;
+    state.dash = {
+      posts, cmts, capped, at: new Date(),
+      reservations: visitExtra.reservations || [],
+      visitIssues: visitExtra.visitIssues || []
+    };
     state.dashDirty = false;
     renderHome();
   }
@@ -2418,11 +2517,119 @@
     return base.filter((p)=>!p._older).sort((a,b)=>msOf(b.created_at)-msOf(a.created_at)||b.id-a.id);
   }
 
+  /* ---------- 홈 `방문예정` 탭 재료 (2026-12-26 종훈 님 지시) ----------
+     날짜가 정해진 개통 전·중고 내방 예정만 D-day 순으로 모은다.
+     a) board_reservations: visit_at이 있고 단계가 판매완료·종료·장기보류가 아닌 건 → `예약 확정`
+     b) issues: 고객예약 · is_active · 미완료 · 개통 전(issueIsPreOpen) → `개통 전 일정`
+     c) ai_board_posts: 고객예약 · 미완료 · due_date 있음 · a/b에 연결 안 된 글 → `게시판 기한`
+     날짜 없는 단순 문의·상담은 여기 절대 넣지 않는다(고객예약 화면에만 남는다). */
+  const VISIT_CLOSED_STAGES = ['판매완료', '종료', '장기보류'];
+  function visitDayDiff(ymd) {
+    const m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const t = String(todayKstYmd()).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m || !t) return null;
+    const a = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const b = Date.UTC(Number(t[1]), Number(t[2]) - 1, Number(t[3]));
+    const n = Math.round((a - b) / 86400000);
+    return Number.isFinite(n) ? n : null;
+  }
+  function visitDdayText(n) { return n === 0 ? '오늘' : n > 0 ? 'D-' + n : (-n) + '일 지남'; }
+  function visitDateText(ymd, time) {
+    const m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return '';
+    const wd = ['일', '월', '화', '수', '목', '금', '토'][new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).getUTCDay()];
+    return `${Number(m[2])}/${Number(m[3])} (${wd})${time ? ' ' + time : ''}`;
+  }
+  function buildVisitItems(posts) {
+    const d = state.dash || {};
+    const reservations = Array.isArray(d.reservations) ? d.reservations : [];
+    const issues = Array.isArray(d.visitIssues) ? d.visitIssues : [];
+    const postById = new Map((posts || []).map((p) => [p.id, p]));
+    const items = [];
+    const resPostIds = new Set();
+    const issuePostIds = new Set();
+    issues.forEach((i) => {
+      const m = /^post:(\d+)$/.exec(String((i && i.source_ref) || '').trim());
+      if (m) issuePostIds.add(m[1]);
+    });
+    reservations.forEach((r) => { if (r && r.post_id != null) resPostIds.add(String(r.post_id)); });
+    // a) 방문확정 예약
+    reservations.forEach((r) => {
+      if (!r || r.kind === '보고서' || !r.visit_at) return;
+      if (VISIT_CLOSED_STAGES.includes(String(r.stage || ''))) return;
+      const ymd = kstYmd(r.visit_at);
+      const diff = visitDayDiff(ymd);
+      if (diff === null) return;
+      const p = r.post_id != null ? postById.get(r.post_id) : null;
+      const postTitle = p ? splitTitle(p.title) : '';
+      const memo = [r.model, firstLine(r.memo) || postTitle].filter(Boolean).join(' · ').slice(0, 120);
+      const local = kstInputValue(r.visit_at);
+      items.push({
+        key: 'r' + r.id, diff, ymd, sortTime: msOf(r.visit_at), time: local ? local.slice(11, 16) : '',
+        title: r.customer || postTitle || '고객 방문', memo,
+        source: '예약 확정', kind: 'res',
+        href: r.post_id != null ? '#/p/' + r.post_id : '#/c/' + encodeURIComponent('고객예약')
+      });
+    });
+    // b) 후속관리(issues)에 적힌 개통 전 일정
+    issues.forEach((i) => {
+      if (!i || i.category !== '고객예약') return;
+      if (i.is_active !== true || i.status === '완료') return;
+      if (!issueIsPreOpen(i)) return;
+      const m = /^post:(\d+)$/.exec(String(i.source_ref || '').trim());
+      if (m && resPostIds.has(m[1])) return;   // 같은 글에 예약확정이 이미 있으면 그쪽만
+      const ymd = i.scheduled_at ? kstYmd(i.scheduled_at) : (i.due_date ? String(i.due_date).slice(0, 10) : '');
+      const diff = visitDayDiff(ymd);
+      if (diff === null) return;   // 날짜 없는 건은 안 띄운다
+      const rawTitle = String(i.title || '').trim();
+      const customer = String(i.customer || '').trim();
+      const title = customer && rawTitle && !rawTitle.includes(customer) ? customer + ' · ' + rawTitle : (rawTitle || customer || '고객 일정');
+      const memo = [i.task_type, firstLine(i.next_action)].filter(Boolean).join(' · ').slice(0, 120);
+      const local = i.scheduled_at ? kstInputValue(i.scheduled_at) : '';
+      items.push({
+        key: 'i' + i.id, diff, ymd, sortTime: i.scheduled_at ? msOf(i.scheduled_at) : 0,
+        time: local ? local.slice(11, 16) : '',
+        title, memo, source: '개통 전 일정', kind: 'issue',
+        href: '#/issues?open=' + encodeURIComponent(i.id)
+      });
+    });
+    // c) 게시판에 올라온 고객예약 글의 기한(due_date) — a/b에 연결 안 된 글만
+    (posts || []).forEach((p) => {
+      if (!p || canonicalCategory(p.category) !== '고객예약') return;
+      if (p.status === '완료' || !p.due_date) return;
+      if (resPostIds.has(String(p.id)) || issuePostIds.has(String(p.id))) return;
+      const ymd = String(p.due_date).slice(0, 10);
+      const diff = visitDayDiff(ymd);
+      if (diff === null) return;
+      const memo = [p.status && p.status !== '진행' ? '상태 ' + p.status : '', p.owner ? '담당 ' + p.owner : ''].filter(Boolean).join(' · ');
+      items.push({
+        key: 'p' + p.id, diff, ymd, sortTime: 0, time: '',
+        title: splitTitle(p.title) || p.title || '고객예약 글', memo,
+        source: '게시판 기한', kind: 'post', href: '#/p/' + p.id
+      });
+    });
+    const seen = new Set();
+    return items.filter((x) => (seen.has(x.key) ? false : (seen.add(x.key), true)))
+      .sort((a, b) => a.diff - b.diff || a.sortTime - b.sortTime || String(a.key).localeCompare(String(b.key)));
+  }
+  function visitRowHtml(v) {
+    const cls = v.diff < 0 ? ' is-late' : v.diff === 0 ? ' is-today' : '';
+    return `<li class="visit-item"><a class="visit-link" href="${esc(v.href)}">
+      <span class="visit-day${cls}">${esc(visitDdayText(v.diff))}</span>
+      <span class="visit-main">
+        <span class="visit-top"><b class="visit-title">${esc(v.title)}</b><em class="visit-src src-${esc(v.kind)}">${esc(v.source)}</em></span>
+        <span class="visit-when">${esc(visitDateText(v.ymd, v.time))}</span>
+        ${v.memo ? `<span class="visit-memo">${esc(v.memo)}</span>` : ''}
+      </span>
+    </a></li>`;
+  }
+
   const HOME_TAB_HINT = {
     all: '최신 작성순',
     decide: '결정 필요 · 확인 요청',
     new: '글·댓글·수정순',
     today: '오늘 올라왔거나 아직 안 끝난 매장 글',
+    visit: '날짜 정해진 방문·내방만 가까운 순 · 단순 문의 제외',
     dev: '개발 말머리 전체'
   };
   const HOME_TAB_EMPTY = {
@@ -2430,6 +2637,7 @@
     decide: '지금 결정할 글이 없습니다.',
     new: '아직 올라온 글이 없습니다.',
     today: '오늘 매장 쪽에 움직인 글이 없습니다.',
+    visit: '예정된 방문이 없습니다. 날짜 없는 단순 문의·상담은 고객예약에만 남아요.',
     dev: '개발 말머리 글이 없습니다.'
   };
   // 홈과 결정필요 탭은 같은 요청 목록을 사용한다. 읽음은 처리 상태를 바꾸지 않는다.
@@ -2549,14 +2757,16 @@
     const unread = posts.filter((p) => readBadge(p, byPost.get(p.id))).length;
     const requests = homePostsFor('decide', posts, byPost);
     state.homeRequestIds = new Set(requests.map(p => p.id));
+    const visitItems = buildVisitItems(posts);
     state.homeCounts = {
       decide: requests.length,
       unread: unread,
       today: homePostsFor('today', posts, byPost).filter((p) => !isQuietPost(p, byPost.get(p.id))).length,
+      visit: visitItems.length,
       dev: posts.filter((p) => canonicalCategory(p.category) === '개발').length
     };
 
-    const source = tab === 'decide' ? requests : homePostsFor(tab, posts, byPost);
+    const source = tab === 'decide' ? requests : (tab === 'visit' ? [] : homePostsFor(tab, posts, byPost));
     const list=forumWriter?source.filter(p=>p.author===forumWriter):source;
     const main=tab==='all'&&!forumWriter;
     const writer=$('#forum-writer');
@@ -2570,7 +2780,10 @@
     const visible=state.newOnly?rows.filter(p=>readBadge(p,byPost.get(p.id))):rows;
     const row=p=>homeRowHtml(p,byPost.get(p.id),tab==='decide');
     let body='';
-    if(tab==='today'){
+    if(tab==='visit'){
+      /* 2026-12-26: 방문예정 탭 — 날짜 있는 방문만 D-day(가까운 순, 지난 건 맨 위) */
+      body=visitItems.map(visitRowHtml).join('');
+    }else if(tab==='today'){
       const fresh=visible.filter(p=>!isQuietPost(p,byPost.get(p.id)));
       const quiet=visible.filter(p=>isQuietPost(p,byPost.get(p.id)));
       body=fresh.slice(0,forumLimit).map(row).join('')+forumMore(fresh.length);
@@ -2588,13 +2801,14 @@
     if(tab==='decide')loadFocusLines(d, requests, byPost);
 
     /* 빈 상태 — 최근활동 탭에서 `안 읽은 글만`을 켰는데 0건이면 따로 안내한다 */
+    const totalShown = tab === 'visit' ? visitItems.length : (state.newOnly ? visible.length : list.length);
     const onlyEmpty = tab === 'new' && state.newOnly && !unreadN;
-    $('#home-empty').hidden = !onlyEmpty && list.length > 0;
+    $('#home-empty').hidden = !onlyEmpty && totalShown > 0;
     $('#home-empty').textContent = onlyEmpty
       ? '안 읽은 새 글·새 댓글이 없습니다. 모두 확인했어요.'
       : (HOME_TAB_EMPTY[tab] || HOME_TAB_EMPTY.all);
     const cnt = $('#home-count');
-    if (cnt) cnt.innerHTML = `<b>${state.newOnly?visible.length:list.length}</b>건`;
+    if (cnt) cnt.innerHTML = `<b>${totalShown}</b>건`;
     const hint = $('#home-hint');
     if (hint) {
       hint.textContent = tab === 'new'
@@ -6138,6 +6352,8 @@
       if (!btn) return;
       /* 2026-12-07: 모든 화면이 같은 그리드 기본틀을 쓰므로 메뉴판을 접지 않는다. */
       const nav = btn.dataset.nav;
+      /* 2026-12-26: 그리드 타일을 누르면 그 타일의 새 글 점을 끈다(마지막 열람 시각 저장) */
+      if (btn.closest('#nav-grid')) markTileSeen(nav);
       const before = location.hash;
       if (nav === 'archive') {
         state.archTab = 'core';
