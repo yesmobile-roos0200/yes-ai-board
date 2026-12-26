@@ -568,7 +568,10 @@
   function readBadge(p, comments, count) {
     const rs = getReadStore();
     const e = rs.posts[String(p.id)];
-    const list = Array.isArray(comments) ? comments : null;
+    /* 2026-12-26 속도·디버깅 1번: 내가(종훈 이름으로) 단 댓글은 `새 댓글`로 세지 않는다 —
+       조용한 글 정리처럼 한꺼번에 단 완료 댓글이 최근 탭·N 배지를 덮던 문제. 작성자 정보가 없는 목록은 예전처럼 센다. */
+    const me = meName();
+    const list = Array.isArray(comments) ? comments.filter((c) => !c || !c.author || canonicalAuthor(c.author) !== me) : null;
     const freshSince = Math.max(rs.base, Date.now() - NEW_WINDOW_MS);
     if (!e) {
       const created = msOf(p.created_at);
@@ -2259,6 +2262,7 @@
   const HOME_POST_SELECT = 'id,category,author,title,is_pinned,created_at,updated_at,status,priority,owner,due_date';
   const HOME_POST_LIMIT = 500;
   const HOME_OLDER_LIMIT = 300;
+  const HOME_OPEN_LIMIT = 1000;   /* 안 끝난 글 동시 읽기 한도 — 넘으면 예전 방식(차례로)으로 받는다 */
   /* 2026-12-26 `방문예정` 탭 재료 — board_reservations(방문확정)·issues(개통 전 고객예약).
      둘 다 읽기만 한다(DB 값 변경 없음). 실패·권한 오류·DEMO면 빈 배열로 떨어져 기존 홈이 절대 깨지지 않는다. */
   async function fetchVisitExtra() {
@@ -2293,8 +2297,15 @@
     }
 
     const visitPromise = fetchVisitExtra();
-    const { data, error } = await db.from('ai_board_posts')
+    /* 2026-12-26 속도·디버깅 5번: '500건 밖 안 끝난 글'을 본 목록 뒤에 차례로 받지 않고, 안 끝난 글 전체(가벼운 칸만)를 동시에 받아 나중에 골라 넣는다.
+       7번: 본 목록 요청에 전체 글 수(count)도 같이 받아 홈 건수에 쓴다. */
+    const openP = Promise.resolve(db.from('ai_board_posts')
       .select(HOME_POST_SELECT)
+      .or('status.is.null,status.neq.완료')
+      .order('created_at', { ascending: false })
+      .limit(HOME_OPEN_LIMIT)).catch((e) => ({ data: null, error: e }));
+    const { data, error, count: totalPosts } = await db.from('ai_board_posts')
+      .select(HOME_POST_SELECT, { count: 'exact' })
       .order('created_at', { ascending: false })
       .limit(HOME_POST_LIMIT);
 
@@ -2318,7 +2329,16 @@
     /* 2026-12-19 최적화 4: 글이 500건을 넘으면 최근 500건 밖의 '안 끝난 글'도 따로 받아 결정필요·오늘매장·개발 판정에 넣는다.
        (`전체` 탭 작성순 목록에는 넣지 않는다 — 거기는 지금처럼 `이전 게시글 보기`로 넘긴다) */
     const capped = posts.length >= HOME_POST_LIMIT;
-    if (capped) {
+    const openRes = await openP;
+    if (capped && openRes && !openRes.error && (openRes.data || []).length < HOME_OPEN_LIMIT) {
+      const oldestMs = msOf(posts[posts.length - 1].created_at);
+      const have = new Set(posts.map((p) => p.id));
+      openRes.data
+        .filter((p) => !have.has(p.id) && msOf(p.created_at) < oldestMs)
+        .slice(0, HOME_OLDER_LIMIT)
+        .forEach((p) => { p._older = true; posts.push(p); });
+    } else if (capped) {
+      /* 안 끝난 글이 한도를 넘었거나 동시 읽기가 실패하면 예전처럼 따로 받는다 */
       const oldest = posts[posts.length - 1].created_at;
       const older = await db.from('ai_board_posts')
         .select(HOME_POST_SELECT)
@@ -2380,7 +2400,7 @@
 
     const visitExtra = await visitPromise;
     state.dash = {
-      posts, cmts, capped, at: new Date(),
+      posts, cmts, capped, at: new Date(), total: Number.isFinite(totalPosts) ? totalPosts : null,
       reservations: visitExtra.reservations || [],
       visitIssues: visitExtra.visitIssues || []
     };
@@ -2846,7 +2866,9 @@
       ? '안 읽은 새 글·새 댓글이 없습니다. 모두 확인했어요.'
       : (HOME_TAB_EMPTY[tab] || HOME_TAB_EMPTY.all);
     const cnt = $('#home-count');
-    if (cnt) cnt.innerHTML = `<b>${totalShown}</b>건`;
+    /* 2026-12-26 속도·디버깅 7번: 전체 탭은 받아 온 글 상한(500)이 아니라 실제 전체 글 수를 보여 준다 */
+    const realTotal = main && !state.newOnly && d.capped && Number.isFinite(d.total) && d.total > totalShown ? d.total : totalShown;
+    if (cnt) cnt.innerHTML = `<b>${realTotal}</b>건`;
     const hint = $('#home-hint');
     if (hint) {
       hint.textContent = tab === 'new'
@@ -5713,6 +5735,8 @@
     $('#btn-edit').hidden = true;
     $('#btn-delete').hidden = true;
 
+    /* 2026-12-26 속도·디버깅 4번: 글과 댓글을 차례로 받지 않고 동시에 받는다 (왕복 1번 줄임) */
+    const cmtP = fetchComments(id);
     const { data, error } = await db.from('ai_board_posts').select('*').eq('id', id).maybeSingle();
     if (state.postId !== id) return; /* 다른 글로 넘어간 뒤 늦게 온 응답은 버린다 (2026-11-28) */
     if (error) {
@@ -5767,16 +5791,20 @@
     const savedAuthor = preferredAuthor();
     $('#comment-author').value = AUTHORS.includes(savedAuthor) ? savedAuthor : AUTHORS[0];
 
-    await loadComments(id);
+    await loadComments(id, cmtP);
     if (state.postId !== id) return;
     const bar = $('#decide-bar');
     if (bar) { bar.innerHTML = decideBarHtml(data, state.comments || [], false); bar.hidden = !bar.innerHTML; }
     if (editMode) openWriteForm(data);
   }
 
-  async function loadComments(postId) {
-    const { data, error } = await db.from('ai_board_comments')
-      .select('*').eq('post_id', postId).order('created_at', { ascending: true });
+  function fetchComments(postId) {
+    return Promise.resolve(db.from('ai_board_comments')
+      .select('*').eq('post_id', postId).order('created_at', { ascending: true }))
+      .catch((e) => ({ data: null, error: e }));
+  }
+  async function loadComments(postId, pre) {
+    const { data, error } = await (pre || fetchComments(postId));
     if (state.postId !== postId) return; /* 늦게 온 다른 글 댓글은 버린다 (2026-11-28) */
     if (error) {
       if (isAuthError(error)) return forceLogin();

@@ -131,7 +131,11 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     const match=r=>!q||r.text.includes(q)||(/^\d{4,}$/.test(q)&&r.text.replace(/(\d)[ -](?=\d)/g,'$1').includes(q));
     // 정렬(2026-12-26 3차): 오늘 방문 → 다가오는 방문(방문일 빠른 순) → 대기·최근 재연락/수정(최신 활동 순) → 중요도 표시 → 다시 볼 것(오래된 것부터) → 상담중 → 나머지 → 보고서
     // 방문 예정·최근 올린 새 건(대기)·최근 48시간 내 재연락/수정된 건을 최상단에, 그다음 중요도 표시 건(priority 높음/긴급/중요 · 고정)을 올린다.
-    const latestMs=r=>Math.max(...[r.touched,r.comments[0]?.created_at,r.post?.updated_at,r.post?.created_at].map(s=>Date.parse(s||'')).filter(n=>!Number.isNaN(n)),0);
+    // 2026-12-26 속도·디버깅 2번: 같은 10분 안에 5건 넘게 한꺼번에 고쳐진 글(양식 일괄 정리 등)의 수정 시각은 '최근 수정'으로 안 센다.
+    const bulkSlots=new Map();
+    rows.forEach(r=>{const u=Date.parse(r.post?.updated_at||''),c=Date.parse(r.post?.created_at||'');if(!Number.isNaN(u)&&!(u-c<60000)){const k=Math.floor(u/600000);bulkSlots.set(k,(bulkSlots.get(k)||0)+1);}});
+    const postEdit=r=>{const u=Date.parse(r.post?.updated_at||'');return !Number.isNaN(u)&&(bulkSlots.get(Math.floor(u/600000))||0)>=5?'':r.post?.updated_at;};
+    const latestMs=r=>Math.max(...[r.touched,r.comments[0]?.created_at,postEdit(r),r.post?.created_at].map(s=>Date.parse(s||'')).filter(n=>!Number.isNaN(n)),0);
     const recent=r=>{const ms=latestMs(r);return ms?new Date(ms).toISOString():'';};
     const activeRecent=r=>!r.report&&(open(r)||reminders(r).length)&&latestMs(r)>0&&(Date.now()-latestMs(r)<=48*3600*1000);
     const highPrio=r=>{
