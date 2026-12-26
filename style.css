@@ -2974,6 +2974,17 @@ body:not(.is-monthly-view) #tabs.is-pp.has-subrow{background:#ffffff;border-bott
 #rc-rate{flex-wrap:wrap;font-size:13px}
 #rc-rate button,#reservations .rc-controls button,#reservations .rc-more-actions button{font-size:12px;padding:6px 9px}
 .rc-more-actions{margin-top:10px;gap:6px;justify-content:flex-end}
+.rc-chat{display:flex;flex-direction:column;gap:8px;padding:6px 0}
+.rc-chat-date{display:flex;justify-content:center;margin:6px 0 2px}
+.rc-chat-date span{font-size:11px;font-weight:600;color:#526782;background:#eef3f8;padding:3px 10px;border-radius:999px}
+.rc-msg{display:flex;flex-direction:column;gap:2px;max-width:84%}
+.rc-msg small{font-size:11px;color:#6c7d92;padding:0 4px}
+.rc-msg-cust{align-self:flex-start;align-items:flex-start}
+.rc-msg-store{align-self:flex-end;align-items:flex-end}
+.rc-bubble{padding:8px 11px;border-radius:14px;font-size:13px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.rc-bubble-cust{background:#f1f4f8;color:#1e293b;border-top-left-radius:4px}
+.rc-bubble-store{background:#1d4ed8;color:#fff;border-top-right-radius:4px}
+.rc-chat-memo{align-self:center;width:100%;font-size:12px;line-height:1.45;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:6px 10px;white-space:pre-wrap;word-break:break-word}
 .rc-help{color:#57667e;font-size:13px;margin:8px 2px;line-height:1.8}
 #reservations summary{cursor:pointer;font-weight:700}
 .rc-tools{position:sticky;top:var(--rc-top);z-index:10;background:#f6f8fc;padding:8px 0}
