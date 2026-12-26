@@ -3446,3 +3446,18 @@ summary.arch-month:hover{color:var(--ink)}
   border:0;background:none;border-radius:8px;font-family:inherit;font-size:14px;font-weight:700;color:#4b5563;cursor:pointer;
 }
 .post-meta-top .post-back:hover{background:#f3f5f8;color:#111318}
+
+/* 2026-12-26 뮤즈 #544 댓글 1, 종훈 '둘 다 고쳐': 정렬(최근 활동순·작성순)도 필터처럼 테두리 알약 버튼 — 버튼인 게 한눈에 보이게, 높이 40px
+   목록 줄을 같이 쓰므로 모든 말머리 메뉴에 같이 적용 */
+#view-list .is-one-line .list-sorts{display:flex;align-items:center;gap:6px}
+#view-list .is-one-line .list-sort{
+  height:40px;padding:0 13px;border:1px solid #e9ebef;border-radius:999px;background:#fff;
+  color:#7b8290;font-size:12.5px;font-weight:600;
+}
+#view-list .is-one-line .list-sort+.list-sort{border-left:1px solid #e9ebef}
+#view-list .is-one-line .list-sort:hover{background:#f7f8fa;border-color:#dde0e5;color:#2b2f38}
+#view-list .is-one-line .list-sort.on{background:#f2f3f5;border-color:#d7dae0;color:#111318;font-weight:800}
+@media (max-width:720px){
+  #view-list .is-one-line .list-sorts{gap:5px}
+  #view-list .is-one-line .list-sort{padding:0 11px;font-size:13px}
+}

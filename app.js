@@ -1883,8 +1883,21 @@
     const { data, error } = await db.from('ai_board_posts').select('id,content').in('id', ids);
     if (error) return map;
     /* `#511` 같은 글 번호의 #은 살린다(요약 정리에서 # 기호를 지우므로 잠깐 다른 글자로 바꿔 둔다) */
-    (data || []).forEach((r) => { const t = actSummary(dropSumHeads(String(r.content || '')).replace(/#(?=\d)/g, '\u2063'), false).replace(/\u2063/g, '#'); if (t) map.set(r.id, t); });
+    (data || []).forEach((r) => { const t = actSummary(dropSumHeads(String(r.content || '')).replace(/#(?=\d)/g, '\u2063'), false).replace(/\u2063/g, '#'); if (t) map.set(r.id, clipSum(t)); });
     return map;
+  }
+  /* 2026-12-26 뮤즈 #544 댓글, 종훈 '둘 다 고쳐': 요약이 화면 끝에서 잘리면 잘린 건지 원래 문장인지 몰라서
+     SUM_MAX자를 넘으면 글로 직접 줄이고 `…`을 붙인다 — 문장 끝(. ! ? 다/요/야 뒤)에서 끊을 수 있으면 그 자리, 아니면 띄어쓰기 자리.
+     폰처럼 더 좁은 화면은 CSS 말줄임(text-overflow)이 그대로 맡는다. */
+  const SUM_MAX = 72;
+  function clipSum(t) {
+    const s = String(t || '').trim();
+    if (s.length <= SUM_MAX) return s;
+    const head = s.slice(0, SUM_MAX);
+    const ends = [...head.matchAll(/[.!?。](?=\s|$)/g)].map((m) => m.index + 1).filter((i) => i >= 20);
+    if (ends.length) return head.slice(0, ends[ends.length - 1]).trim() + ' …';
+    const sp = head.lastIndexOf(' ');
+    return (sp >= 40 ? head.slice(0, sp) : head).replace(/[\s,·—-]+$/, '') + '…';
   }
   /* 요약 한 줄에서 건너뛸 머리 줄 — 2026-12-26 #543: 일일보고 글은 `{lg:{blue:🌙 오늘 마감 요약 (12/25 금)}}`·`**3줄 요약**`·`## 이번에 반영한 주문`
      같은 소제목 줄로 시작해서 그대로 쓰면 요약이 소제목이 된다. 이런 줄을 빼고 첫 내용 줄을 쓴다(다 빠지면 원문 그대로). */
