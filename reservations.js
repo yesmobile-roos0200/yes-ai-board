@@ -207,63 +207,67 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     }
     return r.post.category==='견적서'||/견적/.test(r.post.title||'')?{sheet:body,body:''}:{sheet:'',body};
   }
-  // 2026-12-26: 고객예약 본문에 고객:/매장:/안내: 접두어가 있으면 날짜 구분선 + 좌우 말풍선 채팅형으로 표시한다.
-  // 접두어가 없는 기존 글·표·마크다운은 기존 renderBody(body)를 그대로 유지한다.
+  // 2026-12-26 최종 1안: 고객예약 본문에 날짜+단계(MM/DD · 단계) 패턴이 있으면
+  // 상단 2줄 요약 + 왼쪽 세로 타임라인(시간순: 오래된 위 → 최신 아래)으로 표시한다.
+  // 패턴이 없는 기존 글은 기존 renderBody(body)를 그대로 유지한다.
   function renderChatBody(body) {
     const rawLines = String(body || '').split(/\r?\n/);
-    const custRe = /^[-*•]?\s*(?:\*\*)?(고객|손님)(?:\*\*)?\s*[:：]\s*(.*)$/;
-    const storeRe = /^[-*•]?\s*(?:\*\*)?(매장|안내|나|사장|예스통신|예스매장|답변)(?:\*\*)?\s*[:：]\s*(.*)$/;
-    const dateLineRe = /^(?:#{1,6}\s*|\[|\*\*|■\s*)*(\d{4}[-./]\d{1,2}[-./]\d{1,2}|\d{1,2}[-./]\d{1,2})(?:\s*\([^)]{1,4}\))?(?:\s+\d{1,2}:\d{2})?(?:\s*\]|\*\*)*\s*$/;
-    const datePrefixRe = /^[-*•]?\s*(?:\*\*|\[)?(\d{4}[-./]\d{1,2}[-./]\d{1,2}|\d{1,2}[-./]\d{1,2})(?:\s*\([^)]{1,4}\))?(?:\s+\d{1,2}:\d{2})?(?:\*\*|\])?\s*[:：·\-–]\s*(.+)$/;
-    const hasSpeaker = rawLines.some(l => {
-      const t = l.trim();
-      return custRe.test(t) || storeRe.test(t) || (datePrefixRe.test(t) && (custRe.test(t.replace(datePrefixRe, '$2').trim()) || storeRe.test(t.replace(datePrefixRe, '$2').trim())));
-    });
-    if (!hasSpeaker) return renderBody(body);
-
-    const out = [];
-    let lastDate = '';
-    const pushDate = d => {
-      const label = d.replace(/\s+/g, ' ').trim();
-      if (!label || label === lastDate) return;
-      lastDate = label;
-      out.push(`<div class="rc-chat-date"><span>${e(label)}</span></div>`);
+    const stageMap = raw => {
+      const s = String(raw || '').replace(/\s+/g, ' ').trim();
+      if (/예약\s*확정|방문\s*확정|방문\s*예정|^예약$/.test(s)) return { label: '예약 확정', cls: 'confirm' };
+      if (/보류|대기|고민/.test(s)) return { label: '보류', cls: 'hold' };
+      if (/재\s*연락|다시\s*연락|재\s*문의/.test(s)) return { label: '재연락', cls: 'normal' };
+      if (/완료|개통/.test(s)) return { label: '완료', cls: 'done' };
+      if (/견적|안내/.test(s)) return { label: '견적', cls: 'normal' };
+      if (/문의|상담|접수/.test(s)) return { label: '문의', cls: 'normal' };
+      return null;
     };
-    const pushMsg = (kind, who, text) => {
-      const txt = text.trim();
-      if (!txt) return;
-      if (kind === 'cust') out.push(`<div class="rc-msg rc-msg-cust"><small>${e(who)}</small><div class="rc-bubble rc-bubble-cust">${e(txt)}</div></div>`);
-      else if (kind === 'store') out.push(`<div class="rc-msg rc-msg-store"><small>${e(who)}</small><div class="rc-bubble rc-bubble-store">${e(txt)}</div></div>`);
-      else out.push(`<div class="rc-chat-memo">${e(txt)}</div>`);
-    };
-    let lastMsg = null;
+    const itemRe = /^[-*•]?\s*(?:\*\*|\[)?(\d{4}[-./])?(\d{1,2})[-./](\d{1,2})(?:\s*\([^)]{1,4}\))?(?:\*\*)?\s*[·\-–|:]\s*(?:\*\*)?(예약\s*확정|방문\s*확정|방문\s*예정|예약|재\s*연락|다시\s*연락|재\s*문의|문의|상담|접수|견적|안내|보류|대기|고민|완료|개통\s*완료|개통)(?:\*\*)?(?:\s*\])?\s*(?:[:：·\-–]\s*(.*)|(.*))$/;
+    const items = [];
+    const summaryLines = [];
+    let current = null;
+    let seenTimeline = false;
+    const nowYear = Number(today().slice(0, 4));
     for (const raw of rawLines) {
       const t = raw.trim();
-      if (!t || /^---+$/.test(t)) { lastMsg = null; continue; }
-      if (/^(?:#{1,6}\s*)?(?:\*\*)?(?:상담\s*(?:내역|이력|기록|내용))(?:\*\*)?[:：]?\s*$/.test(t)) { lastMsg = null; continue; }
-      const dm = t.match(dateLineRe);
-      if (dm) { pushDate(dm[1] + (t.match(/\([^)]{1,4}\)/)?.[0] ? ' ' + t.match(/\([^)]{1,4}\)/)[0] : '')); lastMsg = null; continue; }
-      let line = t;
-      const dp = t.match(datePrefixRe);
-      if (dp) {
-        pushDate(dp[1]);
-        line = dp[2].trim();
-      }
-      const cm = line.match(custRe);
-      if (cm) { lastMsg = { kind: 'cust', who: cm[1], text: cm[2] }; pushMsg(lastMsg.kind, lastMsg.who, lastMsg.text); continue; }
-      const sm = line.match(storeRe);
-      if (sm) { lastMsg = { kind: 'store', who: sm[1], text: sm[2] }; pushMsg(lastMsg.kind, lastMsg.who, lastMsg.text); continue; }
-      if (lastMsg && !/^[-*•#|>]/.test(line) && !/^[A-Za-z가-힣0-9\s]{1,12}[:：]/.test(line)) {
-        // 바로 앞 말풍선의 이어지는 줄로 합친다
-        const prev = out.pop();
-        lastMsg.text += '\n' + line;
-        pushMsg(lastMsg.kind, lastMsg.who, lastMsg.text);
+      if (!t || /^---+$/.test(t)) continue;
+      if (/^(?:#{1,6}\s*)?(?:\*\*)?(?:상담\s*(?:내역|이력|기록|내용|타임라인)|진행\s*내역)(?:\*\*)?[:：]?\s*$/.test(t)) continue;
+      const m = t.match(itemRe);
+      if (m) {
+        seenTimeline = true;
+        const y = m[1] ? Number(m[1].replace(/\D/g, '')) : nowYear;
+        const mo = Number(m[2]), da = Number(m[3]);
+        const st = stageMap(m[4]) || { label: m[4].trim(), cls: 'normal' };
+        const dateLabel = String(mo).padStart(2, '0') + '/' + String(da).padStart(2, '0');
+        const sortKey = `${y}-${String(mo).padStart(2, '0')}-${String(da).padStart(2, '0')}`;
+        const firstMemo = (m[5] ?? m[6] ?? '').replace(/^[:：·\-–]\s*/, '').trim();
+        current = { sortKey, dateLabel, stage: st.label, cls: st.cls, memos: firstMemo ? [firstMemo] : [], idx: items.length };
+        items.push(current);
         continue;
       }
-      lastMsg = null;
-      pushMsg('memo', '', line.replace(/^[-*•]\s*/, ''));
+      if (!seenTimeline) {
+        summaryLines.push(t.replace(/^[-*•]\s*/, '').replace(/\*\*/g, ''));
+      } else if (current) {
+        current.memos.push(t.replace(/^[-*•]\s*/, '').replace(/\*\*/g, ''));
+      }
     }
-    return `<div class="rc-chat">${out.join('')}</div>`;
+    if (!items.length) return renderBody(body);
+    // 시간순 정렬: 오래된 기록 위 → 최신 기록 아래
+    items.sort((a, b) => a.sortKey.localeCompare(b.sortKey) || a.idx - b.idx);
+    const sumHtml = summaryLines.length
+      ? `<div class="rc-tl-summary">${summaryLines.slice(0, 2).map(s => `<div>${e(s)}</div>`).join('')}</div>`
+      : '';
+    const tlHtml = items.map(it => {
+      const memoText = it.memos.join('\n').trim();
+      return `<div class="rc-tl-item rc-tl-${it.cls}">
+        <span class="rc-tl-dot" aria-hidden="true"></span>
+        <div class="rc-tl-body">
+          <div class="rc-tl-head">${e(it.dateLabel)} · ${e(it.stage)}</div>
+          ${memoText ? `<div class="rc-tl-memo">${e(memoText)}</div>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+    return `${sumHtml}<div class="rc-tl">${tlHtml}</div>`;
   }
   function detail(r) {
     const post=r.post, {sheet,body}=splitDetail(r);
