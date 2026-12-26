@@ -2551,7 +2551,11 @@
       const m = /^post:(\d+)$/.exec(String(i.source_ref || '').trim());
       if (m) issuePostIds.add(m[1]);
     });
-    reservations.forEach((r) => { if (r && r.post_id != null) resPostIds.add(String(r.post_id)); });
+    reservations.forEach((r) => {
+      if (!r || r.post_id == null || r.kind === '보고서') return;
+      if (VISIT_CLOSED_STAGES.includes(String(r.stage || ''))) return;
+      if (r.visit_at) resPostIds.add(String(r.post_id));
+    });
     // a) 방문확정 예약
     reservations.forEach((r) => {
       if (!r || r.kind === '보고서' || !r.visit_at) return;
