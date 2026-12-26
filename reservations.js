@@ -129,16 +129,25 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     const n=count('상담 모수'), wins=count('전환');
     $('#rc-rate').innerHTML=`<strong>상담 전환율 ${n?(100*wins/n).toFixed(1)+'%':'—'}</strong> ${tab('상담 모수','상담')} ${tab('전환','개통 완료')}`;
     const match=r=>!q||r.text.includes(q)||(/^\d{4,}$/.test(q)&&r.text.replace(/(\d)[ -](?=\d)/g,'$1').includes(q));
-    // 정렬(2026-12-26 2차): 오늘 방문 → 다가오는 방문(방문일 빠른 순) → 대기(최근 올린 순) → 다시 볼 것(오래된 것부터) → 상담중 → 나머지 → 보고서
-    // 방문 예정·최근 올린 새 건(대기)을 '다시 볼 것'보다 위로 둔다. '전체'·'고객'·'개통·상담' 등 다른 탭에도 같은 순서를 쓴다.
-    const rank=r=>visit(r)?0:upcoming(r)?1:inbox(r)?2:reminders(r).length?3:open(r)?4:r.report?6:5;
-    const recent=r=>r.touched||r.comments[0]?.created_at||r.post?.created_at||'';
+    // 정렬(2026-12-26 3차): 오늘 방문 → 다가오는 방문(방문일 빠른 순) → 대기·최근 재연락/수정(최신 활동 순) → 중요도 표시 → 다시 볼 것(오래된 것부터) → 상담중 → 나머지 → 보고서
+    // 방문 예정·최근 올린 새 건(대기)·최근 48시간 내 재연락/수정된 건을 최상단에, 그다음 중요도 표시 건(priority 높음/긴급/중요 · 고정)을 올린다.
+    const latestMs=r=>Math.max(...[r.touched,r.comments[0]?.created_at,r.post?.updated_at,r.post?.created_at].map(s=>Date.parse(s||'')).filter(n=>!Number.isNaN(n)),0);
+    const recent=r=>{const ms=latestMs(r);return ms?new Date(ms).toISOString():'';};
+    const activeRecent=r=>!r.report&&(open(r)||reminders(r).length)&&latestMs(r)>0&&(Date.now()-latestMs(r)<=48*3600*1000);
+    const highPrio=r=>{
+      if(r.report||!open(r)) return false;
+      const p=String(r.post?.priority||'').trim().toLowerCase();
+      if(['높음','긴급','중요','최상','high','urgent','p1','p0'].includes(p)) return true;
+      if(r.post?.is_pinned) return true;
+      return /(중요도\s*[:：]?\s*(높음|상|긴급|최상)|\[중요\]|\[긴급\]|★\s*중요)/.test(String(r.post?.title||'')+'\n'+String(r.post?.content||''));
+    };
+    const rank=r=>visit(r)?0:upcoming(r)?1:(inbox(r)||activeRecent(r))?2:highPrio(r)?3:reminders(r).length?4:open(r)?5:r.report?7:6;
     const dueOrder=r=>r.callback||r.touched||''; // 다시 볼 날 오래된 것부터 ('다시 보기' 탭과 같은 기준)
     const order=(a,b)=>{
       const d=rank(a)-rank(b);
       if(d) return d;
       if(visitSoon(a)&&visitSoon(b)) return Date.parse(a.visit_at)-Date.parse(b.visit_at);
-      if(rank(a)===3) return dueOrder(a).localeCompare(dueOrder(b))||recent(b).localeCompare(recent(a));
+      if(rank(a)===4) return dueOrder(a).localeCompare(dueOrder(b))||recent(b).localeCompare(recent(a));
       return recent(b).localeCompare(recent(a));
     };
     const list=rows.filter(r=>q?!r.report&&match(r):checks[mode](r)&&(mode!=='견적서'||!$('#rc-expired').checked||open(r)&&expired(r))&&(!stage||(stage==='미분류'?inbox(r):r.stage===stage)))
@@ -150,10 +159,10 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     const showPre=!q&&!stage&&(mode==='진행 중'||mode==='방문 예정')&&preList.length>0;
     $('#rc-count').textContent=(q?'전체 고객 검색':modeName[mode]||mode)+' · '+list.length+'건'+(showPre?' + 개통 전 일정 '+preList.length+'건':'');
     const oldest=!q&&mode==='진행 중'&&list.length?list.reduce((m,r)=>{const t=(r.post?.created_at||'').slice(0,10);return t&&(!m||t<m)?t:m;},''):'';
-    $('#rc-sort').textContent=q?'정렬: 오늘 방문 → 다가오는 방문 → 대기(최근 올린 순) → 다시 볼 것 → 상담중 → 최근 순 · 카드마다 지금 상태 표시':mode==='다시 보기'?'정렬: 다시 볼 날 오래된 것부터':
-      mode==='진행 중'?'개통 완료 전까지 여기 남아요 · 오늘 방문 → 다가오는 방문 → 대기(최근 올린 순) → 다시 볼 것 → 상담중 순 · 날짜 없는 단순 문의는 메인 방문예정 탭에 안 떠요':
+    $('#rc-sort').textContent=q?'정렬: 오늘 방문 → 다가오는 방문 → 대기·최근 수정(최신 순) → 중요도 → 다시 볼 것 → 상담중 → 최근 순 · 카드마다 지금 상태 표시':mode==='다시 보기'?'정렬: 다시 볼 날 오래된 것부터':
+      mode==='진행 중'?'개통 완료 전까지 여기 남아요 · 오늘 방문 → 다가오는 방문 → 대기·최근 재연락 → 중요도 → 다시 볼 것 → 상담중 순 · 날짜 없는 단순 문의는 메인 방문예정 탭에 안 떠요':
       mode==='방문 예정'?'방문확정 건을 방문일 빠른 순으로 · 오늘부터 모아 봐요 · 날짜 없는 단순 문의는 메인 방문예정 탭에 안 떠요':
-      '정렬: 오늘 방문 → 다가오는 방문 → 대기(최근 올린 순) → 다시 볼 것 → 상담중 → 최근 순'+(oldest?' · 가장 오래된 건 '+(days(oldest)>0?days(oldest)+'일 전':'오늘')+' 올림':'');
+      '정렬: 오늘 방문 → 다가오는 방문 → 대기·최근 수정(최신 순) → 중요도 → 다시 볼 것 → 상담중 → 최근 순'+(oldest?' · 가장 오래된 건 '+(days(oldest)>0?days(oldest)+'일 전':'오늘')+' 올림':'');
     $('#rc-reset').hidden=!q&&!stage&&mode==='진행 중';
     const dleft=s=>{const n=-days(s);return n===0?'오늘':n>0?'D-'+n:(-n)+'일 지남';};
     const preBox=showPre?`<section class="rc-pre" aria-label="후속관리에 적힌 개통 전 일정"><p class="rc-pre-h"><b>개통 전 일정 ${preList.length}건</b><small>후속관리에 적혀 있던 건 · 누르면 수정 창</small></p>${preList.map(i=>`<a class="rc-pre-i" href="#/issues?open=${encodeURIComponent(i.id)}"><span class="rc-line"><strong>${e(i.customer||i.title||'')}</strong><em class="${i.at&&i.at<=today()?'alert':'wait'}">${i.at?e(dleft(i.at)):'날짜 없음'}</em></span><span class="rc-preview">${e([i.task_type,i.at?date(i.at):'',i.linked?'글은 '+badge(i.linked):''].filter(Boolean).join(' · '))}</span></a>`).join('')}</section>`:'';
@@ -171,7 +180,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
         ${note?'<span class="rc-preview rc-latest">메모 · '+e(note)+'</span>':''}
         ${info.length?'<span class="rc-preview">'+e(info.join(' · ').slice(0,160))+'</span>':''}
         ${amount?'<span class="rc-quote">'+e(amount)+' · '+(r.quoted?date(r.quoted)+' 안내 · '+days(r.quoted)+'일 경과':'안내일 미입력')+'</span>':''}
-        <span class="rc-meta">${e([...alerts,elapsed(r)].filter(Boolean).join(' · ')||r.type)} <small>${r.comments.length?'댓글 '+r.comments.length+' · ':''}${r.post?e(r.post.author)+' · '+e(date(day(r.post.created_at)))+' 올림':e(date(recent(r).slice(0,10)))}</small></span>
+        <span class="rc-meta">${e([...alerts,elapsed(r)].filter(Boolean).join(' · ')||r.type)} <small>${r.comments.length?'댓글 '+r.comments.length+' · ':''}${r.post?e(r.post.author)+' · '+e(date(day(r.post.created_at)))+' 올림'+(r.post.updated_at&&day(r.post.updated_at)!==day(r.post.created_at)?' · '+e(date(day(r.post.updated_at)))+' 수정':''):e(date(recent(r).slice(0,10)))}</small></span>
       </button>${!wide.matches&&selected===r.key?detail(r):''}</article>`;
     }).join('')||'<p class="rc-empty">'+(!q&&!stage&&mode==='진행 중'?'<b>진행 중 0건</b><br>개통 전에 챙길 상담·견적이 없어요.'+(loadedAt?'<br><small>'+e(loadedAt)+' 기준 · 새로 올라오면 여기 떠요</small>':''):'조건에 맞는 기록이 없어요.')+'</p>';
     $('#rc-side').innerHTML=wide.matches&&selected?detail(list.find(r=>r.key===selected)):'';
