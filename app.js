@@ -1861,6 +1861,10 @@
      · 날짜 옆 `오늘`·`어제`·`N일 전`(7일 안), 오늘 글은 제목 앞 점 하나
      · 상태 필터 줄 숨김(건수·정렬만), 카드의 [뉴스]·완료 대신 소제목 칩 + 제목 아래 요약 한 줄 */
   function isNewsView() { return canonicalCategory(state.category) === '뉴스'; }
+  /* 2026-12-26 뮤즈 #543, 종훈 '4개 다 반영해': `일일보고` 화면도 뉴스와 같은 카드(소제목 칩·오늘/어제·오늘 점·요약 한 줄)로 그린다.
+     다른 점은 상태 필터 줄을 그대로 둔다는 것 하나(사입 글은 `진행`이 남아 있어 거를 일이 있다). */
+  const FEED_VIEW_CATS = ['뉴스', '일일보고'];
+  function feedViewCat() { const c = canonicalCategory(state.category); return FEED_VIEW_CATS.includes(c) ? c : null; }
   /* 오늘·어제는 한국 날짜 기준 — 기기 시간대가 달라도 같게 */
   function dayDiff(iso) {
     const a = kstYmd(iso), b = todayKstYmd();
@@ -1879,14 +1883,30 @@
     const { data, error } = await db.from('ai_board_posts').select('id,content').in('id', ids);
     if (error) return map;
     /* `#511` 같은 글 번호의 #은 살린다(요약 정리에서 # 기호를 지우므로 잠깐 다른 글자로 바꿔 둔다) */
-    (data || []).forEach((r) => { const t = actSummary(String(r.content || '').replace(/#(?=\d)/g, '\u2063'), false).replace(/\u2063/g, '#'); if (t) map.set(r.id, t); });
+    (data || []).forEach((r) => { const t = actSummary(dropSumHeads(String(r.content || '')).replace(/#(?=\d)/g, '\u2063'), false).replace(/\u2063/g, '#'); if (t) map.set(r.id, t); });
     return map;
   }
-  /* 뉴스 카드 제목 — 앞 `[소제목]`을 칩으로, 없으면 분류된 소제목(통신뉴스·시세·모비고)을 칩으로 */
-  function newsTitleParts(p) {
+  /* 요약 한 줄에서 건너뛸 머리 줄 — 2026-12-26 #543: 일일보고 글은 `{lg:{blue:🌙 오늘 마감 요약 (12/25 금)}}`·`**3줄 요약**`·`## 이번에 반영한 주문`
+     같은 소제목 줄로 시작해서 그대로 쓰면 요약이 소제목이 된다. 이런 줄을 빼고 첫 내용 줄을 쓴다(다 빠지면 원문 그대로). */
+  const SUM_HEAD_RE = /^(?:오늘\s*)?\d\s*줄(?:\s*요약)?$|^(?:한눈에\s*보기|핵심|오늘\s*요약)$/;
+  function dropSumHeads(text) {
+    const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+    const kept = lines.filter((ln) => {
+      const s = ln.trim();
+      if (!s) return true;
+      if (/^#{1,6}\s/.test(s)) return false;                 /* 마크다운 소제목 */
+      if (/^\{lg:[\s\S]*\}$/i.test(s)) return false;          /* 줄 전체가 큰 글씨 소제목 */
+      const bare = stripInlineMarkup(s).replace(/[*_`~]/g, '').replace(/^[^\p{L}\p{N}]+/u, '').trim();
+      return !SUM_HEAD_RE.test(bare);
+    });
+    return kept.some((ln) => ln.trim()) ? kept.join('\n') : text;
+  }
+  /* 뉴스·일일보고 카드 제목 — 앞 `[소제목]`을 칩으로, 없으면 분류된 소제목(통신뉴스·시세 / 결산·브리핑·사입)을 칩으로.
+     일일보고의 `[결산]`·`[사입]`은 말머리 이름이라 splitTitle이 먼저 떼어 내므로 소제목 분류에서 칩 이름을 얻는다. */
+  function newsTitleParts(p, viewCat) {
     const t = splitTitle(p.title);
     const m = t.match(/^\s*\[([^\]\n]{1,12})\]\s*/);
-    const subs = (p._subs || postSubLabels(p, '뉴스') || []).filter((x) => x && x !== SUB_ETC);
+    const subs = (p._subs || postSubLabels(p, viewCat || '뉴스') || []).filter((x) => x && x !== SUB_ETC);
     const label = m ? m[1] : (subs[0] || '');
     const rest = m ? t.slice(m[0].length) : t;
     return (label ? `<span class="t-tag t-chip">${esc(label)}</span>` : '') + esc(rest);
@@ -1899,7 +1919,8 @@
     const notices = rows.filter(isListNoticePost).slice(0, 3);
     const noticeIds = new Set(notices.map((p) => p.id));
     renderNoticeStrip(notices);
-    const news = isNewsView();
+    const feedCat = feedViewCat();
+    const news = !!feedCat;
     const html = rows.filter((p) => !noticeIds.has(p.id)).map((p) => {
       const a = actMap.get(p.id) || {};
       const cmt = a.count || 0;
@@ -1910,7 +1931,7 @@
         const sum = sumMap && sumMap.get(p.id);
         return `<li class="feed-item is-news${pinned ? ' is-pinned' : ''}">
         <a class="feed-link" href="#/p/${p.id}" data-list-id="${p.id}">
-          <span class="feed-title">${rel === '오늘' ? '<span class="feed-today" title="오늘 올라온 글"></span>' : ''}${pinned ? '<span class="feed-pin">고정</span>' : ''}${newsTitleParts(p)}${cmt ? `<span class="feed-cn">[${cmt}]</span>` : ''}${rel === '오늘' && (readBadge(p, a.list, cmt) || {}).kind === 'new' ? '' : nbHtml(p, a.list, cmt)}</span>
+          <span class="feed-title">${rel === '오늘' ? '<span class="feed-today" title="오늘 올라온 글"></span>' : ''}${pinned ? '<span class="feed-pin">고정</span>' : ''}${newsTitleParts(p, feedCat)}${cmt ? `<span class="feed-cn">[${cmt}]</span>` : ''}${rel === '오늘' && (readBadge(p, a.list, cmt) || {}).kind === 'new' ? '' : nbHtml(p, a.list, cmt)}</span>
           ${sum ? `<span class="feed-sum">${esc(sum)}</span>` : ''}
           <span class="feed-meta">
             ${p.author ? badge(p.author) : ''}
@@ -2104,7 +2125,7 @@
     }
 
     let sumMap = null;
-    if (isNewsView() && rows.length) {
+    if (feedViewCat() && rows.length) {
       sumMap = await fetchSummaries(rows.map((p) => p.id));
       if (state.listKey !== key) return;
     }
@@ -6619,10 +6640,12 @@
     });
     $('#write-form').addEventListener('submit', submitWrite);
 
-    $('#btn-list').addEventListener('click', () => {
+    const goDetailBack = () => {
       const back = /^#\/p\//.test(state.detailFrom || '') || !state.detailFrom ? '#/list' : state.detailFrom;
       location.hash = back;
-    });
+    };
+    $('#btn-list').addEventListener('click', goDetailBack);
+    $('#btn-list-top').addEventListener('click', goDetailBack);   /* 2026-12-26 #543-4: 위쪽 목록 버튼 */
     $('#btn-copy-link').addEventListener('click', copyLink);
 
     /* 본문 `상세 내용 펼치기` 토글 — 본문 내용이 바뀔 때마다 다시 묶지 않고 한 번만 위임한다 (2026-12-01) */

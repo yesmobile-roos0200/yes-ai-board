@@ -3434,3 +3434,15 @@ summary.arch-month:hover{color:var(--ink)}
 .feed-item.is-news .t-tag.t-chip{background:#ddeefa;color:#00558a}
 .feed-item.is-news .feed-time{color:#5f6673}
 .feed-item.is-news .feed-no{color:#8a919c}
+
+/* 2026-12-26 뮤즈 #543 일일보고 점검, 종훈 '4개 다 반영해'
+   ① 일일보고 목록도 뉴스 카드(.is-news)를 그대로 쓴다 — 칩·오늘 점·요약 한 줄은 위 #520 블록 그대로
+   ④ 목록 상태 필터·정렬 버튼을 PC에서도 40px(폰은 이미 40px) — 같은 줄이라 모든 말머리 메뉴에 같이 적용
+     글 상세 위쪽 `‹ 목록` 버튼(40px) */
+#view-list .is-one-line .list-filter{height:40px}
+#view-list .is-one-line .list-sort{height:40px}
+.post-meta-top .post-back{
+  display:inline-flex;align-items:center;height:40px;min-width:40px;padding:0 12px 0 8px;margin:-6px 2px -6px -8px;
+  border:0;background:none;border-radius:8px;font-family:inherit;font-size:14px;font-weight:700;color:#4b5563;cursor:pointer;
+}
+.post-meta-top .post-back:hover{background:#f3f5f8;color:#111318}
