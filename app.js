@@ -302,10 +302,14 @@
     const counts = {};
     labels.forEach((l) => { counts[l] = 0; });
     counts['전체'] = all.length;
+    let multi = 0;   /* 탭 두 곳 이상에 걸친 글 수 — 탭 숫자 합이 전체보다 커지는 까닭 (2026-12-27 #565) */
     all.forEach((p) => {
       const subs = p._subs || postSubLabels(p);
-      (subs || []).forEach((l) => { if (l in counts) counts[l] += 1; });
+      const hit = (subs || []).filter((l) => l in counts);
+      hit.forEach((l) => { counts[l] += 1; });
+      if (hit.length > 1) multi += 1;
     });
+    Object.defineProperty(counts, '_multi', { value: multi, enumerable: false });
     return counts;
   }
   /* 글쓰기·수정 — 제목 앞 소제목표만 걷어 낸다(말머리표 `[리포트]`는 그대로) */
@@ -1508,6 +1512,28 @@
       const n = counts && typeof counts[l] === 'number' ? `<span class="ln-n">${counts[l]}</span>` : '';
       return `<button type="button" class="ln-filter${on ? ' active' : ''}" data-subcat="${esc(l)}" aria-pressed="${on}" aria-selected="${on}" role="tab">${esc(l)} ${n}</button>`;
     }).join('');
+    renderSubcatHint(box, counts);
+  }
+  /* 2026-12-27 뮤즈 #565 909 ②, 종훈 '셋 다 고쳐 줘': 블로그 탭 숫자를 더하면 전체보다 많아 헷갈린다(예: 111 vs 97).
+     까닭은 세 블로그가 함께 든 글(글감 추천 등)이 탭마다 한 번씩 세지기 때문 — 탭에서 빠지면 그 블로그 글을 못 찾으니 세는 법은 그대로 두고,
+     탭 아래 한 줄로 몇 건이 겹치는지, 상태 필터가 켜져 있으면 그 필터 기준 숫자라는 걸 적는다. 블로그 메뉴만. */
+  function renderSubcatHint(box, counts) {
+    let hint = $('#subcat-hint');
+    const blog = canonicalCategory(state.category) === '블로그';
+    const multi = counts && counts._multi ? counts._multi : 0;
+    const f = state.listFilter && state.listFilter !== 'all' ? LIST_FILTERS.find((x) => x.key === state.listFilter) : null;
+    const parts = [];
+    if (blog && multi) parts.push(`여러 블로그에 걸친 글 ${multi}건은 탭마다 한 번씩 세서, 탭 숫자를 더하면 전체보다 많아`);
+    if (blog && f) parts.push(`지금 숫자는 '${f.label}' 필터 기준이야`);
+    if (!parts.length) { if (hint) hint.hidden = true; return; }
+    if (!hint) {
+      hint = document.createElement('p');
+      hint.id = 'subcat-hint';
+      hint.className = 'subcat-hint';
+      box.insertAdjacentElement('afterend', hint);
+    }
+    hint.textContent = parts.join(' · ');
+    hint.hidden = false;
   }
 
   // 일정 화면과 같은 한국 날짜 기준. 방문은 오늘 일정의 부분집합이다.
@@ -5840,6 +5866,9 @@
     $('#comment-count').textContent = '0';
     $('#btn-edit').hidden = true;
     $('#btn-delete').hidden = true;
+    /* 2026-12-27 뮤즈 #566 911, 종훈 '셋 다 고쳐 줘': 없는 글·불러오기 실패 화면엔 댓글칸을 숨긴다(아래 실패 갈래). 새로 열 때는 다시 보인다. */
+    const cmtBox = $('#detail-comments');
+    if (cmtBox) cmtBox.hidden = false;
 
     /* 2026-12-26 속도·디버깅 4번: 글과 댓글을 차례로 받지 않고 동시에 받는다 (왕복 1번 줄임) */
     const cmtP = fetchComments(id);
@@ -5853,12 +5882,14 @@
         return;
       }
       clearDetailState();
+      if (cmtBox) cmtBox.hidden = true;
       $('#detail-title').textContent = '글을 불러오지 못했습니다';
       $('#detail-content').innerHTML = `<p class="muted">${esc(error.message || '')}</p>`;
       return;
     }
     if (!data) {
       clearDetailState();
+      if (cmtBox) cmtBox.hidden = true;
       $('#detail-title').textContent = '없는 글이거나 볼 권한이 없습니다';
       $('#detail-content').innerHTML = '<p class="muted">삭제됐거나 주소가 잘못됐을 수 있습니다.</p>';
       return;

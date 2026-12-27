@@ -3552,3 +3552,11 @@ body.img-viewer-on{overflow:hidden}
 .post-body details.month-fold[open] > summary::before{transform:rotate(45deg)}
 .post-body details.month-fold > summary .mf-n{font-size:12.5px;font-weight:600;color:#6b7280}
 .post-body details.month-fold > ul{margin:0 0 10px}
+
+/* 2026-12-27 뮤즈 #565 909, 종훈 '셋 다 고쳐 줘'
+   ① 규칙 칩은 회색 바탕 + 테두리로 — xnara 연파랑과 헷갈리지 않게
+   ② 블로그 탭 아래 건수 설명 한 줄(겹친 글·필터 기준) */
+.feed-item.is-news .t-chip.t-blog[data-blog="규칙"]{background:#f3f4f6;color:#374151;box-shadow:inset 0 0 0 1px #c5cad3}
+.subcat-hint{margin:6px 2px 0;font-size:12.5px;line-height:1.45;color:#5f6673;letter-spacing:-.2px}
+/* 없는 글 화면의 빈 말머리 알약 자리 숨김 (#566 911) */
+#detail-cat:empty{display:none}
