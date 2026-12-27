@@ -4860,12 +4860,14 @@
   /* 2026-12-18 — ` / `로 이어 쓴 긴 메모를 [상세]에서 항목별로 한 줄씩 끊어 준다.
      붙어 있는 슬래시는 건드리지 않는다: 주소 `https://…`, 날짜 `12/18`, `A/S` 같은 표기가 깨지지 않게
      **슬래시 양옆 중 한쪽에 띄어쓰기가 있을 때만** 구분자로 본다. */
-  function issueMemoHtml(s) {
+  /* 2026-12-27 종훈 '후속관리도 고객예약처럼': 상세 본문은 고객예약과 같은 renderBody(줄바꿈·굵게·{red}·{형광}·목록·구분줄)로 그린다.
+     ` / `로 이어 쓴 메모는 지금처럼 항목마다 한 줄씩 끊은 뒤 넘긴다. DB 값은 그대로. */
+  function issueMemoText(s) {
     const parts = String(s || '')
       .split(/\s+\/\s*|\s*\/\s+/)
       .map((p) => p.trim())
       .filter((p) => p.length > 0);
-    return issueRichText((parts.length ? parts : [String(s || '').trim()]).join('\n'));
+    return (parts.length ? parts : [String(s || '').trim()]).join('\n');
   }
 
   /* 메모 칸은 쓴 만큼 늘어난다(3줄~최대 320px) — 긴 고객일정이 칸 안에서 잘려 보이지 않게 (2026-12-13) */
@@ -4973,8 +4975,8 @@
           ${imp !== '필수' ? `<span class="iss-imp is-ref">${esc(imp)}</span>` : ''}
           ${i.amount != null ? `<span class="iss-amount iss-detail-amt">${esc(won(i.amount))}</span>` : ''}
         </div>
-        ${i.next_action ? `<div class="iss-next">${issueMemoHtml(i.next_action)}</div>` : ''}
-        ${i.result_note ? '<div class="iss-result">'+issueRichText(i.result_note)+'</div>' : ''}
+        ${i.next_action ? `<h4 class="iss-sec">할 일 · 메모</h4><div class="post-body iss-body">${renderBody(issueMemoText(i.next_action))}</div>` : ''}
+        ${i.result_note ? '<h4 class="iss-sec">처리 결과</h4><div class="post-body iss-body iss-record">'+renderBody(i.result_note)+'</div>' : ''}
         <div class="iss-actions iss-detail-actions">
           ${done ? '' : '<button class="ln-btn" data-fu-date="'+esc(i.id)+'">날짜 변경</button>'}
           <button type="button" class="ln-btn ln-btn-xs" data-iss-edit="${esc(i.id)}">수정</button>

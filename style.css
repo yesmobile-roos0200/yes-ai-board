@@ -3507,3 +3507,31 @@ body.img-viewer-on{overflow:hidden}
 /* 펼치기·접기 화살표 (▾▴ 글자 대신 CSS, #550 뮤즈 12-27) */
 .ui-caret{display:inline-block;width:6px;height:6px;margin:0 2px 0 6px;border-right:1.8px solid currentColor;border-bottom:1.8px solid currentColor;transform:translateY(-2px) rotate(45deg);vertical-align:middle}
 .ui-caret.is-up{transform:translateY(1px) rotate(-135deg)}
+
+/* 2026-12-27 종훈 "후속관리도 고객예약처럼" — 카드·상세 글자 크기·굵기·색·줄 간격을 고객예약(.rc-card/.rc-detail) 값에 맞춤.
+   카드 제목 16px 700 · 보조 줄 13px · 날짜 12px · 배지 12px 650(4px 7px, 6px 둥글게)
+   상세 제목 19px · 소제목(할 일·메모 / 처리 결과)은 위 선 + 14px 굵게 · 본문 14px 줄 간격 1.78 · 처리 결과는 왼쪽 선 상자 */
+#fu-work .ln-item{padding:13px 15px}
+#fu-work .iss-title{font-size:16px;font-weight:700;color:#102446;letter-spacing:normal;line-height:1.5}
+#fu-work .fu-summary{font-size:13px;font-weight:650;color:#526480;line-height:1.6}
+#fu-work .iss-when,#fu-work .iss-due{font-size:12px;color:#636f84}
+#fu-work .iss-due{font-weight:650}
+#fu-work .ln-item-meta{margin-top:5px}
+#view-issues .iss-task,#view-issues .iss-imp,#view-issues .ic-chip,#view-issues .iss-st,#view-issues .iss-pr,#view-issues .iss-cust{font-size:12px;font-weight:650;line-height:1.5;padding:4px 7px;border-radius:6px}
+#view-issues .ln-dday{font-size:12px;font-weight:650;line-height:1.5;padding:4px 7px;border-radius:6px}
+#fu-side{border-color:#dce5ef;box-shadow:none;border-radius:14px}
+#view-issues .fu-kicker{font-size:14px;font-weight:700;color:#102446;margin-bottom:0}
+#view-issues .fu-heading{font-size:19px;font-weight:700;line-height:1.5;color:#102446;margin:10px 0 0}
+#view-issues .fu-date{font-size:13px;font-weight:650;color:#627188;margin:6px 0 12px}
+#view-issues .iss-sec{margin:17px 0 8px;padding-top:13px;border-top:1px solid #dce5ef;font-size:14px;font-weight:700;color:#102446;line-height:1.5}
+#view-issues .iss-body{margin:0 0 4px;padding:0;border-top:0;font-size:14px;line-height:1.78;color:#2a2f3a;max-width:100%;overflow:auto;overflow-wrap:anywhere}
+#view-issues .iss-body p{margin:7px 0}
+#view-issues .iss-body p:first-child{margin-top:0}
+#view-issues .iss-body p:last-child{margin-bottom:0}
+#view-issues .iss-record{padding:12px;border-left:3px solid #9cbad8;background:#f6f8fb;border-radius:0}
+#view-issues .iss-detail-actions{margin-top:16px}
+@media(max-width:600px){
+  #fu-work .ln-item{padding:11px}
+  #fu-work .iss-title{font-size:16px}
+  #view-issues .iss-detail{padding:14px}
+}
