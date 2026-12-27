@@ -7123,6 +7123,21 @@
     const img = imgViewer.querySelector('.img-viewer-img');
     img.removeAttribute('src');
     if (!fromPop && history.state && history.state.yesImgViewer) history.back();
+    restoreViewerScroll(imgViewer);
+  }
+  /* 닫으면 열기 전 보던 위치로 (12-27 뮤즈 #550 895) — 뒤로 가기(history.back)는 나중에 처리돼서
+     브라우저가 위치를 다시 잡을 수 있으니 바로·다음 그림·잠시 뒤 세 번 맞춘다. 다른 글로 넘어갔으면 안 건드림. */
+  function restoreViewerScroll(v) {
+    const pos = v._scrollPos;
+    v._scrollPos = null;
+    if (!pos) return;
+    const fix = () => {
+      if (location.hash !== pos.hash || (v && !v.hidden)) return;
+      if (Math.abs(window.scrollY - pos.y) > 1 || Math.abs(window.scrollX - pos.x) > 1) window.scrollTo(pos.x, pos.y);
+    };
+    fix();
+    requestAnimationFrame(fix);
+    setTimeout(fix, 80);
   }
   /* 크게 보기 확대·이동 (12-27 종훈 폰 피드백) — 브라우저 스크롤 대신 transform 으로 직접 처리한다.
      · 한 손가락/마우스 끌기: 확대된 상태에서 그림 이동  · 두 손가락: 확대·축소  · PC 휠: 확대·축소
@@ -7313,6 +7328,7 @@
     const open = v.querySelector('.img-viewer-orig');
     const thumb = btn.querySelector('img');
     v._zoom.reset();
+    if (v.hidden) v._scrollPos = { x: window.scrollX, y: window.scrollY, hash: location.hash };
     v.querySelector('.img-viewer-title').textContent = alt;
     img.alt = alt;
     if (thumb && thumb.src) img.src = thumb.src;
