@@ -5869,6 +5869,9 @@
     /* 2026-12-27 뮤즈 #566 911, 종훈 '셋 다 고쳐 줘': 없는 글·불러오기 실패 화면엔 댓글칸을 숨긴다(아래 실패 갈래). 새로 열 때는 다시 보인다. */
     const cmtBox = $('#detail-comments');
     if (cmtBox) cmtBox.hidden = false;
+    /* 2026-12-27 뮤즈 19:21, 종훈 '셋 다 해 줘': 없는 글 화면엔 혼자 남는 메타 점·링크/내용 복사 버튼도 숨긴다(.is-missing). 새로 열 때 다시 보인다. */
+    const postEl = document.querySelector('#screen-detail article.post') || document.querySelector('article.post');
+    if (postEl) postEl.classList.remove('is-missing');
 
     /* 2026-12-26 속도·디버깅 4번: 글과 댓글을 차례로 받지 않고 동시에 받는다 (왕복 1번 줄임) */
     const cmtP = fetchComments(id);
@@ -5883,6 +5886,7 @@
       }
       clearDetailState();
       if (cmtBox) cmtBox.hidden = true;
+      if (postEl) postEl.classList.add('is-missing');
       $('#detail-title').textContent = '글을 불러오지 못했습니다';
       $('#detail-content').innerHTML = `<p class="muted">${esc(error.message || '')}</p>`;
       return;
@@ -5890,6 +5894,7 @@
     if (!data) {
       clearDetailState();
       if (cmtBox) cmtBox.hidden = true;
+      if (postEl) postEl.classList.add('is-missing');
       $('#detail-title').textContent = '없는 글이거나 볼 권한이 없습니다';
       $('#detail-content').innerHTML = '<p class="muted">삭제됐거나 주소가 잘못됐을 수 있습니다.</p>';
       return;

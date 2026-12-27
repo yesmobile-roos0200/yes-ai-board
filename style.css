@@ -3558,5 +3558,8 @@ body.img-viewer-on{overflow:hidden}
    ② 블로그 탭 아래 건수 설명 한 줄(겹친 글·필터 기준) */
 .feed-item.is-news .t-chip.t-blog[data-blog="규칙"]{background:#f3f4f6;color:#374151;box-shadow:inset 0 0 0 1px #c5cad3}
 .subcat-hint{margin:6px 2px 0;font-size:12.5px;line-height:1.45;color:#5f6673;letter-spacing:-.2px}
+/* 2026-12-27 뮤즈 19:21: 설명 줄 글자 살짝 진하게, 없는 글 화면 메타 줄·복사 버튼 숨김 */
+.subcat-hint{color:#4b5563;font-weight:500}
+article.post.is-missing .post-meta,article.post.is-missing #btn-copy-link,article.post.is-missing #btn-copy-md{display:none}
 /* 없는 글 화면의 빈 말머리 알약 자리 숨김 (#566 911) */
 #detail-cat:empty{display:none}
