@@ -1923,7 +1923,10 @@
   function isNewsView() { return canonicalCategory(state.category) === '뉴스'; }
   /* 2026-12-26 뮤즈 #543, 종훈 '4개 다 반영해': `일일보고` 화면도 뉴스와 같은 카드(소제목 칩·오늘/어제·오늘 점·요약 한 줄)로 그린다.
      다른 점은 상태 필터 줄을 그대로 둔다는 것 하나(사입 글은 `진행`이 남아 있어 거를 일이 있다). */
-  const FEED_VIEW_CATS = ['뉴스', '일일보고'];
+  /* 2026-12-27 뮤즈 #564, 종훈 '셋 다 해 줘': `블로그` 화면도 같은 카드(오늘/어제·오늘 점·요약 한 줄).
+     칩은 블로그 이름(xnara·꽃송이·예스통신) — 제목에 든 이름 그대로, 여러 곳이면 여러 개(blogChipsHtml). 상태 필터 줄은 그대로. */
+  const FEED_VIEW_CATS = ['뉴스', '일일보고', '블로그'];
+  const BLOG_NAMES = ['xnara', '꽃송이', '예스통신'];
   function feedViewCat() { const c = canonicalCategory(state.category); return FEED_VIEW_CATS.includes(c) ? c : null; }
   /* 오늘·어제는 한국 날짜 기준 — 기기 시간대가 달라도 같게 */
   function dayDiff(iso) {
@@ -1977,12 +1980,29 @@
   /* 뉴스·일일보고 카드 제목 — 앞 `[소제목]`을 칩으로, 없으면 분류된 소제목(통신뉴스·시세 / 결산·브리핑·사입)을 칩으로.
      일일보고의 `[결산]`·`[사입]`은 말머리 이름이라 splitTitle이 먼저 떼어 내므로 소제목 분류에서 칩 이름을 얻는다. */
   function newsTitleParts(p, viewCat) {
+    if (viewCat === '블로그') return blogTitleParts(p);
     const t = splitTitle(p.title);
     const m = t.match(/^\s*\[([^\]\n]{1,12})\]\s*/);
     const subs = (p._subs || postSubLabels(p, viewCat || '뉴스') || []).filter((x) => x && x !== SUB_ETC);
     const label = m ? m[1] : (subs[0] || '');
     const rest = m ? t.slice(m[0].length) : t;
     return (label ? `<span class="t-tag t-chip">${esc(label)}</span>` : '') + esc(rest);
+  }
+
+  /* 블로그 카드 제목 — 블로그 이름 칩은 소제목 탭과 같은 기준(제목에 든 이름)으로 정한다.
+     제목 앞 `[xnara]`처럼 칩과 같은 표는 떼고, 규칙 글은 `규칙` 칩, 어느 블로그에도 안 걸리면 칩 없음. */
+  function blogTitleParts(p) {
+    let t = splitTitle(p.title);
+    const subs = (p._subs || postSubLabels(p, '블로그') || []).filter((x) => x && x !== SUB_ETC);
+    const names = subs.filter((x) => BLOG_NAMES.includes(x));
+    const labels = names.length ? names : subs.slice(0, 1);
+    for (let i = 0; i < 3; i++) {
+      const m = t.match(/^\s*\[([^\]\n]{1,12})\]\s*/);
+      if (!m || !labels.some((l) => l.toLowerCase() === m[1].trim().toLowerCase())) break;
+      t = t.slice(m[0].length);
+    }
+    const chips = labels.map((l) => `<span class="t-tag t-chip t-blog" data-blog="${esc(l)}">${esc(l)}</span>`).join('');
+    return chips + esc(t.trim() || splitTitle(p.title));
   }
 
   /* 목록 행 — 2026-12-07 종훈 님 요청: 뽐뿌 피드식
@@ -5855,6 +5875,7 @@
         </button>`;
     } else {
       $('#detail-content').innerHTML = renderBody(data.content);
+      if (canonicalCategory(data.category) === '블로그') foldMonthLists($('#detail-content'));
     }
     $('#btn-edit').hidden = !mine;
     $('#btn-delete').hidden = !mine;
@@ -5867,6 +5888,61 @@
     const bar = $('#decide-bar');
     if (bar) { bar.innerHTML = decideBarHtml(data, state.comments || [], false); bar.hidden = !bar.innerHTML; }
     if (editMode) openWriteForm(data);
+  }
+
+  /* 2026-12-27 뮤즈 #564 ③, 종훈 '셋 다 해 줘': 블로그 발행 글 전체 목록(고정 글)은 `- MM.DD [제목](주소)` 줄이 수백 개라
+     달마다 접는다. 같은 달 줄끼리 묶어 <details>로 감싼다(해는 글의 `### 2026년` 소제목이 그대로 보여 준다). 가장 최근 달만 펼쳐 둔다.
+     날짜 줄이 20개 미만이면(이번 달 목록 같은 짧은 글) 건드리지 않는다. 글 내용(DB)은 그대로. */
+  const FOLD_LINE_RE = /^(\d{2})\.(\d{2})\s/;
+  function foldMonthLists(box) {
+    if (!box) return;
+    const lists = [...box.querySelectorAll(':scope > ul')].filter((ul) => {
+      const li = [...ul.children];
+      return li.length && li.filter((x) => FOLD_LINE_RE.test(x.textContent.trim())).length >= li.length * 0.8;
+    });
+    const total = lists.reduce((n, ul) => n + ul.children.length, 0);
+    if (total < 20) return;
+    /* 한 달치뿐인 목록(이번 달 목록 #462 같은 것)은 접을 게 없어서 그대로 둔다 */
+    const months = new Set();
+    lists.forEach((ul, i) => [...ul.children].forEach((li) => { const m = FOLD_LINE_RE.exec(li.textContent.trim()); if (m) months.add(i + '-' + m[1]); }));
+    if (months.size < 2) return;
+    let first = true;
+    lists.forEach((ul) => {
+      const groups = [];
+      [...ul.children].forEach((li) => {
+        const m = FOLD_LINE_RE.exec(li.textContent.trim());
+        const key = m ? m[1] : '';
+        const g = groups[groups.length - 1];
+        if (g && g.key === key) g.items.push(li); else groups.push({ key, items: [li] });
+      });
+      const frag = document.createDocumentFragment();
+      groups.forEach((g) => {
+        const d = document.createElement('details');
+        d.className = 'month-fold';
+        if (first) { d.open = true; first = false; }
+        const label = g.key ? `${Number(g.key)}월` : '기타';   /* 해는 위 `### 2026년` 소제목이 이미 보여 준다 */
+        d.innerHTML = `<summary><span class="mf-k">${esc(label)}</span><span class="mf-n">${g.items.length}개</span></summary>`;
+        const inner = document.createElement('ul');
+        g.items.forEach((li) => inner.appendChild(li));
+        d.appendChild(inner);
+        frag.appendChild(d);
+      });
+      ul.replaceWith(frag);
+    });
+    const folds = [...box.querySelectorAll('details.month-fold')];
+    if (folds.length < 2) return;
+    const bar = document.createElement('div');
+    bar.className = 'month-fold-bar';
+    bar.innerHTML = `<span>달마다 접어 뒀어 · ${folds.length}달</span><button type="button" class="mf-all">모두 펼치기</button>`;
+    const btn = bar.querySelector('.mf-all');
+    btn.onclick = () => {
+      const open = btn.textContent === '모두 펼치기';
+      folds.forEach((d) => { d.open = open; });
+      btn.textContent = open ? '모두 접기' : '모두 펼치기';
+    };
+    const prev = folds[0].previousElementSibling;
+    const anchor = prev && /^H[23]$/.test(prev.tagName) ? prev : folds[0];   /* `### 2026년` 소제목 위에 */
+    anchor.parentNode.insertBefore(bar, anchor);
   }
 
   function fetchComments(postId) {
@@ -7014,7 +7090,7 @@
       if (!window.YES_DEMO) {
         await new Promise((ok) => {
           const s = document.createElement('script');
-          s.src = 'demo.js?v=20261226-1';
+          s.src = 'demo.js?v=20261227-1';
           s.onload = s.onerror = ok;
           document.head.appendChild(s);
         });

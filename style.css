@@ -3535,3 +3535,20 @@ body.img-viewer-on{overflow:hidden}
   #fu-work .iss-title{font-size:16px}
   #view-issues .iss-detail{padding:14px}
 }
+
+/* 2026-12-27 뮤즈 #564, 종훈 '셋 다 해 줘' — 블로그 메뉴
+   ① 목록 카드 칩 = 블로그 이름(xnara·꽃송이·예스통신, 여러 곳이면 여러 개). 블로그마다 칩 색을 조금 다르게
+   ③ 블로그 발행 글 전체 목록(고정 글)은 달마다 접기 */
+.feed-item.is-news .t-tag.t-chip.t-blog + .t-tag.t-chip.t-blog{margin-left:-2px}
+.feed-item.is-news .t-chip.t-blog[data-blog="꽃송이"]{background:#fdeef3;color:#a3264f}
+.feed-item.is-news .t-chip.t-blog[data-blog="예스통신"]{background:#eaf3ec;color:#1f6b35}
+.month-fold-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 6px;padding:8px 12px;border:1px solid #e4e8ed;border-radius:10px;background:#fafbfc;font-size:13px;color:#4b5563}
+.month-fold-bar .mf-all{height:36px;padding:0 14px;border:1px solid #d7dae0;border-radius:999px;background:#fff;font:inherit;font-size:13px;font-weight:700;color:#111318;cursor:pointer}
+.month-fold-bar .mf-all:hover{background:#f3f5f8}
+.post-body details.month-fold{border-bottom:1px solid #eef0f3}
+.post-body details.month-fold > summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 4px;cursor:pointer;list-style:none;font-size:15px;font-weight:700;color:#111318}
+.post-body details.month-fold > summary::-webkit-details-marker{display:none}
+.post-body details.month-fold > summary::before{content:"";width:7px;height:7px;border-right:2px solid #6b7280;border-bottom:2px solid #6b7280;transform:rotate(-45deg);transition:transform .15s;margin-right:4px}
+.post-body details.month-fold[open] > summary::before{transform:rotate(45deg)}
+.post-body details.month-fold > summary .mf-n{font-size:12.5px;font-weight:600;color:#6b7280}
+.post-body details.month-fold > ul{margin:0 0 10px}

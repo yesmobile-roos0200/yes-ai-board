@@ -323,7 +323,38 @@
     {
       id: 19, category: '블로그', author: '매장비서',
       title: '[블로그] xnara 발행 글 전체 목록 (가상 샘플)',
-      content: L('xnara 발행 글 전체를 최신순으로 모읍니다. (가상 샘플)'),
+      content: L(
+        'xnara 발행 글 전체를 최신순으로 모읍니다. (가상 샘플)',
+        '',
+        '### 2026년',
+        '- 12.27 [가상 샘플 글 1｜월별 접기 확인용](https://example.com/sample/1)',
+        '- 12.22 [가상 샘플 글 2｜월별 접기 확인용](https://example.com/sample/2)',
+        '- 12.20 [가상 샘플 글 3｜월별 접기 확인용](https://example.com/sample/3)',
+        '- 12.15 [가상 샘플 글 4｜월별 접기 확인용](https://example.com/sample/4)',
+        '- 12.09 [가상 샘플 글 5｜월별 접기 확인용](https://example.com/sample/5)',
+        '- 12.03 [가상 샘플 글 6｜월별 접기 확인용](https://example.com/sample/6)',
+        '- 11.28 [가상 샘플 글 7｜월별 접기 확인용](https://example.com/sample/7)',
+        '- 11.24 [가상 샘플 글 8｜월별 접기 확인용](https://example.com/sample/8)',
+        '- 11.19 [가상 샘플 글 9｜월별 접기 확인용](https://example.com/sample/9)',
+        '- 11.13 [가상 샘플 글 10｜월별 접기 확인용](https://example.com/sample/10)',
+        '- 11.09 [가상 샘플 글 11｜월별 접기 확인용](https://example.com/sample/11)',
+        '- 11.05 [가상 샘플 글 12｜월별 접기 확인용](https://example.com/sample/12)',
+        '- 11.02 [가상 샘플 글 13｜월별 접기 확인용](https://example.com/sample/13)',
+        '- 10.30 [가상 샘플 글 14｜월별 접기 확인용](https://example.com/sample/14)',
+        '- 10.23 [가상 샘플 글 15｜월별 접기 확인용](https://example.com/sample/15)',
+        '- 10.19 [가상 샘플 글 16｜월별 접기 확인용](https://example.com/sample/16)',
+        '- 10.09 [가상 샘플 글 17｜월별 접기 확인용](https://example.com/sample/17)',
+        '- 10.03 [가상 샘플 글 18｜월별 접기 확인용](https://example.com/sample/18)',
+        '- 09.29 [가상 샘플 글 19｜월별 접기 확인용](https://example.com/sample/19)',
+        '- 09.20 [가상 샘플 글 20｜월별 접기 확인용](https://example.com/sample/20)',
+        '- 09.12 [가상 샘플 글 21｜월별 접기 확인용](https://example.com/sample/21)',
+        '- 09.06 [가상 샘플 글 22｜월별 접기 확인용](https://example.com/sample/22)',
+        '',
+        '### 2020년',
+        '- 09.27 [옛 가상 샘플 23](https://example.com/sample/23)',
+        '- 09.16 [옛 가상 샘플 24](https://example.com/sample/24)',
+        '- 09.05 [옛 가상 샘플 25](https://example.com/sample/25)'
+      ),
       is_pinned: true, status: '', priority: null, owner: null, due_date: null,
       created_at: iso(-3), updated_at: iso(-0.1)
     },
@@ -333,6 +364,14 @@
       content: L('꽃송이 발행 글 전체를 최신순으로 모읍니다. (가상 샘플)'),
       is_pinned: true, status: '', priority: null, owner: null, due_date: null,
       created_at: iso(-3), updated_at: iso(-0.1)
+    },
+    /* 2026-12-27 #564: 블로그 이름 칩이 여러 개 붙는 글 샘플 */
+    {
+      id: 22, category: '블로그', author: '물류비서',
+      title: '[블로그] 12/27 블로그 3곳 제목·글감 추천 (xnara·꽃송이·예스통신)',
+      content: L('세 블로그 글감을 한 번에 추천합니다. (가상 샘플)', '', '- xnara: 요금제 비교', '- 꽃송이: 겨울 보관법', '- 예스통신: 연말 개통 안내'),
+      is_pinned: false, status: '완료', priority: null, owner: null, due_date: null,
+      created_at: iso(-0.05), updated_at: iso(-0.05)
     },
     {
       id: 21, category: '리포트', author: 'Claude',
