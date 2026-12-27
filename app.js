@@ -7328,7 +7328,7 @@
     const open = v.querySelector('.img-viewer-orig');
     const thumb = btn.querySelector('img');
     v._zoom.reset();
-    if (v.hidden) v._scrollPos = { x: window.scrollX, y: window.scrollY, hash: location.hash };
+    if (v.hidden) v._scrollPos = Object.assign(scrollBeforeClick(), { hash: location.hash });
     v.querySelector('.img-viewer-title').textContent = alt;
     img.alt = alt;
     if (thumb && thumb.src) img.src = thumb.src;
@@ -7346,7 +7346,35 @@
       open.hidden = true;
     }
   }
+  /* 열기 직전에 사람이 아닌 스크롤(자동 클릭 도구가 '보이게 내리기'를 먼저 하는 경우 등)이 있었으면
+     그 직전 위치를 열기 전 위치로 쓴다. 휠·손가락 끌기·키보드 직후 2.5초 안의 스크롤은 사람이 한 것으로 본다(그냥 누르기는 스크롤이 아님). */
+  const scrollWatch = { inputAt: -1e9, progAt: -1e9, last: null, before: null };
+  function scrollBeforeClick() {
+    const now = performance.now();
+    if (scrollWatch.before && now - scrollWatch.progAt < 600) return { x: scrollWatch.before.x, y: scrollWatch.before.y };
+    /* scroll 이벤트는 다음 그림 때 오니, 방금 내려가서 아직 이벤트가 안 온 경우 */
+    const last = scrollWatch.last;
+    if (last && now - scrollWatch.inputAt > 2500 &&
+        (Math.abs(window.scrollY - last.y) > 1 || Math.abs(window.scrollX - last.x) > 1)) return { x: last.x, y: last.y };
+    return { x: window.scrollX, y: window.scrollY };
+  }
+  function watchScrollSource() {
+    scrollWatch.last = { x: window.scrollX, y: window.scrollY };
+    const mark = () => { scrollWatch.inputAt = performance.now(); };
+    ['wheel', 'touchmove', 'keydown'].forEach((t) =>
+      window.addEventListener(t, mark, { capture: true, passive: true }));
+    window.addEventListener('scroll', () => {
+      if (imgViewer && !imgViewer.hidden) return;
+      const now = performance.now();
+      const prev = scrollWatch.last;
+      scrollWatch.last = { x: window.scrollX, y: window.scrollY };
+      if (now - scrollWatch.inputAt < 2500) { scrollWatch.before = null; return; }
+      if (!scrollWatch.before || now - scrollWatch.progAt > 600) scrollWatch.before = prev;
+      scrollWatch.progAt = now;
+    }, { passive: true });
+  }
   function initBoardImages() {
+    watchScrollSource();
     document.addEventListener('click', (e) => {
       const btn = e.target && e.target.closest ? e.target.closest('.md-img') : null;
       if (!btn || btn.disabled || btn.getAttribute('data-img-state') === 'error') return;
