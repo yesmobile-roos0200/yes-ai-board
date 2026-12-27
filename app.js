@@ -7119,9 +7119,140 @@
     if (!imgViewer || imgViewer.hidden) return;
     imgViewer.hidden = true;
     document.body.classList.remove('img-viewer-on');
+    if (imgViewer._zoom) imgViewer._zoom.reset();
     const img = imgViewer.querySelector('.img-viewer-img');
     img.removeAttribute('src');
     if (!fromPop && history.state && history.state.yesImgViewer) history.back();
+  }
+  /* 크게 보기 확대·이동 (12-27 종훈 폰 피드백) — 브라우저 스크롤 대신 transform 으로 직접 처리한다.
+     · 한 손가락/마우스 끌기: 확대된 상태에서 그림 이동  · 두 손가락: 확대·축소  · PC 휠: 확대·축소
+     · 8px 넘게 움직였거나 두 손가락을 썼으면 그 뒤 click 을 무시(살짝 밀어도 안 닫힘) */
+  function attachImageZoom(v) {
+    const stage = v.querySelector('.img-viewer-stage');
+    const img = v.querySelector('.img-viewer-img');
+    const MOVE_SLOP = 8;
+    const MAX_SCALE = 6;
+    let s = 1, tx = 0, ty = 0;
+    let gesture = false;         /* 이번 누름이 끌기·핀치였는지 */
+    const pts = new Map();       /* pointerId → {x,y} */
+    let start = null;            /* 끌기/핀치 시작 상태 */
+
+    const base = () => ({ ox: img.offsetLeft, oy: img.offsetTop, w: img.offsetWidth, h: img.offsetHeight,
+      sw: stage.clientWidth, sh: stage.clientHeight });
+    const local = (cx, cy) => { const r = stage.getBoundingClientRect(); return { x: cx - r.left, y: cy - r.top }; };
+    function clamp() {
+      const b = base();
+      if (!b.w || !b.h) { tx = 0; ty = 0; return; }
+      const cw = b.w * s, ch = b.h * s;
+      /* transform-origin 0 0 기준: 그림 왼쪽 위 = (ox+tx, oy+ty) */
+      tx = cw <= b.sw ? (b.sw - cw) / 2 - b.ox : Math.min(-b.ox, Math.max(b.sw - cw - b.ox, tx));
+      ty = ch <= b.sh ? (b.sh - ch) / 2 - b.oy : Math.min(-b.oy, Math.max(b.sh - ch - b.oy, ty));
+    }
+    function apply() {
+      if (s <= 1.001) { s = 1; tx = 0; ty = 0; img.style.transform = ''; v.classList.remove('is-actual'); return; }
+      clamp();
+      img.style.transform = 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(' + s.toFixed(4) + ')';
+      v.classList.add('is-actual');
+    }
+    /* 화면 점 p 아래의 그림 위치를 그대로 둔 채 배율을 ns 로 */
+    function zoomAround(p, ns) {
+      ns = Math.min(MAX_SCALE, Math.max(1, ns));
+      const b = base();
+      if (s <= 1.001) { tx = 0; ty = 0; }
+      const ix = (p.x - b.ox - tx) / s, iy = (p.y - b.oy - ty) / s;
+      s = ns;
+      tx = p.x - b.ox - ix * s;
+      ty = p.y - b.oy - iy * s;
+      apply();
+    }
+    function actualScale() {
+      const w = img.offsetWidth;
+      const nat = img.naturalWidth || 0;
+      const r = w && nat ? nat / w : 0;
+      return Math.min(MAX_SCALE, Math.max(2, r || 2));
+    }
+    function reset() { s = 1; tx = 0; ty = 0; pts.clear(); start = null; gesture = false; img.style.transform = ''; v.classList.remove('is-actual'); }
+
+    function beginFrom() {
+      const list = [...pts.values()];
+      if (list.length >= 2) {
+        const a = list[0], c = list[1];
+        start = { mode: 'pinch', d: Math.hypot(a.x - c.x, a.y - c.y) || 1, m: { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 }, s, tx, ty };
+        gesture = true;
+      } else if (list.length === 1) {
+        start = { mode: 'pan', p: { ...list[0] }, s, tx, ty, moved: false };
+      } else {
+        start = null;
+      }
+    }
+    /* 새 누름이 시작되면 이전 끌기 표시는 지운다 — 제목줄·안내줄을 눌러도 바로 닫히게 (캡처 단계) */
+    v.addEventListener('pointerdown', () => { if (!pts.size) gesture = false; }, true);
+    stage.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      pts.set(e.pointerId, local(e.clientX, e.clientY));
+      try { stage.setPointerCapture(e.pointerId); } catch (_) { /* 무시 */ }
+      beginFrom();
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (!pts.has(e.pointerId) || !start) return;
+      pts.set(e.pointerId, local(e.clientX, e.clientY));
+      if (start.mode === 'pinch') {
+        const list = [...pts.values()];
+        if (list.length < 2) return;
+        const a = list[0], c = list[1];
+        const d = Math.hypot(a.x - c.x, a.y - c.y) || 1;
+        const m = { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 };
+        const b = base();
+        const ns = Math.min(MAX_SCALE, Math.max(1, start.s * d / start.d));
+        const ix = (start.m.x - b.ox - (start.s > 1.001 ? start.tx : 0)) / start.s;
+        const iy = (start.m.y - b.oy - (start.s > 1.001 ? start.ty : 0)) / start.s;
+        s = ns; tx = m.x - b.ox - ix * s; ty = m.y - b.oy - iy * s;
+        apply();
+        e.preventDefault();
+        return;
+      }
+      const p = pts.get(e.pointerId);
+      const dx = p.x - start.p.x, dy = p.y - start.p.y;
+      if (!start.moved && Math.hypot(dx, dy) > MOVE_SLOP) { start.moved = true; gesture = true; }
+      if (start.moved && s > 1.001) {
+        tx = start.tx + dx; ty = start.ty + dy;
+        apply();
+        e.preventDefault();
+      }
+    });
+    const end = (e) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.delete(e.pointerId);
+      beginFrom();   /* 두 손가락 중 하나를 떼면 남은 손가락으로 이어서 이동 */
+    };
+    stage.addEventListener('pointerup', end);
+    stage.addEventListener('pointercancel', (e) => { end(e); gesture = true; });
+    stage.addEventListener('wheel', (e) => {
+      if (v.hidden) return;
+      e.preventDefault();
+      const factor = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0025));
+      zoomAround(local(e.clientX, e.clientY), s * factor);
+    }, { passive: false });
+    img.addEventListener('load', () => { if (!v.hidden) { s = 1; apply(); } });
+    window.addEventListener('resize', () => { if (!v.hidden && s > 1.001) apply(); });
+
+    return {
+      reset,
+      /* 방금 끝난 누름이 끌기·핀치였으면 true (그 click 은 닫기·확대에 쓰지 않는다) */
+      consumeGesture() { const g = gesture || pts.size > 0; gesture = false; return g; },
+      toggleAt(cx, cy) {
+        if (s > 1.001) { s = 1; apply(); return; }
+        zoomAround(local(cx, cy), actualScale());
+      },
+      isOnImage(cx, cy) {
+        if (!img.getAttribute('src')) return false;
+        const r = img.getBoundingClientRect();
+        const sr = stage.getBoundingClientRect();   /* 확대되면 그림이 무대 밖까지 커지지만 보이는 곳은 무대 안뿐 */
+        const inStage = cx >= sr.left && cx <= sr.right && cy >= sr.top && cy <= sr.bottom;
+        return inStage && cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
+      },
+      state() { return { s, tx, ty }; },
+    };
   }
   function ensureImageViewer() {
     if (imgViewer) return imgViewer;
@@ -7136,15 +7267,20 @@
       '<button type="button" class="img-viewer-close" aria-label="닫기">' +
       '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>' +
       '<span>닫기</span></button></div>' +
-      '<div class="img-viewer-stage"><img class="img-viewer-img" alt=""></div>' +
-      '<div class="img-viewer-hint">그림을 누르면 원래 크기 · 바깥을 누르면 닫기</div>';
+      '<div class="img-viewer-stage"><img class="img-viewer-img" alt="" draggable="false"></div>' +
+      '<div class="img-viewer-hint">그림 누르면 확대 · 확대 후 밀어서 보기 · 바깥 누르면 닫기</div>';
     document.body.appendChild(v);
     v.querySelector('.img-viewer-close').addEventListener('click', () => closeImageViewer(false));
-    /* 그림을 누르면 원래 크기 ↔ 맞춤, 그 밖(위 제목줄 빈 곳·아래 안내줄 포함) 어디를 눌러도 닫는다 (#550 뮤즈 12-27) */
+    v._zoom = attachImageZoom(v);
+    /* 그림을 누르면 확대 ↔ 맞춤, 그 밖(위 제목줄 빈 곳·아래 안내줄 포함) 어디를 눌러도 닫는다 (#550 뮤즈 12-27).
+       12-27 종훈: 폰에서 확대 후 밀어 보기가 안 됨 → 확대·이동을 직접 처리(attachImageZoom).
+       밀거나 두 손가락을 쓴 뒤 따라오는 click 은 무시해서, 살짝 밀었을 때 닫히지 않게 한다. */
     v.addEventListener('click', (e) => {
       const t = e.target;
       if (t.closest && t.closest('.img-viewer-orig, .img-viewer-close')) return;
-      if (t.classList && t.classList.contains('img-viewer-img')) { v.classList.toggle('is-actual'); return; }
+      if (v._zoom.consumeGesture()) return;
+      /* 끌기 중 포인터 캡처로 click 대상이 무대(stage)로 바뀔 수 있어서, 그림 위인지는 좌표로 판단한다 */
+      if (v._zoom.isOnImage(e.clientX, e.clientY)) { v._zoom.toggleAt(e.clientX, e.clientY); return; }
       closeImageViewer(false);
     });
     imgViewer = v;
@@ -7157,7 +7293,7 @@
     const img = v.querySelector('.img-viewer-img');
     const open = v.querySelector('.img-viewer-orig');
     const thumb = btn.querySelector('img');
-    v.classList.remove('is-actual');
+    v._zoom.reset();
     v.querySelector('.img-viewer-title').textContent = alt;
     img.alt = alt;
     if (thumb && thumb.src) img.src = thumb.src;
