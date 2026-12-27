@@ -2361,6 +2361,9 @@
       .or('status.is.null,status.neq.완료')
       .order('created_at', { ascending: false })
       .limit(HOME_OPEN_LIMIT)).catch((e) => ({ data: null, error: e }));
+    /* 2026-12-27 뮤즈 #547: 바닥 줄 전체 댓글 수 — 개수만(head) 같이 받는다 */
+    const cmtCountP = (async () => db.from('ai_board_comments')
+      .select('id', { count: 'exact', head: true }))().catch((e) => ({ count: null, error: e }));
     const { data, error, count: totalPosts } = await db.from('ai_board_posts')
       .select(HOME_POST_SELECT, { count: 'exact' })
       .order('created_at', { ascending: false })
@@ -2456,8 +2459,10 @@
     }
 
     const visitExtra = await visitPromise;
+    const cmtCountRes = await cmtCountP;
     state.dash = {
       posts, cmts, capped, at: new Date(), total: Number.isFinite(totalPosts) ? totalPosts : null,
+      cmtTotal: cmtCountRes && !cmtCountRes.error && Number.isFinite(cmtCountRes.count) ? cmtCountRes.count : null,
       reservations: visitExtra.reservations || [],
       visitIssues: visitExtra.visitIssues || []
     };
@@ -2820,8 +2825,9 @@
   const FORUM_PAGE = 25;
   let forumLimit = FORUM_PAGE, forumWriter = '', forumReturn = null;
   const forumHash = () => location.hash || '#/';
-  function forumMore(total) {
-    if (total > forumLimit) return `<li class="home-more"><button type="button" id="forum-more">글 ${Math.min(FORUM_PAGE,total-forumLimit)}개 더 보기 <span>${forumLimit} / ${total}</span></button></li>`;
+  /* 2026-12-27 뮤즈 #547: `전체` 탭은 분수(지금 보이는 글 / 전체 글)를 홈 건수·바닥 줄과 같은 전체 글 수 기준으로 보여 준다 */
+  function forumMore(total, shownNow, shownOf) {
+    if (total > forumLimit) return `<li class="home-more"><button type="button" id="forum-more">글 ${Math.min(FORUM_PAGE,total-forumLimit)}개 더 보기 <span>${shownNow ?? forumLimit} / ${shownOf ?? total}</span></button></li>`;
     return '';
   }
   function forumHot(posts, byPost, enabled) {
@@ -2906,6 +2912,9 @@
         body+=`<li class="feed-quiet"><button type="button" class="quiet-toggle" id="home-quiet-toggle" aria-expanded="${!!state.quietOpen}">오래 조용한 글 ${quiet.length}건${uiCaret(!!state.quietOpen)}</button></li>`;
         if(state.quietOpen)body+=quiet.map(row).join('');
       }
+    }else if(main&&!state.newOnly){
+      const allN=d.capped&&Number.isFinite(d.total)&&d.total>list.length?d.total:list.length;
+      body=visible.slice(0,forumLimit).map(row).join('')+forumMore(visible.length,Math.min(forumLimit,visible.length)+notices.length,allN);
     }else{
       body=visible.slice(0,forumLimit).map(row).join('')+forumMore(visible.length);
     }
@@ -2946,7 +2955,10 @@
     const readBtn = $('#dash-fresh-read');
     if (readBtn) readBtn.hidden = unread === 0;
 
-    $('#dash-foot-text').textContent = `기준 ${fmtFull(d.at.toISOString())} · 글 ${posts.length}건 · 댓글 ${(d.cmts || []).length}건`;
+    /* 2026-12-27 뮤즈 #547: 바닥 줄도 '받아 온 글·댓글 수'가 아니라 전체 글·전체 댓글 수 — 홈 건수와 같은 기준 */
+    const footPosts = d.capped && Number.isFinite(d.total) ? d.total : posts.length;
+    const footCmts = d.capped && Number.isFinite(d.cmtTotal) ? d.cmtTotal : (d.cmts || []).length;
+    $('#dash-foot-text').textContent = `기준 ${fmtFull(d.at.toISOString())} · 전체 글 ${footPosts}건 · 댓글 ${footCmts}건`;
     const cleanBtn = $('#dash-cleanup');
     if (cleanBtn) {
       const n = cleanupCandidates().length;
