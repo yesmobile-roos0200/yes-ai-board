@@ -1885,13 +1885,17 @@
   const LIST_NOTICE_OPEN_KEY = 'yescore.list.notices.open';
   let listNoticesOpen = false;
   try { listNoticesOpen = localStorage.getItem(LIST_NOTICE_OPEN_KEY) === '1'; } catch (_) {}
+  /* 펼치기·접기 화살표 — ▾▴ 글자가 일부 PC 글꼴에서 빈 네모로 깨져서(#550 뮤즈 12-27) CSS로 그린다. */
+  function uiCaret(up) {
+    return `<span class="ui-caret${up ? ' is-up' : ''}" aria-hidden="true"></span>`;
+  }
   function syncListNoticeFold(box) {
     const btn = box.querySelector('.pp-notice-more');
     if (!btn) return;
     const n = box.querySelectorAll('.pp-notice').length - 1;
     box.classList.toggle('is-folded', !listNoticesOpen);
     btn.setAttribute('aria-expanded', String(listNoticesOpen));
-    btn.textContent = listNoticesOpen ? '접기 ▴' : `외 ${n}건 ▾`;
+    btn.innerHTML = listNoticesOpen ? '접기' + uiCaret(true) : `외 ${n}건` + uiCaret(false);
   }
   function renderNoticeStrip(list, sel) {
     const box = $(sel || '#notice-list');
@@ -2803,7 +2807,7 @@
     function sync() {
       $('#home-notices').hidden = !notices.length || noticesFolded;
       btn.setAttribute('aria-expanded', String(!noticesFolded));
-      btn.textContent = noticesFolded ? '공지 ' + notices.length + '건 펼치기 ▾' : '공지 접기 ▴';
+      btn.innerHTML = noticesFolded ? '공지 ' + notices.length + '건 펼치기' + uiCaret(false) : '공지 접기' + uiCaret(true);
     }
     btn.onclick = () => {
       noticesFolded = !noticesFolded;
@@ -2899,7 +2903,7 @@
       const quiet=visible.filter(p=>isQuietPost(p,byPost.get(p.id)));
       body=fresh.slice(0,forumLimit).map(row).join('')+forumMore(fresh.length);
       if(quiet.length){
-        body+=`<li class="feed-quiet"><button type="button" class="quiet-toggle" id="home-quiet-toggle" aria-expanded="${!!state.quietOpen}">오래 조용한 글 ${quiet.length}건 ${state.quietOpen?'▴':'▾'}</button></li>`;
+        body+=`<li class="feed-quiet"><button type="button" class="quiet-toggle" id="home-quiet-toggle" aria-expanded="${!!state.quietOpen}">오래 조용한 글 ${quiet.length}건${uiCaret(!!state.quietOpen)}</button></li>`;
         if(state.quietOpen)body+=quiet.map(row).join('');
       }
     }else{
@@ -7117,13 +7121,18 @@
     v.setAttribute('aria-label', '이미지 크게 보기');
     v.innerHTML = '<div class="img-viewer-bar"><span class="img-viewer-title"></span>' +
       '<a class="img-viewer-orig" target="_blank" rel="noopener noreferrer">원본</a>' +
-      '<button type="button" class="img-viewer-close" aria-label="닫기">✕</button></div>' +
+      '<button type="button" class="img-viewer-close" aria-label="닫기">' +
+      '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>' +
+      '<span>닫기</span></button></div>' +
       '<div class="img-viewer-stage"><img class="img-viewer-img" alt=""></div>' +
       '<div class="img-viewer-hint">그림을 누르면 원래 크기 · 바깥을 누르면 닫기</div>';
     document.body.appendChild(v);
     v.querySelector('.img-viewer-close').addEventListener('click', () => closeImageViewer(false));
-    v.querySelector('.img-viewer-stage').addEventListener('click', (e) => {
-      if (e.target.classList.contains('img-viewer-img')) { v.classList.toggle('is-actual'); return; }
+    /* 그림을 누르면 원래 크기 ↔ 맞춤, 그 밖(위 제목줄 빈 곳·아래 안내줄 포함) 어디를 눌러도 닫는다 (#550 뮤즈 12-27) */
+    v.addEventListener('click', (e) => {
+      const t = e.target;
+      if (t.closest && t.closest('.img-viewer-orig, .img-viewer-close')) return;
+      if (t.classList && t.classList.contains('img-viewer-img')) { v.classList.toggle('is-actual'); return; }
       closeImageViewer(false);
     });
     imgViewer = v;

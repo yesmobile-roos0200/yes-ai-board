@@ -3479,15 +3479,29 @@ li .md-img,p .md-img{margin:6px 0}
 .comment-body .md-img img{max-height:360px}
 .md-img-blocked{color:var(--muted);font-size:13px}
 body.img-viewer-on{overflow:hidden}
-.img-viewer{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:contain;background:rgba(10,14,22,.94);color:#fff}
+.img-viewer{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:contain;background:#0b0f17;color:#fff}
 .img-viewer[hidden]{display:none}
-.img-viewer-bar{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px 16px;min-height:56px}
+.img-viewer-bar{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px 16px;min-height:56px;background:#0b0f17;border-bottom:1px solid rgba(255,255,255,.08)}
 .img-viewer-title{flex:1;min-width:0;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .img-viewer-orig{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid rgba(255,255,255,.35);border-radius:999px;color:#fff;font-size:14px;text-decoration:none}
 .img-viewer-orig[hidden]{display:none}
-.img-viewer-close{width:44px;height:44px;border:0;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font-size:20px;line-height:1;cursor:pointer}
+.img-viewer-close{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 16px 0 13px;border:0;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font-size:15px;font-weight:600;line-height:1;cursor:pointer;flex:none}
+.img-viewer-close svg{display:block;flex:none}
+.img-viewer-close:focus-visible{outline:3px solid #0086db;outline-offset:2px}
 .img-viewer-stage{flex:1;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;padding:8px;overflow:hidden;touch-action:pan-x pan-y pinch-zoom}
 .img-viewer-img{display:block;min-width:0;min-height:0;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;cursor:zoom-in;background:#ffffff;border-radius:4px}
 .img-viewer.is-actual .img-viewer-stage{display:block;text-align:left;overflow:auto;-webkit-overflow-scrolling:touch}
 .img-viewer.is-actual .img-viewer-img{max-width:none;max-height:none;cursor:zoom-out}
 .img-viewer-hint{padding:6px 12px calc(10px + env(safe-area-inset-bottom));font-size:12.5px;color:rgba(255,255,255,.7);text-align:center}
+
+/* 이미지 불러오는 동안 빈 칸 대신 안내 (#550 뮤즈 12-27) */
+.md-img[data-img-state="loading"]::after,.md-img:not([data-img-state])::after{
+  content:"이미지 불러오는 중…";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:13px;color:var(--muted);background:linear-gradient(90deg,#f3f6fa 0%,#e9eef4 50%,#f3f6fa 100%);background-size:200% 100%;
+  animation:mdImgShimmer 1.2s ease-in-out infinite;
+}
+@keyframes mdImgShimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}
+@media (prefers-reduced-motion:reduce){.md-img[data-img-state="loading"]::after,.md-img:not([data-img-state])::after{animation:none}}
+/* 펼치기·접기 화살표 (▾▴ 글자 대신 CSS, #550 뮤즈 12-27) */
+.ui-caret{display:inline-block;width:6px;height:6px;margin:0 2px 0 6px;border-right:1.8px solid currentColor;border-bottom:1.8px solid currentColor;transform:translateY(-2px) rotate(45deg);vertical-align:middle}
+.ui-caret.is-up{transform:translateY(1px) rotate(-135deg)}
