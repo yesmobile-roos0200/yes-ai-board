@@ -5810,10 +5810,25 @@
     runDecide(act, pid, root);
   }
 
+  /* 2026-12-27 디버깅: 다른 글을 여는 동안·없는 글·불러오기 실패 화면에 직전 글의 상태·수정일·승인/완료/고정 버튼이 남아,
+     누르면 직전 글에 저장되던 것을 막는다 — 직전 글 자료를 비우고 버튼을 감춘다 */
+  function clearDetailState() {
+    state.post = null;
+    state.comments = [];
+    $('#detail-pin').hidden = true;
+    $('#detail-flags').innerHTML = '';
+    $('#detail-flags').hidden = true;
+    $('#detail-edited').textContent = '';
+    $('#detail-edited').hidden = true;
+    $('#detail-edited-dot').hidden = true;
+    const bar = $('#decide-bar');
+    if (bar) { bar.innerHTML = ''; bar.hidden = true; }
+  }
+
   async function loadDetail(id, editMode) {
     const sameOpen = state.view === 'detail' && state.postId === id;   /* 승인·완료 뒤 다시 읽기면 `새` 기준을 유지 */
     showView('detail');
-    if (!sameOpen) state.cmtView = null;
+    if (!sameOpen) { state.cmtView = null; clearDetailState(); }
     state.postId = id;
     state.editing = !!editMode;
     $('#detail-title').textContent = '불러오는 중…';
@@ -5837,11 +5852,13 @@
         showScreen('#screen-setup');
         return;
       }
+      clearDetailState();
       $('#detail-title').textContent = '글을 불러오지 못했습니다';
       $('#detail-content').innerHTML = `<p class="muted">${esc(error.message || '')}</p>`;
       return;
     }
     if (!data) {
+      clearDetailState();
       $('#detail-title').textContent = '없는 글이거나 볼 권한이 없습니다';
       $('#detail-content').innerHTML = '<p class="muted">삭제됐거나 주소가 잘못됐을 수 있습니다.</p>';
       return;
@@ -6332,7 +6349,8 @@
 
     if (path === '/write') {
       const hasParams = ['author', 'category', 'title', 'pin'].some((k) => params.has(k));
-      if (state.view !== 'write' || hasParams) openWriteForm(null, params);
+      /* 2026-12-27 디버깅: 글 수정 중에 글쓰기로 오면 새 글 폼으로 바꾼다 — 전에는 수정 폼이 남아 기존 글을 덮어쓸 수 있었다 */
+      if (state.view !== 'write' || hasParams || state.editing) openWriteForm(null, params);
       return;
     }
 
