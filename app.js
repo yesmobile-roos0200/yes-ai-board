@@ -7132,6 +7132,8 @@
     const img = v.querySelector('.img-viewer-img');
     const MOVE_SLOP = 8;
     const MAX_SCALE = 6;
+    const HINT_ZOOM = '그림 누르면 확대 · 확대 후 밀어서 보기 · 바깥 누르면 닫기';
+    const HINT_FULL = '원본 크기로 보는 중 · 휠·두 손가락으로 더 크게 · 바깥 누르면 닫기';
     let s = 1, tx = 0, ty = 0;
     let gesture = false;         /* 이번 누름이 끌기·핀치였는지 */
     const pts = new Map();       /* pointerId → {x,y} */
@@ -7165,11 +7167,26 @@
       ty = p.y - b.oy - iy * s;
       apply();
     }
-    function actualScale() {
+    /* 원본 픽셀 대비 지금 보이는 배율 — 2면 원본이 화면의 2배 크기라는 뜻. 모르면 0 */
+    function natRatio() {
       const w = img.offsetWidth;
       const nat = img.naturalWidth || 0;
-      const r = w && nat ? nat / w : 0;
-      return Math.min(MAX_SCALE, Math.max(2, r || 2));
+      return w && nat ? nat / w : 0;
+    }
+    /* 누르면 원본 크기까지만 키운다 — 원본보다 크게 키우면 흐려진다 (12-27 종훈 검수 3번).
+       PC처럼 이미 원본 크기 가까이(1.15배 미만) 보이면 누르기 확대는 하지 않는다. */
+    const TAP_MIN_GAIN = 1.15;
+    function actualScale() {
+      const r = natRatio();
+      if (!r) return 2;
+      return r >= TAP_MIN_GAIN ? Math.min(MAX_SCALE, r) : 1;
+    }
+    /* 이미 원본 크기면 안내줄·커서를 바꿔 둔다 */
+    function syncTapHint() {
+      const full = actualScale() <= 1.001;
+      v.classList.toggle('is-full', full);
+      const hint = v.querySelector('.img-viewer-hint');
+      if (hint) hint.textContent = full ? HINT_FULL : HINT_ZOOM;
     }
     function reset() { s = 1; tx = 0; ty = 0; pts.clear(); start = null; gesture = false; img.style.transform = ''; v.classList.remove('is-actual'); }
 
@@ -7233,8 +7250,8 @@
       const factor = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0025));
       zoomAround(local(e.clientX, e.clientY), s * factor);
     }, { passive: false });
-    img.addEventListener('load', () => { if (!v.hidden) { s = 1; apply(); } });
-    window.addEventListener('resize', () => { if (!v.hidden && s > 1.001) apply(); });
+    img.addEventListener('load', () => { if (!v.hidden) { s = 1; apply(); syncTapHint(); } });
+    window.addEventListener('resize', () => { if (v.hidden) return; if (s > 1.001) apply(); syncTapHint(); });
 
     return {
       reset,
@@ -7242,8 +7259,10 @@
       consumeGesture() { const g = gesture || pts.size > 0; gesture = false; return g; },
       toggleAt(cx, cy) {
         if (s > 1.001) { s = 1; apply(); return; }
-        zoomAround(local(cx, cy), actualScale());
+        const t = actualScale();
+        if (t > 1.001) zoomAround(local(cx, cy), t);
       },
+      syncTapHint,
       isOnImage(cx, cy) {
         if (!img.getAttribute('src')) return false;
         const r = img.getBoundingClientRect();
@@ -7299,6 +7318,7 @@
     if (thumb && thumb.src) img.src = thumb.src;
     v.hidden = false;
     document.body.classList.add('img-viewer-on');
+    requestAnimationFrame(() => v._zoom.syncTapHint());   /* 이미 받아 둔 그림이면 load 가 다시 안 온다 */
     try { history.pushState(Object.assign({}, history.state || {}, { yesImgViewer: true }), ''); } catch (e) { /* 무시 */ }
     v.querySelector('.img-viewer-close').focus({ preventScroll: true });
     const urls = await signedImageUrls([path]);   /* 1시간 넘게 열어 둔 화면이면 새 주소로 바꾼다 */
