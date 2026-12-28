@@ -1537,12 +1537,15 @@
      탭 아래 한 줄로 몇 건이 겹치는지, 상태 필터가 켜져 있으면 그 필터 기준 숫자라는 걸 적는다. 블로그 메뉴만. */
   function renderSubcatHint(box, counts) {
     let hint = $('#subcat-hint');
-    const blog = canonicalCategory(state.category) === '블로그';
+    /* 2026-12-28 뮤즈 #593: 리포트도 같은 까닭(제목에 세금·정산 낱말이 함께 든 글이 두 탭에 세짐 — 4+16+9+1+6=36 vs 전체 32)이라 같은 한 줄을 띄운다 */
+    const cat = canonicalCategory(state.category);
+    const blog = cat === '블로그';
+    const hinted = blog || cat === '리포트';
     const multi = counts && counts._multi ? counts._multi : 0;
     const f = state.listFilter && state.listFilter !== 'all' ? LIST_FILTERS.find((x) => x.key === state.listFilter) : null;
     const parts = [];
-    if (blog && multi) parts.push(`여러 블로그에 걸친 글 ${multi}건은 탭마다 한 번씩 세서, 탭 숫자를 더하면 전체보다 많아`);
-    if (blog && f) parts.push(`지금 숫자는 '${f.label}' 필터 기준이야`);
+    if (hinted && multi) parts.push(`${blog ? '여러 블로그' : '두 탭'}에 걸친 글 ${multi}건은 탭마다 한 번씩 세서, 탭 숫자를 더하면 전체보다 많아`);
+    if (hinted && f) parts.push(`지금 숫자는 '${f.label}' 필터 기준이야`);
     if (!parts.length) { if (hint) hint.hidden = true; return; }
     if (!hint) {
       hint = document.createElement('p');
@@ -1987,7 +1990,10 @@
      다른 점은 상태 필터 줄을 그대로 둔다는 것 하나(사입 글은 `진행`이 남아 있어 거를 일이 있다). */
   /* 2026-12-27 뮤즈 #564, 종훈 '셋 다 해 줘': `블로그` 화면도 같은 카드(오늘/어제·오늘 점·요약 한 줄).
      칩은 블로그 이름(xnara·꽃송이·예스통신) — 제목에 든 이름 그대로, 여러 곳이면 여러 개(blogChipsHtml). 상태 필터 줄은 그대로. */
-  const FEED_VIEW_CATS = ['뉴스', '일일보고', '블로그'];
+  /* 2026-12-28 뮤즈 #593, 종훈 '둘 다 해 줘': `리포트` 화면도 같은 카드(오늘/어제·오늘 점·요약 한 줄).
+     칩은 소제목(세금·정산·중고·통신 — 탭과 같은 기준, 두 탭에 걸치면 둘 다) + 제목 앞 종류표([주간]·[분석]·[카드분석] 등)를 회색 칩으로.
+     행마다 반복되던 [리포트]·완료는 빠진다(완료가 아닌 글만 상태 칩). 상태 필터 줄은 그대로. */
+  const FEED_VIEW_CATS = ['뉴스', '일일보고', '블로그', '리포트'];
   const BLOG_NAMES = ['xnara', '꽃송이', '예스통신'];
   function feedViewCat() { const c = canonicalCategory(state.category); return FEED_VIEW_CATS.includes(c) ? c : null; }
   /* 오늘·어제는 한국 날짜 기준 — 기기 시간대가 달라도 같게 */
@@ -2043,12 +2049,33 @@
      일일보고의 `[결산]`·`[사입]`은 말머리 이름이라 splitTitle이 먼저 떼어 내므로 소제목 분류에서 칩 이름을 얻는다. */
   function newsTitleParts(p, viewCat) {
     if (viewCat === '블로그') return blogTitleParts(p);
+    if (viewCat === '리포트') return reportTitleParts(p);
     const t = splitTitle(p.title);
     const m = t.match(/^\s*\[([^\]\n]{1,12})\]\s*/);
     const subs = (p._subs || postSubLabels(p, viewCat || '뉴스') || []).filter((x) => x && x !== SUB_ETC);
     const label = m ? m[1] : (subs[0] || '');
     const rest = m ? t.slice(m[0].length) : t;
     return (label ? `<span class="t-tag t-chip">${esc(label)}</span>` : '') + esc(rest);
+  }
+
+  /* 리포트 카드 제목 — 소제목 칩(탭과 같은 분류, 기타는 칩 없음) + 종류 칩(제목 앞 표 중 소제목이 아닌 것: 주간·분석·카드분석·사입대조…).
+     제목 앞 표는 칩으로 옮기고 본문 제목에서는 뗀다. 종류표가 없어도 제목에 `N주차`·`주간`이 있으면 `주간` 칩. */
+  function reportTitleParts(p) {
+    const subs = (p._subs || postSubLabels(p, '리포트') || []).filter((x) => x && x !== SUB_ETC);
+    const subSet = new Set((subTabDefs('리포트') || []).map((d) => d.label).concat([SUB_ETC]));
+    let t = splitTitle(p.title);
+    const kinds = [];
+    for (let i = 0; i < 3; i++) {
+      const m = t.match(/^\s*\[([^\]\n]{1,12})\]\s*/);
+      if (!m) break;
+      const tag = m[1].trim();
+      if (!subSet.has(tag) && !kinds.includes(tag)) kinds.push(tag);
+      t = t.slice(m[0].length);
+    }
+    if (!kinds.length && /\d\s*주차|주간/.test(t)) kinds.push('주간');
+    const chips = subs.map((l) => `<span class="t-tag t-chip">${esc(l)}</span>`).join('')
+      + kinds.map((k) => `<span class="t-tag t-chip t-kind">${esc(k)}</span>`).join('');
+    return chips + esc(t.trim() || splitTitle(p.title));
   }
 
   /* 블로그 카드 제목 — 블로그 이름 칩은 소제목 탭과 같은 기준(제목에 든 이름)으로 정한다.
