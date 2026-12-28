@@ -60,7 +60,16 @@
       const r = await fetch(FN);
       const { publicKey } = await r.json();
       if (!publicKey) throw new Error('no key');
-      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) });
+      const opts = { userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) };
+      try {
+        sub = await reg.pushManager.subscribe(opts);
+      } catch (e) {
+        // 서비스워커가 막 켜진 직후엔 한 번 실패하는 폰이 있어서 1초 뒤 한 번만 다시 해 본다
+        console.warn('push subscribe retry', e);
+        await new Promise((r) => setTimeout(r, 1000));
+        const ready = await navigator.serviceWorker.ready;
+        sub = await ready.pushManager.subscribe(opts);
+      }
     }
     const j = sub.toJSON();
     const { error } = await db.from('board_push_subs')
@@ -103,7 +112,12 @@
     const b = btn(), t = testBtn();
     if (b) b.disabled = true;
     if (t) t.disabled = true;
-    try { await fn(); } catch (e) { console.warn('push', e); say('알림 설정 중 문제가 생겼어. 잠시 뒤 다시 해 줘.'); }
+    try { await fn(); } catch (e) {
+      console.warn('push', e);
+      // 원인을 알 수 있게 오류 이름과 짧은 내용을 같이 보여 준다
+      const why = [e && e.name, e && e.message].filter(Boolean).join(': ').slice(0, 120);
+      say('알림 설정 중 문제가 생겼어' + (why ? ' (' + why + ')' : '') + '. 이 문구를 캡처해서 알려 줘.');
+    }
     finally {
       busy = false;
       if (b) b.disabled = false;
