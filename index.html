@@ -366,11 +366,13 @@
           <span class="ln-sum-cap" id="iss-sum-cap">항목을 선택하면 상세 내용이 보여요</span>
           <button type="button" class="btn btn-primary btn-sm" id="btn-issue-new">+ 후속관리</button>
         </div>
+        <!-- 2026-12-28 종훈 님 요청: `전체 진행`을 맨 앞으로 (전체 진행 → 기한 초과 → 오늘 → 7일 이내 → 완료 기록).
+             PC는 다섯 칸 같은 폭, 폰은 위 네 칸 같은 폭 + 완료 기록 한 줄 그대로. -->
         <div class="fu-stats">
+          <button data-fu="active" type="button">전체 진행<b id="iss-sum-active">0</b></button>
           <button data-fu="over" type="button">기한 초과<b id="iss-sum-over">0</b></button>
           <button data-fu="today" type="button">오늘<b id="iss-sum-today">0</b></button>
           <button data-fu="soon" type="button">7일 이내<b id="iss-sum-soon">0</b></button>
-          <button data-fu="active" type="button">전체 진행<b id="iss-sum-active">0</b></button>
           <a href="#/archive?tab=history" id="iss-hist-link">완료 기록 ↗<b id="iss-hist-n">0</b></a>
         </div>
       </section>
