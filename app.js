@@ -1569,6 +1569,8 @@
     const text = !kind || kind === '기타' ? title : kind;
     if (/개통전|^(?:단순문의|견적|조건개통)/.test(text)) return true;
     if (/개통후|사후관리/.test(text)) return false;
+    // 2026-12-28 종훈: 제목에 '문의'가 있으면 종류(명의변경·요금제 변경 등)와 상관없이 개통 전 → 고객예약. '상담'은 안 넣음.
+    if (/문의/.test(title) && !/개통후|사후관리/.test(title)) return true;
     if (/^(?:개통|기기|중고|재연락|방문예약|내방예약|상담|기변|입고대기|번호이동|개통상담)$/.test(kind)) return true;
     if (POST_TASK.test(text)) return false;
     if (PRE_TASK.test(text)) return true;
