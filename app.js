@@ -1567,6 +1567,8 @@
     if (!i || i.category !== '고객예약') return false;
     const kind = taskKey(i.task_type), title = taskKey(i.title);
     const text = !kind || kind === '기타' ? title : kind;
+    // 2026-12-28 종훈: 제목·메모에 '개통 완료'가 적혀 있으면 무조건 개통 후 → 후속관리 (아래 '문의' 규칙보다 먼저)
+    if (/개통완료/.test(title + taskKey(i.next_action))) return false;
     if (/개통전|^(?:단순문의|견적|조건개통)/.test(text)) return true;
     if (/개통후|사후관리/.test(text)) return false;
     // 2026-12-28 종훈: 제목에 '문의'가 있으면 종류(명의변경·요금제 변경 등)와 상관없이 개통 전 → 고객예약. '상담'은 안 넣음.
@@ -1695,7 +1697,7 @@
     const start = new Date(day + 'T00:00:00+09:00');
     const end = new Date(start.getTime() + 86400000);
     const [schedule, jobs, bookingData] = await Promise.allSettled([
-      db.from('issues').select('category,status,scheduled_at,due_date,task_type,title,is_active')
+      db.from('issues').select('category,status,scheduled_at,due_date,task_type,title,is_active,next_action')
         .or(`due_date.eq.${day},and(scheduled_at.gte.${start.toISOString()},scheduled_at.lt.${end.toISOString()})`),
       db.from('ai_board_posts').select('id', { count: 'exact', head: true })
         .eq('category','업무').lte('due_date',day).or('status.is.null,status.not.in.(완료,보류)'),
