@@ -3682,3 +3682,12 @@ article.post.is-missing .post-meta,article.post.is-missing #btn-copy-link,articl
 #reservations .rc-daily-row .rc-look{margin-top:10px;margin-right:76px;font-size:12px}
 #reservations .rc-daily-row .rc-look:last-child{max-width:calc(100% - 76px);white-space:normal}
 #reservations #rc-rest{width:100%}
+
+/* 2026-12-28 종훈: 고객예약 '추천' 버튼을 '중요' 바로 옆으로 — 두 버튼 한 줄, 폰에서는 촘촘히 */
+#rc-review{display:flex;align-items:center;gap:6px;flex:none}
+#reservations #rc-review{padding:0}
+#reservations #rc-review button{padding:0 12px}
+@media(max-width:600px){
+  #rc-review{gap:4px}
+  #reservations #rc-review button{padding:0 8px;font-size:13px}
+}

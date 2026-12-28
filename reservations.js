@@ -8,7 +8,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
   let rows=[], pre=[], sample=[], loadedAt='', selected='', mode='진행 중', query='', stage='', month=today().slice(0,7), request=0, saving=false;
   // 사용자에게는 '개통 완료'·'상담중'·'처리 끝'으로 보여 주고 DB 값(stage '판매완료'·'보류'·'종료')은 그대로 둔다 — 기존 기록·전환율 유지.
   const label=s=>s==='판매완료'?'개통 완료':s==='보류'?'상담중':s==='장기보류'?'조건대기':s==='종료'?'처리 끝':s;
-  const modeName={'판매':'개통','상담 모수':'상담','전환':'개통 완료'};
+  const modeName={'판매':'개통','상담 모수':'상담','전환':'개통 완료','오늘 추천':'추천'};
   const money=n=>n==null?'금액 미입력':Number(n).toLocaleString('ko-KR')+'원';
   const date=s=>s?String(s).slice(5).replace('-','/'):'';
   const days=s=>s?Math.round((Date.parse(today())-Date.parse(s))/86400000):0;
@@ -196,15 +196,16 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     const accepts=filtering?conditionFilter():()=>true;
     const due=count('재연락 기한'), more=autoRows.length-picks.size;
     const todayBox=$('#rc-today');
-    todayBox.hidden=!(due||autoRows.length||mode==='오늘 추천'||mode==='재연락 기한');
-    todayBox.innerHTML=(due||mode==='재연락 기한'?tab('재연락 기한','오늘까지 재연락'):'')+
-      (autoRows.length||mode==='오늘 추천'?`<button type="button" data-mode="오늘 추천" aria-pressed="${!q&&mode==='오늘 추천'}">${picks.size?'오늘 추천 <b>'+picks.size+'</b>':'오늘 추천 확인 끝'}</button>`:'');
+    todayBox.hidden=!(due||mode==='재연락 기한');
+    todayBox.innerHTML=due||mode==='재연락 기한'?tab('재연락 기한','오늘까지 재연락'):'';
     const rest=$('#rc-rest');
     rest.hidden=!!q||mode!=='오늘 추천'||!more;
     rest.textContent=showRest?'추천만 보기':'나머지 '+more+'건 더 보기';
     rest.setAttribute('aria-expanded',String(showRest));
     $('#rc-stats').innerHTML=['진행 중','상담중','조건대기','개통완료'].map(k=>tab(k)).join('');
-    $('#rc-review').innerHTML=tab('중요');
+    // 2026-12-28 종훈: '오늘 추천' 버튼을 '중요' 바로 옆으로 옮기고 이름을 '추천'으로.
+    $('#rc-review').innerHTML=tab('중요')+
+      (autoRows.length||mode==='오늘 추천'?`<button type="button" data-mode="오늘 추천" aria-pressed="${!q&&mode==='오늘 추천'}">${picks.size?'추천 <b>'+picks.size+'</b>':'추천 확인 끝'}</button>`:'');
     $('#rc-extra').innerHTML=['오늘 방문','방문 예정','재연락','견적 대기','입고 대기','판매'].map(k=>tab(k,k==='판매'?Number(month.slice(5))+'월 개통':k)).join('');
     $('#rc-tabs').innerHTML=['전체','고객','개통·상담','견적서','A/S·수리','기타','기존 완료','보고서'].map(k=>tab(k)).join('');
     const n=count('상담 모수'), wins=count('전환');
@@ -247,7 +248,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     const preList=pre.filter(i=>q?match(i):!stage&&preMatches(i,mode));
     const showPre=preList.length>0;
     $('#rc-count').textContent=(q?'전체 고객 검색':modeName[mode]||mode)+' · '+(list.length+preList.length)+'건';
-    const sortText=q?'':mode==='오늘 추천'?(showRest?'오늘 추천과 나머지 확인 대상':'확인할 날이 오래된 상담부터 · 하루 최대 3건'):mode==='재연락 기한'?'직접 지정 · 기한이 지난 연락과 오늘 연락':mode==='재연락'?'연락 날짜가 있는 상담':mode==='다시 보기'?'다시 볼 날 오래된 순':mode==='중요'?'1순위 → 2순위 순':'';
+    const sortText=q?'':mode==='오늘 추천'?(showRest?'추천과 나머지 확인 대상':'확인할 날이 오래된 상담부터 · 하루 최대 3건'):mode==='재연락 기한'?'직접 지정 · 기한이 지난 연락과 오늘 연락':mode==='재연락'?'연락 날짜가 있는 상담':mode==='다시 보기'?'다시 볼 날 오래된 순':mode==='중요'?'1순위 → 2순위 순':'';
     $('#rc-sort').textContent=sortText;
     $('#rc-sort').hidden=!sortText;
     $('#rc-reset').hidden=!q&&!stage&&mode==='진행 중';
@@ -271,12 +272,12 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
         ${r.visit?.conflict?'<span class="rc-date-check">날짜 확인 · 게시글 '+e(date(r.visit.conflict))+'</span>':''}
         ${due?'<span class="rc-look rc-direct'+(contactDue(r)?' due':'')+'">재연락 '+e(date(due))+' · '+e(dleft(due))+' · 직접 지정</span>':''}
         ${!due&&r.stage==='판매완료'&&look?'<span class="rc-look">개통 후 확인 '+e(date(look))+'</span>':''}
-        ${!due&&auto&&auto<=today()&&(!q&&mode==='오늘 추천'||picks.has(r.key))?'<span class="rc-look">'+(picks.has(r.key)?'오늘 추천':'자동 확인')+' · '+e(elapsed(r))+'</span>':''}
+        ${!due&&auto&&auto<=today()&&(!q&&mode==='오늘 추천'||picks.has(r.key))?'<span class="rc-look">'+(picks.has(r.key)?'추천':'자동 확인')+' · '+e(elapsed(r))+'</span>':''}
         ${check.includes('방문 여부 확인')?'<span class="rc-look">방문 여부 확인</span>':''}
         ${!due&&r.stage!=='판매완료'&&look&&look>today()?'<span class="rc-look">자동 확인 '+e(date(look))+'</span>':''}
       </button>${directCheck?`<button type="button" data-check="${r.key}" aria-label="${e(title)} 확인했음">확인했음</button>`:''}${!wide.matches&&selected===r.key?detail(r):''}</article>`;
     }).join('')||'<p class="rc-empty">'+(!q&&!stage&&mode==='진행 중'?'<b>진행 중 0건</b>':'조건에 맞는 기록이 없어요.')+'</p>';
-    if(!q && mode==='오늘 추천'&&!list.length) $('#rc-list').innerHTML='<p class="rc-empty">오늘 추천한 상담을 모두 확인했어요.</p>';
+    if(!q && mode==='오늘 추천'&&!list.length) $('#rc-list').innerHTML='<p class="rc-empty">추천한 상담을 모두 확인했어요.</p>';
     $('#rc-side').innerHTML=wide.matches&&selected?detail(list.find(r=>r.key===selected)):'';
     $('#rc-side').scrollTop=0;
   }
