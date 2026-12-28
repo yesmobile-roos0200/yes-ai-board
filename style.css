@@ -3718,3 +3718,18 @@ article.post.is-missing .post-meta,article.post.is-missing #btn-copy-link,articl
 /* 2026-12-28 뮤즈 #595 968, 종훈 '같이 해 줘': 종류 칩(주간·분석…) 글자·테두리, 탭 아래 건수 설명 줄 글자를 한 단계씩 진하게 */
 .feed-item.is-news .t-tag.t-chip.t-kind{color:#1f2937;box-shadow:inset 0 0 0 1px #aeb4be}
 .subcat-hint{color:#374151}
+/* 2026-12-28 뮤즈 #595 976, 종훈 '리포트만': 리포트 화면 폰 폭(≤720px)에서는 필터 칩을 둘째 줄로 — 칩이 잘리지 않게(넘치면 줄바꿈).
+   첫 줄 = 건수(왼쪽)·정렬(오른쪽), 둘째 줄 = 필터 칩. 다른 메뉴는 그대로 한 줄. */
+@media (max-width:720px){
+  #view-list .board-toolbar.is-one-line.is-report{flex-wrap:wrap;row-gap:8px}
+  #view-list .is-one-line.is-report .list-sorts{margin-left:auto}
+  #view-list .is-one-line.is-report .list-filters{
+    order:3;flex:1 1 100%;flex-wrap:wrap;overflow:visible;padding-right:0;
+    -webkit-mask-image:none;mask-image:none;
+  }
+}
+@media (max-width:480px){
+  /* 390 폭에서도 칩 다섯 개가 한 줄에 들어가게 좌우 여백만 줄임(높이 40px 그대로) */
+  #view-list .is-one-line.is-report .list-filter{padding:0 10px}
+  #view-list .is-one-line.is-report .list-filters{gap:5px}
+}

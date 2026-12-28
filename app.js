@@ -2338,6 +2338,10 @@
   function syncListFilters() {
     const lfBox = $('#list-filters');
     if (lfBox) lfBox.hidden = isNewsView();   /* 2026-12-25 #520-2: 뉴스는 대부분 완료라 상태 필터 줄을 뺀다 */
+    /* 2026-12-28 뮤즈 #595 976, 종훈 '리포트만': 폰 폭에서 필터 칩이 옆으로 밀려 '검수대…'처럼 잘려 보여서
+       리포트 화면만 폰에서 필터 칩을 건수·정렬 아래 둘째 줄로 내려 다 보이게 한다(style.css .is-report). */
+    const tbar = $('#view-list .board-toolbar');
+    if (tbar) tbar.classList.toggle('is-report', canonicalCategory(state.category) === '리포트');
     $$('#list-filters .list-filter').forEach((b) => {
       const on = (b.dataset.lf || 'all') === state.listFilter;
       b.classList.toggle('on', on);
