@@ -119,8 +119,9 @@
   /* 2026-12-10 종훈 님 승인(#214 통합안): 고객예약 중요도는 두 단계 — 필수(누락 금지)/참고 */
   const ISSUE_IMPORTANCES = ['필수', '참고'];
   /* 할 일 종류 — 빠른 입력·노션 이관이 같은 낱말을 쓰게 한 곳에서 정한다. */
-  const ISSUE_TASK_TYPES = ['요금제 변경', '부가서비스 삭제', '정지', '선약 종료', '할인 등록', '기기', '개통', '수리', '방문 예약', '기타'];
+  const ISSUE_TASK_TYPES = ['비용지원', '보험 해지', '부가서비스 해지', '요금수납', '명의변경', '요금제 변경', '부가서비스 삭제', '정지', '선약 종료', '할인 등록', '기기', '개통', '수리', '방문 예약', '기타'];
   const ISSUE_TASK_RULES = [
+    { type: '비용지원', re: /비용\s*지원|지원금\s*지급/ },
     { type: '방문 예약', re: /^(?!.*(?:취소|보류|연기|미방문|택배|비대면)).*(내방|방문)/ },
     { type: '요금제 변경', re: /요금제|플랜|mno|요금\s*변경/ },
     { type: '부가서비스 삭제', re: /스마트콜픽|부가|보험|필수팩|부가서비스|콜픽|링투유|벨소리|컬러링/ },
@@ -1550,27 +1551,30 @@
     hint.hidden = false;
   }
 
-  // 일정 화면과 같은 한국 날짜 기준. 방문은 오늘 일정의 부분집합이다.
-  const VISIT_RE = /내방|방문/;
+  // 기존 분류값·원문은 유지한다. 상담/견적과 개통 뒤 지원 업무가 같은 표에 들어 있던 건도 처리한다.
+  const taskKey = s => String(s || '').normalize('NFKC').replace(/[\s·ㆍ/()_\-]+/g,'');
+  const POST_TASK = /개통후|사후관리|비용지원|지원비용|지원금지급|요금지원|요금수납|요금납부|요금제(?:변경|하향|상향|유지)|(?:부가(?:서비스)?|보험)(?:삭제|해지|해제|취소|정리|유지|변경)|(?:선약|선택약정)(?:종료|만료)|할인등록|명의변경|정지|수리|만료안내/;
+  const PRE_TASK = /개통전|개통예약|조건개통|개통조건|단순문의|견적|상담|입고대기|재연락|연락예약|방문|내방|기기확보/;
+  const NO_VISIT = /비대면|미방문|취소|(?:방문|내방)(?:없|미정|불가|예정없)|택배|보류|연기|예약부도|노쇼/;
   function isStoreVisit(i) {
     if (i.category !== '고객예약') return false;
-    const kind = String(i.task_type || '').trim();
-    const label = !kind || kind === '기타' ? i.title : kind;
-    return VISIT_RE.test(label || '') && !/비대면|미방문|취소|방문\s*없|내방\s*없|택배|보류|연기/.test(label + ' ' + (i.title || ''));
+    const task = taskKey(i.task_type), title = taskKey(i.title);
+    return /내방|방문/.test(task + title) && !NO_VISIT.test(task + title)
+      && !(/연락|전화|문자|콜백/.test(task) && !/내방|방문/.test(task));
   }
-  /* 2026-12-24 #503·#6 18번 종훈 확정: 고객예약 = 개통 전 / 후속관리 = 개통 후. 둘이 섞이면 안 된다.
-     issues DB의 분류값 '고객예약'은 예스매장 알림·시트 백업·예스일정이 그대로 읽으니 값은 바꾸지 않고,
-     화면에서만 개통 전 건(할 일 종류 개통·상담/개통/방문 예약, 또는 방문 예약으로 읽히는 건)을 후속관리에서 뺀다.
-     이 건들은 고객예약 화면 '진행 중'에 따로 보인다(reservations.js preOpen). */
-  /* 2026-12-28 종훈 "개통 전은 고객예약, 개통 후의 사후 관리는 후속관리" — 종류(중고 등)와 상관없이.
-     그래서 '개통 후 사후 관리' 종류만 후속관리에 남기고, 나머지 고객 건(개통·상담·중고·기기·방문 등)은 개통 전으로 본다.
-     종류가 비었거나 '기타'면 예전처럼 방문으로 읽힐 때만 개통 전(옛 건이 엉뚱하게 빠지지 않게). */
-  const ISSUE_AFTER_OPEN_TYPES = ['요금제 변경', '부가서비스 삭제', '요금수납', '선약 종료', '할인 등록', '정지', '명의변경', '수리'];
   function issueIsPreOpen(i) {
     if (!i || i.category !== '고객예약') return false;
-    const kind = String(i.task_type || '').trim();
-    if (!kind || kind === '기타') return isStoreVisit(i);
-    return !ISSUE_AFTER_OPEN_TYPES.includes(kind);
+    const kind = taskKey(i.task_type), title = taskKey(i.title);
+    const text = !kind || kind === '기타' ? title : kind;
+    if (/개통전|^(?:단순문의|견적|조건개통)/.test(text)) return true;
+    if (/개통후|사후관리/.test(text)) return false;
+    if (/^(?:개통|기기|중고|재연락|방문예약|내방예약|상담|기변|입고대기|번호이동|개통상담)$/.test(kind)) return true;
+    if (POST_TASK.test(text)) return false;
+    if (PRE_TASK.test(text)) return true;
+    if (!kind || kind === '기타') return /개통예정|번호이동|신규개통|(?:전화|문자|연락)예약/.test(title);
+    if (/^(?:요금제|부가서비스|부가|보험|비용보전|요금변경|사후지원)$/.test(kind)) return false;
+    if (POST_TASK.test(title)) return false;
+    return /개통|신규|번호이동|기변|기기|단말|입고|조건|중고|문의|연락|콜백|방문|내방|견적|상담/.test(kind+title);
   }
   /* 2026-12-28: 다른 AI가 고객예약 글로 옮기면서 is_active=false로 꺼 둔 건(상태는 완료 아님)은 후속관리에 안 보인다.
      예전엔 상태만 봐서 꺼 둔 건도 계속 떠 있었다(은행동 건 #534). DB 값은 그대로. */
@@ -1580,7 +1584,7 @@
   function issueCatLabel(c) { return ISSUE_CAT_LABEL[c] || c || '기타'; }
   function countToday(rows, day) {
     const active = rows.filter(i => !issueIsDone(i) && issueWhen(i) === day);
-    return { issues: active.filter(i => !issueIsPreOpen(i) && !issueIsParked(i)).length, 고객예약: active.filter(i => isStoreVisit(i) && !issueIsParked(i)).length };
+    return { issues: active.filter(i => !issueIsPreOpen(i) && !issueIsParked(i)).length };
   }
   const tileHints = { issues: '오늘 미완료 후속관리', 고객예약: '오늘 남은 방문 예약', 업무: '오늘 마감 및 기한 초과 업무' };
   let tileCounts = {}, tileStamp = 0, tileEpoch = 0, tileDay = '';
@@ -1687,16 +1691,19 @@
     tileStamp = Date.now();
     const start = new Date(day + 'T00:00:00+09:00');
     const end = new Date(start.getTime() + 86400000);
-    const [schedule, jobs] = await Promise.allSettled([
+    const [schedule, jobs, bookingData] = await Promise.allSettled([
       db.from('issues').select('category,status,scheduled_at,due_date,task_type,title,is_active')
         .or(`due_date.eq.${day},and(scheduled_at.gte.${start.toISOString()},scheduled_at.lt.${end.toISOString()})`),
       db.from('ai_board_posts').select('id', { count: 'exact', head: true })
-        .eq('category','업무').lte('due_date',day).or('status.is.null,status.not.in.(완료,보류)')
+        .eq('category','업무').lte('due_date',day).or('status.is.null,status.not.in.(완료,보류)'),
+      fetchVisitExtra()
     ]);
     if (epoch !== tileEpoch || !state.member || todayKstYmd() !== day) return;
     const s = schedule.value, j = jobs.value;
     tileCounts = s && !s.error && Array.isArray(s.data) ? countToday(s.data,day) : {};
     if (j && !j.error) tileCounts.업무 = j.count;
+    const v=bookingData.value;
+    if (v && !v.incomplete) tileCounts.고객예약 = todayVisits(buildVisitItems(v));
     paintTileCounts();
   }
 
@@ -2152,7 +2159,13 @@
       if(!booking || bookingUser!==uid) {
         if(booking){booking.destroy();root.replaceWith(root.cloneNode(false));booking=null;return loadPosts();}
         bookingUser=uid;
-        booking=window.createReservations({root,db,demo:DEMO,uid,esc,renderBody,today:todayKstYmd,day:kstYmd,local:kstInputValue,iso:kstInputToIso,ledger:AREA_EXTRA_LINK['고객예약'].href,toast,toastUndo,preOpen:issueIsPreOpen});
+        booking=window.createReservations({root,db,demo:DEMO,uid,esc,renderBody,today:todayKstYmd,day:kstYmd,local:kstInputValue,iso:kstInputToIso,ledger:AREA_EXTRA_LINK['고객예약'].href,toast,toastUndo,preOpen:issueIsPreOpen,
+          buildVisitItems, postContact, issueContact, onSchedule(visits) {
+            if (bookingUser!==uid || state.session?.user?.id!==uid) return;
+            state.dashDirty=true;
+            tileCounts.고객예약=todayVisits(visits);
+            paintTileCounts();
+          }});
         $('#rc-classic').onclick=()=>{classic=true;state.page=1;buildTabs();loadPosts();};
       }
       buildTabs();
@@ -2388,27 +2401,30 @@
   const HOME_POST_LIMIT = 500;
   const HOME_OLDER_LIMIT = 300;
   const HOME_OPEN_LIMIT = 1000;   /* 안 끝난 글 동시 읽기 한도 — 넘으면 예전 방식(차례로)으로 받는다 */
-  /* 2026-12-26 `방문예정` 탭 재료 — board_reservations(방문확정)·issues(개통 전 고객예약).
-     둘 다 읽기만 한다(DB 값 변경 없음). 실패·권한 오류·DEMO면 빈 배열로 떨어져 기존 홈이 절대 깨지지 않는다. */
-  async function fetchVisitExtra() {
-    if (DEMO || !db) return { reservations: [], visitIssues: [] };
-    const safe = async (make) => {
-      try {
-        const r = await make();
-        if (r && !r.error && Array.isArray(r.data)) return r.data;
-      } catch (_) { /* 표가 없거나 권한이 없으면 조용히 비운다 */ }
-      return [];
+  // 홈·메뉴에서 동시에 읽을 때만 합친다. 상담 원문·댓글은 가져오지 않는다.
+  let visitReading;
+  function fetchVisitExtra() {
+    if (visitReading) return visitReading;
+    const pages = async make => {
+      const list=[];
+      for (let off=0;;off+=500) {
+        const {data,error}=await make().order('id').range(off,off+499);
+        if (error || !data) throw error || new Error('visit data');
+        list.push(...data);
+        if (data.length<500) return list;
+      }
     };
-    const [reservations, visitIssues] = await Promise.all([
-      safe(() => db.from('board_reservations')
-        .select('id,post_id,kind,stage,customer,model,memo,visit_at,touched')
-        .limit(500)),
-      safe(() => db.from('issues')
-        .select('id,title,customer,category,task_type,status,due_date,scheduled_at,is_active,source_ref,next_action')
-        .eq('category', '고객예약')
-        .limit(500))
-    ]);
-    return { reservations, visitIssues };
+    const reading=Promise.allSettled([
+      pages(()=>db.from('ai_board_posts').select('id,category,title,status,owner,due_date').in('category',['고객예약','견적서'])),
+      DEMO ? (booking?.samples() || []) : pages(()=>db.from('board_reservations')
+        .select('id,post_id,kind,stage,customer,model,visit_at,callback')),
+      pages(()=>db.from('issues').select('id,title,customer,category,task_type,status,due_date,scheduled_at,is_active,source_ref,next_action')
+        .eq('category','고객예약').eq('is_active',true))
+    ]).then(([p,r,i])=>({posts:p.value||[],reservations:r.value||[],visitIssues:i.value||[],
+      incomplete:[p,r,i].some(v=>v.status==='rejected')}));
+    visitReading=reading;
+    reading.finally(()=>{ if (visitReading===reading) visitReading=null; });
+    return reading;
   }
   async function loadDashboard(force) {
     showView('dashboard');
@@ -2531,8 +2547,7 @@
     state.dash = {
       posts, cmts, capped, at: new Date(), total: Number.isFinite(totalPosts) ? totalPosts : null,
       cmtTotal: cmtCountRes && !cmtCountRes.error && Number.isFinite(cmtCountRes.count) ? cmtCountRes.count : null,
-      reservations: visitExtra.reservations || [],
-      visitIssues: visitExtra.visitIssues || []
+      visitExtra
     };
     state.dashDirty = false;
     renderHome();
@@ -2699,13 +2714,12 @@
     return base.filter((p)=>!p._older).sort((a,b)=>msOf(b.created_at)-msOf(a.created_at)||b.id-a.id);
   }
 
-  /* ---------- 홈 `방문예정` 탭 재료 (2026-12-26 종훈 님 지시) ----------
-     날짜가 정해진 개통 전·중고 내방 예정만 D-day 순으로 모은다.
-     a) board_reservations: visit_at이 있고 단계가 판매완료·종료·장기보류가 아닌 건 → `예약 확정`
-     b) issues: 고객예약 · is_active · 미완료 · 개통 전(issueIsPreOpen) → `개통 전 일정`
-     c) ai_board_posts: 고객예약 · 미완료 · due_date 있음 · a/b에 연결 안 된 글 → `게시판 기한`
-     날짜 없는 단순 문의·상담은 여기 절대 넣지 않는다(고객예약 화면에만 남는다). */
-  const VISIT_CLOSED_STAGES = ['판매완료', '종료', '장기보류'];
+  // 날짜만 있는 약속은 한국 시간 자정으로 바꾸지 않는다.
+  const contactOnly = text => /연락|전화|문자|콜백/.test(text) && !/방문|내방/.test(text);
+  const postContact = p => p?.category==='고객예약' && !['완료','보류'].includes(p.status)
+    && contactOnly(taskKey(p.title)) && !/취소|연기/.test(p.title) ? p.due_date || '' : '';
+  const issueContact = i => !isStoreVisit(i) && /연락|전화|문자|콜백/.test(taskKey(i.task_type || i.title)) ? issueWhen(i) : '';
+  const todayVisits = visits => visits.filter(v=>v.ymd===todayKstYmd()).length;
   function visitDayDiff(ymd) {
     const m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
     const t = String(todayKstYmd()).match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -2722,83 +2736,59 @@
     const wd = ['일', '월', '화', '수', '목', '금', '토'][new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).getUTCDay()];
     return `${Number(m[2])}/${Number(m[3])} (${wd})${time ? ' ' + time : ''}`;
   }
-  function buildVisitItems(posts) {
-    const d = state.dash || {};
-    const reservations = Array.isArray(d.reservations) ? d.reservations : [];
-    const issues = Array.isArray(d.visitIssues) ? d.visitIssues : [];
-    const postById = new Map((posts || []).map((p) => [p.id, p]));
-    const items = [];
-    const resPostIds = new Set();
-    const issuePostIds = new Set();
-    issues.forEach((i) => {
-      if (!i || i.is_active !== true || i.status === '완료') return;
-      const m = /^post:(\d+)$/.exec(String(i.source_ref || '').trim());
-      if (m) issuePostIds.add(m[1]);
-    });
-    reservations.forEach((r) => {
-      if (!r || r.post_id == null || r.kind === '보고서') return;
-      if (VISIT_CLOSED_STAGES.includes(String(r.stage || ''))) return;
-      if (r.visit_at) resPostIds.add(String(r.post_id));
-    });
-    // a) 방문확정 예약
-    const VISIT_MAX_DAYS = 14;   /* 홈 방문 탭에는 지난 기한~14일 이내만 노출(먼 미래 연락 예정 제외) */
-    reservations.forEach((r) => {
-      if (!r || r.kind === '보고서' || !r.visit_at) return;
-      if (VISIT_CLOSED_STAGES.includes(String(r.stage || ''))) return;
-      const ymd = kstYmd(r.visit_at);
+  // 홈·고객예약·아이콘 공통. 연결은 글 번호로만 판단하며 이름이 같은 다른 고객은 합치지 않는다.
+  function buildVisitItems({posts=[],reservations=[],visitIssues=[]}) {
+    const byId = new Map(posts.map(p=>[String(p.id),p]));
+    const linked = new Map(reservations.filter(r=>r.post_id!=null).map(r=>[String(r.post_id),r]));
+    const items = [], grouped = new Map();
+    const closed = (p,r) => p?.status==='완료' || r?.kind==='보고서' ||
+      ['판매완료','종료','장기보류'].includes(r?.stage) ||
+      (!r && /고객관리|종합보고|일일보고|\[정리\]|일일 마감/.test(p?.title||''));
+    function add(item, p, at, ymd) {
       const diff = visitDayDiff(ymd);
-      if (diff === null || diff > VISIT_MAX_DAYS) return;
-      const p = r.post_id != null ? postById.get(r.post_id) : null;
-      const postTitle = p ? splitTitle(p.title) : '';
-      const memo = [r.model, firstLine(r.memo) || postTitle].filter(Boolean).join(' · ').slice(0, 120);
-      const local = kstInputValue(r.visit_at);
-      items.push({
-        key: 'r' + r.id, diff, ymd, sortTime: msOf(r.visit_at), time: local ? local.slice(11, 16) : '',
-        title: r.customer || postTitle || '고객 방문', memo,
-        source: '예약 확정', kind: 'res',
-        href: r.post_id != null ? '#/p/' + r.post_id : '#/c/' + encodeURIComponent('고객예약')
-      });
+      if (diff===null) return;
+      const time = at ? kstInputValue(at).slice(11,16) : '';
+      const group = p && grouped.get(p.id);
+      const prev = group?.[0];
+      if (prev) {
+        // 날짜를 다시 잡은 확정 예약과 원글의 예전 기한은 한 건. 서로 다른 시각의 별도 일정은 유지.
+        const same = group.some(v=>v.ymd===ymd && (!time || !v.time || v.time===time));
+        if (item.kind==='post' || same) {
+          if (!same) prev.conflict = ymd;
+          return;
+        }
+      }
+      const key = p && !prev ? 'p'+p.id : item.key;
+      const visit = {...item,key,ymd,diff,time,sortTime:time||'99:99'};
+      if (p) { if (group) group.push(visit); else grouped.set(p.id,[visit]); }
+      items.push(visit);
+    }
+    reservations.forEach(r=>{
+      const p = byId.get(String(r.post_id));
+      if (closed(p,r) || r.stage!=='방문확정' || !r.visit_at || (r.post_id!=null && !p)) return;
+      add({key:'r'+r.id,source:'예약 확정',kind:'res',title:r.customer || p?.title || '고객 방문',
+        memo:r.model || '',href:p?'#/p/'+p.id:'#/c/'+encodeURIComponent('고객예약')},p,r.visit_at,kstYmd(r.visit_at));
     });
-    // b) 후속관리(issues)에 적힌 개통 전 일정
-    issues.forEach((i) => {
-      if (!i || i.category !== '고객예약') return;
-      if (i.is_active !== true || i.status === '완료') return;
-      if (!issueIsPreOpen(i)) return;
-      const m = /^post:(\d+)$/.exec(String(i.source_ref || '').trim());
-      if (m && resPostIds.has(m[1])) return;   // 같은 글에 예약확정이 이미 있으면 그쪽만
-      const ymd = i.scheduled_at ? kstYmd(i.scheduled_at) : (i.due_date ? String(i.due_date).slice(0, 10) : '');
-      const diff = visitDayDiff(ymd);
-      if (diff === null || diff > VISIT_MAX_DAYS) return;   // 날짜 없거나 14일 넘게 남은 건은 안 띄운다
-      const rawTitle = String(i.title || '').trim();
-      const customer = String(i.customer || '').trim();
-      const title = customer && rawTitle && !rawTitle.includes(customer) ? customer + ' · ' + rawTitle : (rawTitle || customer || '고객 일정');
-      const memo = [i.task_type, firstLine(i.next_action)].filter(Boolean).join(' · ').slice(0, 120);
-      const local = i.scheduled_at ? kstInputValue(i.scheduled_at) : '';
-      items.push({
-        key: 'i' + i.id, diff, ymd, sortTime: i.scheduled_at ? msOf(i.scheduled_at) : 0,
-        time: local ? local.slice(11, 16) : '',
-        title, memo, source: '개통 전 일정', kind: 'issue',
-        href: '#/issues?open=' + encodeURIComponent(i.id)
-      });
+    const issues = visitIssues.filter(i=>!issueIsDone(i) && !issueIsParked(i) && issueIsPreOpen(i) && isStoreVisit(i));
+    issues.sort((a,b)=>Number(!!b.scheduled_at)-Number(!!a.scheduled_at) || String(a.id).localeCompare(String(b.id)));
+    issues.forEach(i=>{
+      const id = /^post:(\d+)$/.exec(String(i.source_ref||'').trim())?.[1];
+      const p = byId.get(id);
+      if (closed(p,linked.get(id))) return;
+      const title = i.customer && !String(i.title).includes(i.customer) ? [i.customer,i.title].filter(Boolean).join(' · ') : i.title;
+      add({key:'i'+i.id,issueId:i.id,source:'개통 전 일정',kind:'issue',title:title || '방문 예약',
+        memo:[i.task_type,firstLine(i.next_action)].filter(Boolean).join(' · ').slice(0,120),
+        href:'#/issues?open='+encodeURIComponent(i.id)},p,i.scheduled_at,issueWhen(i));
     });
-    // c) 게시판에 올라온 고객예약 글의 기한(due_date) — a/b에 연결 안 된 글만
-    (posts || []).forEach((p) => {
-      if (!p || canonicalCategory(p.category) !== '고객예약') return;
-      if (p.status === '완료' || !p.due_date) return;
-      if (resPostIds.has(String(p.id)) || issuePostIds.has(String(p.id))) return;
-      const ymd = String(p.due_date).slice(0, 10);
-      const diff = visitDayDiff(ymd);
-      if (diff === null || diff > VISIT_MAX_DAYS) return;
-      const memo = [p.status && p.status !== '진행' ? '상태 ' + p.status : '', p.owner ? '담당 ' + p.owner : ''].filter(Boolean).join(' · ');
-      items.push({
-        key: 'p' + p.id, diff, ymd, sortTime: 0, time: '',
-        title: splitTitle(p.title) || p.title || '고객예약 글', memo,
-        source: '게시판 기한', kind: 'post', href: '#/p/' + p.id
-      });
+    posts.forEach(p=>{
+      const r = linked.get(String(p.id));
+      if (p.category!=='고객예약' || !p.due_date || closed(p,r) || p.status==='보류' || postContact(p)) return;
+      if (NO_VISIT.test(taskKey(p.title)) || (r?.visit_at && r.stage!=='방문확정')) return;
+      if (!/방문|내방/.test(p.title) && (/문의|재연락|입고대기|조건대기|연락|견적/.test(taskKey(p.title)) || r?.stage==='재연락' || r?.callback===p.due_date)) return;
+      add({key:'p'+p.id,kind:'post',source:'게시글 방문일',title:splitTitle(p.title)||p.title||'고객예약',
+        memo:p.owner?'담당 '+p.owner:'',href:'#/p/'+p.id},p,null,p.due_date);
     });
-    const seen = new Set();
-    return items.filter((x) => (seen.has(x.key) ? false : (seen.add(x.key), true)))
-      .sort((a, b) => a.diff - b.diff || a.sortTime - b.sortTime || String(a.key).localeCompare(String(b.key)));
+    return items.sort((a,b)=>a.diff-b.diff || a.sortTime.localeCompare(b.sortTime) || a.key.localeCompare(b.key));
   }
   function visitRowHtml(v) {
     const cls = v.diff < 0 ? ' is-late' : v.diff === 0 ? ' is-today' : '';
@@ -2806,7 +2796,7 @@
       <span class="visit-day${cls}">${esc(visitDdayText(v.diff))}</span>
       <span class="visit-main">
         <span class="visit-top"><b class="visit-title">${esc(v.title)}</b><em class="visit-src src-${esc(v.kind)}">${esc(v.source)}</em></span>
-        <span class="visit-when">${esc(visitDateText(v.ymd, v.time))}</span>
+        <span class="visit-when">${esc(visitDateText(v.ymd, v.time || '시간 미정') + (v.conflict?' · 날짜 확인 (게시글 '+v.conflict+')':''))}</span>
         ${v.memo ? `<span class="visit-memo">${esc(v.memo)}</span>` : ''}
       </span>
     </a></li>`;
@@ -2817,7 +2807,7 @@
     decide: '결정 필요 · 확인 요청',
     new: '글·댓글·수정순',
     today: '오늘 올라왔거나 아직 안 끝난 매장 글',
-    visit: '날짜 정해진 방문·내방만 가까운 순 · 단순 문의 제외',
+    visit: '지난 미확인 방문과 앞으로 14일간의 방문 · 재연락 제외',
     dev: '개발 말머리 전체'
   };
   const HOME_TAB_EMPTY = {
@@ -2946,7 +2936,8 @@
     const unread = posts.filter((p) => readBadge(p, byPost.get(p.id))).length;
     const requests = homePostsFor('decide', posts, byPost);
     state.homeRequestIds = new Set(requests.map(p => p.id));
-    const visitItems = buildVisitItems(posts);
+    const visitItems = buildVisitItems(d.visitExtra).filter(v=>v.diff<=14);
+    if (!d.visitExtra.incomplete) tileCounts.고객예약 = todayVisits(visitItems);
     state.homeCounts = {
       decide: requests.length,
       unread: unread,
@@ -2989,13 +2980,14 @@
     if(d.capped && visible.length<=forumLimit && tab==='all'&&!forumWriter)
       body+='<li class="home-more"><a href="#/list?sort=new">이전 게시글 보기</a></li>';
     const unreadN=unread;
+    if (tab==='visit' && d.visitExtra.incomplete) body='<li class="feed-loading">일부 방문 일정을 불러오지 못했어요. 새로고침해 주세요.</li>'+body;
     $('#home-rows').innerHTML = body;
     if(tab==='decide')loadFocusLines(d, requests, byPost);
 
     /* 빈 상태 — 최근활동 탭에서 `안 읽은 글만`을 켰는데 0건이면 따로 안내한다 */
     const totalShown = tab === 'visit' ? visitItems.length : (state.newOnly ? visible.length : list.length);
     const onlyEmpty = tab === 'new' && state.newOnly && !unreadN;
-    $('#home-empty').hidden = !onlyEmpty && totalShown > 0;
+    $('#home-empty').hidden = (tab==='visit' && d.visitExtra.incomplete) || (!onlyEmpty && totalShown > 0);
     $('#home-empty').textContent = onlyEmpty
       ? '안 읽은 새 글·새 댓글이 없습니다. 모두 확인했어요.'
       : (HOME_TAB_EMPTY[tab] || HOME_TAB_EMPTY.all);
@@ -4717,6 +4709,7 @@
     const f = state.issuesFilter || '전체';
     if (f === '전체') return true;
     const n = issueDaysLeft(i);
+    if (f === '날짜 미지정') return !issueWhen(i);
     if (f === '오늘 방문') return n === 0 && isStoreVisit(i);
     if (f === '오늘') return n === 0;
     if (f === '7일 이내') return n != null && n >= 0 && n <= 7;
@@ -4890,8 +4883,8 @@
   function issuesQMatch(i) {
     const q = (state.issuesQ || '').trim().toLowerCase();
     if (!q) return true;
-    return [i.title, i.customer, i.task_type, i.next_action, i.result_note]
-      .filter(Boolean).join(' ').toLowerCase().includes(q);
+    const text = [i.title,i.customer,i.task_type,i.next_action,i.result_note].filter(Boolean).join(' ').toLowerCase();
+    return text.includes(q) || text.replace(/\s/g,'').includes(q.replace(/\s/g,''));
   }
 
   function issuesForFilter() {
@@ -5147,9 +5140,13 @@
     $('#iss-hist-n').textContent = String(s.done);
 
     const active = issueStore().list.filter((i) => !issueIsDone(i));
+    const undated = active.filter(i => !issueWhen(i)).length;
+    const withoutDate = $('#iss-undated');
+    withoutDate.hidden = !undated || !!state.issuesQ;
+    withoutDate.querySelector('b').textContent = undated;
+    if (!undated && state.issuesFilter === '날짜 미지정') state.issuesFilter = '전체';
     const counts = {
       '전체': active.length,
-      '오늘 방문': countToday(active, todayKstYmd()).고객예약,
       '오늘': active.filter((i) => issueDaysLeft(i) === 0).length,
       '7일 이내': active.filter((i) => { const n = issueDaysLeft(i); return n != null && n >= 0 && n <= 7; }).length
     };
@@ -5228,12 +5225,13 @@
     const foot = $('#iss-foot');
 
     $('#iss-sum-today').textContent=String(counts['오늘']);
-    const keys={today:'오늘',soon:'7일 이내',active:'전체'};
+    const keys={today:'오늘',soon:'7일 이내',active:'전체',undated:'날짜 미지정'};
     for (const b of $$('#view-issues [data-fu]')) {
       const key=b.dataset.fu;
       b.classList.toggle('zero',b.querySelector('b').textContent==='0');
       b.setAttribute('aria-pressed',String(!q && view==='목록' && (state.issuesLate ? key==='over' : state.issuesMonth==='전체' && keys[key]===state.issuesFilter)));
     }
+    withoutDate.querySelector('span').textContent = withoutDate.getAttribute('aria-pressed')==='true' ? '전체 진행 보기' : '모아보기 ›';
     const tools=$('#iss-tools'), work=$('#fu-work'), caption=$('#fu-caption');
     if (view==='월별' && work.nextElementSibling!==tools) work.after(tools);
     if (view==='목록' && work.previousElementSibling!==tools) work.before(tools);
@@ -5244,9 +5242,9 @@
     if (q) {
       for (const el of [navRow,cal,mhead,ml,mempty,lateBar,foot]) el.hidden=true;
       ml.replaceChildren();
-      const digits=/^[\d -]+$/.test(q) ? digitsOnly(q) : '';
+      const digits=/^[\d().\s-]+$/.test(q) ? digitsOnly(q) : '';
       const results=issueStore().list.filter(i=>issuesQMatch(i) || (digits.length>=4 &&
-        [i.customer,i.title,i.next_action,i.result_note].some(t=>String(t||'').replace(/(\d)[ -]+(?=\d)/g,'$1').includes(digits))));
+        [i.customer,i.title,i.next_action,i.result_note].some(t=>String(t||'').replace(/(\d)[(). -]+(?=\d)/g,'$1').includes(digits))));
       results.sort((a,b)=>Number(issueIsDone(a))-Number(issueIsDone(b)) ||
         (issueIsDone(a)?String(b.completed_at).localeCompare(String(a.completed_at)):(issueWhen(a)||'9999').localeCompare(issueWhen(b)||'9999')));
       const done=results.filter(issueIsDone).length;
@@ -5376,7 +5374,12 @@
     };
   }
   function syncIssueFormUi() {
-    const { status } = issueFormState();
+    const { status, cat } = issueFormState();
+    const type = $('#iss-f-task').value;
+    for (const b of $$('#iss-kinds button')) b.setAttribute('aria-pressed',String(cat==='고객예약' && taskKey(type)===taskKey(b.dataset.issKind)));
+    const pre = issueIsPreOpen({category:cat, task_type:type, title:$('#iss-f-title').value});
+    $('#issue-form-title').textContent = (pre ? '개통 전 일정' : '후속관리') + (state.issueFormId ? ' 수정' : ' 등록');
+    $('#iss-f-cats [data-iss-cat="고객예약"]').textContent = pre ? '개통 전' : '고객 후속';
     const hint = $('#iss-f-result-hint');
     if (hint) hint.textContent = status === ISSUE_DONE ? '(완료 기록에 같이 남습니다)' : '(완료일 때 적습니다)';
   }
@@ -5397,6 +5400,7 @@
     const importance = i && ISSUE_IMPORTANCES.includes(i.importance) ? i.importance : (cat === '고객예약' ? '필수' : '참고');
     const f = $('#issue-form');
     f.dataset.cat = cat;
+    f.dataset.fixedCat = presetCat || '';
     f.dataset.status = status;
     f.dataset.priority = priority;
     f.dataset.importance = importance;
@@ -5460,19 +5464,21 @@
       if (state.issueFormId) {
         const { error } = await db.from('issues').update(payload).eq('id', state.issueFormId);
         if (error) throw error;
-        toast('후속관리를 수정했습니다.');
+        toast(issueIsPreOpen(payload) ? '개통 전 일정을 수정했습니다. 고객예약에서 확인하세요.' : '후속관리를 수정했습니다.');
       } else {
         const { error } = await db.from('issues').insert(payload);
         if (error) throw error;
-        toast('후속관리를 등록했습니다.');
+        toast(issueIsPreOpen(payload) ? '개통 전 일정을 등록했습니다. 고객예약에서 확인하세요.' : '후속관리를 등록했습니다.');
       }
       closeModal('#issue-form-modal');
       state.issueFormId = null;
       /* 월별로 보고 있었으면 저장한 일정의 달로 이동 — 저장했는데 안 보이는 일을 막는다 (2026-12-13) */
       const jumpYmd = payload.scheduled_at ? kstYmd(payload.scheduled_at) : payload.due_date;
       if (issViewGet() === '월별' && jumpYmd) state.issuesNavMonth = jumpYmd.slice(0, 7);
-      state.issuesDirty = true; refreshTileCounts(true);
-      await loadIssues(true, true); /* 화면은 그대로 둔다 — 결산·자료실 › 완료 기록에서 수정할 수도 있다 (2026-11-28) */
+      state.issuesDirty = true; state.dashDirty = true; refreshTileCounts(true);
+      await loadIssues(true, true);
+      if (booking?.fromAgenda()) history.back();
+      /* 화면은 그대로 둔다 — 결산·자료실 › 완료 기록에서 수정할 수도 있다 (2026-11-28) */
     } catch (err) {
       showIssueFormError(lineDbError(err));
     } finally {
@@ -5512,7 +5518,7 @@
       if (error) throw error;
       toast('완료 처리했습니다.');
       closeModal('#issue-complete-modal');
-      state.issuesDirty = true; refreshTileCounts(true);
+      state.issuesDirty = true; state.dashDirty = true; refreshTileCounts(true);
       await loadIssues(true, true);
     } catch (ex) {
       errEl.textContent = lineDbError(ex);
@@ -5541,7 +5547,7 @@
         completed_at: new Date().toISOString()
       }).eq('id', id);
       if (error) throw error;
-      state.issuesDirty = true; refreshTileCounts(true);
+      state.issuesDirty = true; state.dashDirty = true; refreshTileCounts(true);
       await loadIssues(true, true);
       restorePosition(anchor);
       toastUndo(`완료: ${String(i.title || '').slice(0, 30)}`, async () => {
@@ -5551,7 +5557,7 @@
           completed_at: prev.completed_at
         }).eq('id', id);
         if (undoErr) throw undoErr;
-        state.issuesDirty = true; refreshTileCounts(true);
+        state.issuesDirty = true; state.dashDirty = true; refreshTileCounts(true);
         await loadIssues(true, true);
       }, 6000);
     } catch (err) {
@@ -5576,7 +5582,8 @@
           state.issuesQ='';
           selectedIssue='';
           state.issuesLate=stat.dataset.fu==='over';
-          state.issuesFilter=({today:'오늘',soon:'7일 이내'})[stat.dataset.fu] || '전체';
+          state.issuesFilter=stat.dataset.fu==='undated' && stat.getAttribute('aria-pressed')==='true'
+            ? '전체' : ({today:'오늘',soon:'7일 이내',undated:'날짜 미지정'})[stat.dataset.fu] || '전체';
           state.issuesMonth='전체';
           $('#iss-month-pick').value='';
           issViewSet('목록');
@@ -5625,6 +5632,7 @@
         }
         const mon = e.target.closest('[data-iss-month]');
         if (mon) {
+          if (state.issuesFilter==='날짜 미지정') state.issuesFilter='전체';
           state.issuesMonth = mon.dataset.issMonth;
           const pick = $('#iss-month-pick');
           if (pick) pick.value = /^\d{4}-\d{2}$/.test(state.issuesMonth) ? state.issuesMonth : '';
@@ -5654,7 +5662,7 @@
       });
       const pick = $('#iss-month-pick');
       if (pick) pick.addEventListener('change', () => {
-        if (pick.value) { state.issuesMonth = pick.value; renderIssues(); }
+        if (pick.value) { if (state.issuesFilter==='날짜 미지정') state.issuesFilter='전체'; state.issuesMonth = pick.value; renderIssues(); }
       });
       const q = $('#iss-q');
       if (q) q.addEventListener('input', () => { searchIssues(q.value); });
@@ -5684,18 +5692,40 @@
     const formModal = $('#issue-form-modal');
     if (formModal) {
       formModal.addEventListener('input', (e) => {
+        if (e.target.id==='iss-f-task' && !state.issueFormId && !$('#issue-form').dataset.fixedCat) {
+          const kind=taskKey(e.target.value);
+          const customer=ISSUE_TASK_TYPES.some(t=>taskKey(t)===kind && t!=='기타') || POST_TASK.test(kind) || PRE_TASK.test(kind);
+          const cat=customer?'고객예약':'기타';
+          $('#issue-form').dataset.cat=cat;
+          issueSegSet('#iss-f-cats',cat,'issCat');
+        }
+        if (e.target.matches('#iss-f-task,#iss-f-title')) syncIssueFormUi();
         if (e.target && (e.target.id === 'iss-f-next' || e.target.id === 'iss-f-result')) fitIssueMemo();
       });
       formModal.addEventListener('click', (e) => {
         if (e.target.closest('[data-iss-close]') || e.target === formModal) {
           closeModal('#issue-form-modal');
           state.issueFormId = null;
+          if (booking?.fromAgenda()) history.back();
+          return;
+        }
+        const kind = e.target.closest('[data-iss-kind]');
+        if (kind) {
+          $('#iss-f-task').value = kind.dataset.issKind;
+          $('#issue-form').dataset.fixedCat = $('#issue-form').dataset.cat = '고객예약';
+          issueSegSet('#iss-f-cats','고객예약','issCat');
+          syncIssueFormUi();
+          if (kind.dataset.issKind==='비용지원') {
+            const next = !$('#iss-f-title').value.trim() ? '#iss-f-title' : '#iss-f-amount';
+            $(next).focus();
+          }
           return;
         }
         const c = e.target.closest('[data-iss-cat]');
         if (c) {
-          $('#issue-form').dataset.cat = c.dataset.issCat;
+          $('#issue-form').dataset.fixedCat = $('#issue-form').dataset.cat = c.dataset.issCat;
           issueSegSet('#iss-f-cats', c.dataset.issCat, 'issCat');
+          syncIssueFormUi();
           return;
         }
         const status = e.target.closest('[data-iss-status]');
@@ -6390,6 +6420,11 @@
     const { path, params } = parseHash();
     /* 글을 열기 전 화면을 기억한다 — 글의 `목록` 버튼이 홈 탭이든 전체 글이든 그 자리로 돌아간다 */
     const here = location.hash || '#/';
+    booking?.navigate(here);
+    if (state.view==='issues' && path!=='/issues' && !$('#issue-form-modal').hidden) {
+      closeModal('#issue-form-modal');
+      state.issueFormId=null;
+    }
     const isDetail = /^\/p\/\d+/.test(path);
     const prevHash = state.prevHash || '#/';
     if (!isDetail) state.prevHash = here;
@@ -6532,6 +6567,13 @@
     db.auth.signOut().catch(() => {});
     state.session = null;
     state.member = false; resetTileCounts();
+    visitReading=null;
+    if (booking) {
+      booking.destroy();
+      const root=$('#reservations');
+      root.replaceWith(root.cloneNode(false));
+      booking=null; bookingUser='';
+    }
     state.loaded = false;
     state.dash = null;
     state.dashDirty = true; tileStamp = 0;
@@ -7036,6 +7078,13 @@
     await db.auth.signOut().catch(() => {});
     state.session = null;
     state.member = false; resetTileCounts();
+    visitReading=null;
+    if (booking) {
+      booking.destroy();
+      const root=$('#reservations');
+      root.replaceWith(root.cloneNode(false));
+      booking=null; bookingUser='';
+    }
     state.loaded = false;
     state.dash = null;
     state.dashDirty = true; tileStamp = 0;

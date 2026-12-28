@@ -3585,3 +3585,13 @@ article.post.is-missing .post-meta,article.post.is-missing #btn-copy-link,articl
 .rc-prio-pick span{margin-right:2px}
 .rc-prio-pick button{height:32px;padding:0 12px;border:1px solid #dce5ef;border-radius:8px;background:#fff;color:#374151;font-size:13px;font-weight:650;cursor:pointer}
 .rc-prio-pick button[aria-pressed=true]{border-color:#0086db;color:#0086db;background:#eef7fd}
+
+/* 고객예약·후속관리 — 지정일이 없는 업무는 달력 밖에서도 바로 연다. */
+#iss-undated:not([hidden]){display:flex;align-items:center;gap:4px;width:100%;min-height:42px;margin:8px 0;padding:8px 12px;border:1px solid #ead9b7;border-radius:10px;background:#fff9eb;color:#784708;font:inherit;font-size:14px;cursor:pointer}
+#iss-undated span{margin-left:auto;font-weight:600}
+#iss-undated[aria-pressed=true]{border-color:#a96617;background:#ffefc7}
+.iss-kinds{display:flex;flex-wrap:wrap;gap:6px}
+.iss-kinds button{border:1px solid #d6e1ef;border-radius:8px;background:#f5f8fd;color:#284a72;font-size:13px;min-height:34px;padding:5px 10px;cursor:pointer}
+.iss-kinds button:hover,.iss-kinds button[aria-pressed=true]{background:#e0edff;border-color:#5580ba;color:#103a72}
+#reservations .rc-linked{display:block;margin:8px 0;padding:10px;border-radius:8px;background:#eff5fc;color:#24588c;overflow-wrap:anywhere}
+#reservations .rc-date-check{display:block;color:#9a490d;font-weight:600;font-size:13px}

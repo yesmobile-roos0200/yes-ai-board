@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="assets/yes-icon-180.png?v=20261215-6">
 <link rel="manifest" href="manifest.webmanifest?v=20261215-6">
 <meta name="apple-mobile-web-app-title" content="YES CORE">
-<link rel="stylesheet" href="style.css?v=20261228-3">
+<link rel="stylesheet" href="style.css?v=20261228-4">
 <!-- 2026-12-19 최적화: 스크립트 CDN·게시판 DB 서버와 미리 연결해 둔다 (월간 스크립트는 월간 열 때만 받음) -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://mveldownctofvhwcgnzz.supabase.co" crossorigin>
@@ -383,6 +383,7 @@
       </div>
 
       <!-- 2026-12-24 #503: 개통 전 건은 고객예약에서 챙긴다 — 후속관리에선 빠졌다는 안내 한 줄 -->
+      <button type="button" id="iss-undated" data-fu="undated" aria-pressed="false" hidden>날짜 미지정 <b>0</b>건 <span>모아보기 ›</span></button>
       <a class="iss-preopen" id="iss-preopen" href="#/c/%EA%B3%A0%EA%B0%9D%EC%98%88%EC%95%BD" hidden></a>
 
       <!-- 2026-12-13 월별 보기 합의안: 지연된 미완료 건은 어느 보기에서나 맨 위에 배너 + `먼저 보기` -->
@@ -783,7 +784,15 @@
         <label class="ln-fld"><span>고객 구분값</span><input id="iss-f-customer" maxlength="60" placeholder="예: 김OO · 010-1234-5678" autocomplete="off"></label>
         <label class="ln-fld"><span>할 일 종류</span><input id="iss-f-task" maxlength="60" list="iss-task-types" placeholder="예: 요금제 변경" autocomplete="off"></label>
       </div>
+      <div class="iss-kinds" id="iss-kinds" aria-label="개통 후 할 일">
+        <button type="button" data-iss-kind="요금제 변경">요금제 변경</button>
+        <button type="button" data-iss-kind="부가서비스 삭제">부가서비스 삭제</button>
+        <button type="button" data-iss-kind="보험 해지">보험 해지</button>
+        <button type="button" data-iss-kind="비용지원">비용지원</button>
+      </div>
       <datalist id="iss-task-types">
+        <option value="비용지원"></option><option value="요금수납"></option><option value="명의변경"></option>
+        <option value="부가서비스 해지"></option><option value="보험 해지"></option>
         <option value="방문 예약"></option>
         <option value="요금제 변경"></option><option value="부가서비스 삭제"></option><option value="정지"></option>
         <option value="선약 종료"></option><option value="할인 등록"></option><option value="기기"></option>
@@ -893,8 +902,8 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="reservations.js?v=20261228-2"></script>
-<script src="app.js?v=20261228-2"></script>
+<script src="reservations.js?v=20261228-4"></script>
+<script src="app.js?v=20261228-4"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')
