@@ -386,6 +386,29 @@
       ),
       is_pinned: false, status: '완료', priority: null, owner: null, due_date: null,
       created_at: iso(-0.05), updated_at: iso(-0.05)
+    },
+    /* 2026-12-28 #583: 본문에 이미지 여러 장 — 줄마다·빈 줄 없이 연달아·한 줄에 둘·세로로 긴 캡처·가로로 긴 표 */
+    {
+      id: 23, category: '리포트', author: 'Claude',
+      title: '[리포트] 본문 이미지 여러 장 보기 예시 (가상 샘플)',
+      content: L(
+        '**결론** 이미지가 여러 장이어도 잘리지 않고 한 장씩 보인다. (가상 샘플)',
+        '',
+        '![1. 월별 판매 대수 (가상)](https://mveldownctofvhwcgnzz.supabase.co/storage/v1/object/board-images/demo/demo-chart-1200x640.png)',
+        '![2. 빈 줄 없이 바로 이어 붙인 차트 (가상)](https://mveldownctofvhwcgnzz.supabase.co/storage/v1/object/board-images/demo/demo-chart-1200x640.png)',
+        '',
+        '중간 문단: 두 차트 사이에 글이 들어가는 경우.',
+        '',
+        '![3. 폰 화면 캡처처럼 세로로 긴 이미지 (가상)](https://mveldownctofvhwcgnzz.supabase.co/storage/v1/object/board-images/demo/demo-tall-720x1560.png)',
+        '',
+        '![4. 가로로 긴 표 이미지 (가상)](https://mveldownctofvhwcgnzz.supabase.co/storage/v1/object/board-images/demo/demo-wide-1600x400.png)',
+        '',
+        '![5. 한 줄에 둘 - 왼쪽](https://mveldownctofvhwcgnzz.supabase.co/storage/v1/object/board-images/demo/demo-chart-1200x640.png) ![6. 한 줄에 둘 - 오른쪽](https://mveldownctofvhwcgnzz.supabase.co/storage/v1/object/board-images/demo/demo-chart-1200x640.png)',
+        '',
+        '마지막 문단.'
+      ),
+      is_pinned: false, status: '완료', priority: null, owner: null, due_date: null,
+      created_at: iso(-0.04), updated_at: iso(-0.04)
     }
   ];
 
@@ -741,7 +764,10 @@
         from() {
           return {
             createSignedUrls(paths) {
-              return Promise.resolve({ data: (paths || []).map((p) => ({ path: p, signedUrl: 'assets/demo-chart-1200x640.png?v=20261226-1', error: null })), error: null });
+              /* 12-28 #583: 여러 장 점검용 — 파일 이름에 tall·wide 가 있으면 세로로 긴·가로로 긴 샘플 */
+              const pick = (p) => (/tall/.test(p) ? 'assets/demo-tall-720x1560.png?v=20261228-1'
+                : /wide/.test(p) ? 'assets/demo-wide-1600x400.png?v=20261228-1' : 'assets/demo-chart-1200x640.png?v=20261226-1');
+              return Promise.resolve({ data: (paths || []).map((p) => ({ path: p, signedUrl: pick(p), error: null })), error: null });
             }
           };
         }

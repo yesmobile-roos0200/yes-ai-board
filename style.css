@@ -3477,6 +3477,12 @@ summary.arch-month:hover{color:var(--ink)}
 .md-img:focus-visible{outline:3px solid #0086db;outline-offset:2px}
 li .md-img,p .md-img{margin:6px 0}
 .comment-body .md-img img{max-height:360px}
+/* 여러 장·세로로 긴 그림 (12-28 #583) */
+.md-img.is-tall{width:fit-content;max-width:100%;margin-left:auto;margin-right:auto}
+.md-img.is-tall img{width:auto;max-width:100%}
+.md-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;margin:14px 0 16px}
+.md-gallery .md-figure{margin:0;min-width:0}
+@media (max-width:720px){.md-gallery{grid-template-columns:minmax(0,1fr);gap:14px}}
 .md-img-blocked{color:var(--muted);font-size:13px}
 body.img-viewer-on{overflow:hidden}
 .img-viewer{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:contain;background:#0b0f17;color:#fff}

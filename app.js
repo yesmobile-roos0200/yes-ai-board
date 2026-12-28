@@ -886,10 +886,12 @@
     }
     const dim = path.match(/-(\d{1,4})x(\d{1,4})\.[a-z]+$/i);
     const wh = dim ? ` width="${+dim[1]}" height="${+dim[2]}"` : '';
+    /* 12-28 #583: 폰 캡처처럼 세로로 긴 그림은 흰 칸을 본문 폭만큼 넓히지 않고 그림 폭에 맞춘다 */
+    const tall = dim && +dim[2] > +dim[1] * 1.15 ? ' is-tall' : '';
     const label = alt || '이미지';
     return {
       ok: true,
-      html: `<button type="button" class="md-img" data-img-path="${esc(path)}" aria-label="${label} 크게 보기">` +
+      html: `<button type="button" class="md-img${tall}" data-img-path="${esc(path)}" aria-label="${label} 크게 보기">` +
         `<img alt="${label}"${wh} decoding="async"></button>`
     };
   }
@@ -1049,6 +1051,18 @@
       if (line.trim() === '') {
         flushAll();
         continue;
+      }
+
+      // 이미지 2장 이상만 있는 줄 → 나란히(폰은 한 줄에 하나), 그림마다 설명 (12-28 #583)
+      if (/^(?:!\[[^\]\n]*\]\([^\s)]+\)\s*){2,}$/.test(line.trim())) {
+        const many = [...line.trim().matchAll(/!\[([^\]\n]*)\]\(([^\s)]+)\)/g)];
+        const figs = many.map((m) => ({ cap: esc(m[1]).trim(), im: mdImageHtml(esc(m[1]), esc(m[2])) }));
+        if (figs.every((f) => f.im.ok)) {
+          flushAll();
+          out.push('<div class="md-gallery">' + figs.map((f) =>
+            `<figure class="md-figure">${f.im.html}${f.cap ? `<figcaption>${f.cap}</figcaption>` : ''}</figure>`).join('') + '</div>');
+          continue;
+        }
       }
 
       // 이미지만 있는 줄 → 그림 한 장(설명은 아래 작은 글씨) (#549)
@@ -7152,7 +7166,7 @@
       if (!window.YES_DEMO) {
         await new Promise((ok) => {
           const s = document.createElement('script');
-          s.src = 'demo.js?v=20261227-1';
+          s.src = 'demo.js?v=20261228-1';
           s.onload = s.onerror = ok;
           document.head.appendChild(s);
         });
