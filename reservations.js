@@ -156,6 +156,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       const d=rank(a)-rank(b);
       if(d) return d;
       if(visitSoon(a)&&visitSoon(b)) return Date.parse(a.visit_at)-Date.parse(b.visit_at);
+      if(rank(a)===3&&prio(a)!==prio(b)) return (prio(a)||9)-(prio(b)||9); // 중요도 표시 건끼리는 1순위 → 2순위 → 나머지
       if(rank(a)===4) return dueOrder(a).localeCompare(dueOrder(b))||recent(b).localeCompare(recent(a));
       return recent(b).localeCompare(recent(a));
     };
