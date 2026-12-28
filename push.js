@@ -36,16 +36,40 @@
   }
 
   async function paint() {
-    const b = btn(), t = testBtn();
-    if (!b || !t) return;
+    const sec = $('#push-sec'), b = btn(), t = testBtn();
+    if (!sec || !b || !t) return;
     const db = dbc();
-    if (!supported || !db) { b.hidden = true; t.hidden = true; return; }
-    b.hidden = false;
+    if (!supported || !db) { sec.hidden = true; return; }
+    sec.hidden = false;
     const sub = await currentSub().catch(() => null);
-    $('#menu-push-text').textContent = sub ? '이 기기 알림 끄기' : '이 기기 알림 켜기';
+    const blocked = !sub && Notification.permission === 'denied';
+    const state = $('#push-state');
+    state.textContent = sub ? '켜짐' : blocked ? '막힘' : '꺼짐';
+    state.dataset.on = sub ? '1' : blocked ? 'x' : '0';
+    $('#menu-push-text').textContent = sub ? '알림 끄기' : '알림 켜기';
     b.setAttribute('aria-pressed', sub ? 'true' : 'false');
     t.hidden = !sub;
-    if (!sub && Notification.permission === 'denied') say('알림이 막혀 있어. 크롬 주소창 왼쪽 아이콘 › 권한 › 알림을 허용으로 바꿔 줘.');
+    $('#push-off-hint').hidden = !!sub;
+    if (blocked) say('알림이 막혀 있어. 크롬 주소창 왼쪽 아이콘 › 권한 › 알림을 허용으로 바꿔 줘.');
+  }
+
+  /* 메뉴 안 알림 칸 모양 — style.css를 건드리지 않게 여기서 넣는다 */
+  function addStyle() {
+    if (document.getElementById('push-style')) return;
+    const st = document.createElement('style');
+    st.id = 'push-style';
+    st.textContent = [
+      '.push-sec{border:1px solid var(--line,#e4e8ed);border-radius:12px;padding:10px 10px 2px;margin:0 0 8px;background:#f8fafc}',
+      '.push-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 4px}',
+      '.push-head .menu-label{margin:0}',
+      '.push-state{font-size:11.5px;font-weight:800;line-height:1;padding:5px 9px;border-radius:999px;background:#eef0f3;color:#5b6472}',
+      '.push-state[data-on="1"]{background:#e8f6ee;color:#15803d}',
+      '.push-state[data-on="x"]{background:#fdeceb;color:#c2410c}',
+      '.push-sec .push-what{margin:0 0 8px}',
+      '.push-sec .push-off-hint{margin:-3px 0 8px}',
+      '.push-sec .menu-nav-btn{background:#ffffff}'
+    ].join('');
+    document.head.appendChild(st);
   }
 
   async function turnOn() {
@@ -75,7 +99,7 @@
     const { error } = await db.from('board_push_subs')
       .upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, device: device() }, { onConflict: 'endpoint' });
     if (error) { await sub.unsubscribe().catch(() => {}); throw error; }
-    say('켜졌어. 정해 주실 것·담당 종훈 글·오늘 방문 예약 변경만 와. 밤 23~9시는 조용해. 테스트 알림으로 확인해 봐.');
+    say('켜졌어. 테스트 알림으로 확인해 봐.');
   }
 
   async function turnOff() {
@@ -128,6 +152,7 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     if (!btn()) return;
+    addStyle();
     btn().addEventListener('click', async () => run(async () => ((await currentSub()) ? turnOff() : turnOn())));
     testBtn().addEventListener('click', () => run(sendTest));
     // 메뉴를 열 때마다 지금 상태로 다시 그린다 (로그인 직후에도 맞게)
