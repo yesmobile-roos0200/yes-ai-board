@@ -14,7 +14,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
   const days=s=>s?Math.round((Date.parse(today())-Date.parse(s))/86400000):0;
   const link=(url,label)=>`<a href="${e(url)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
   const open=r=>r.stage && !['판매완료','종료','장기보류'].includes(r.stage);
-  const quote=r=>r.quoted || r.price!=null || r.terms || r.post?.category==='견적서'||/견적/.test(r.post?.title||'');
+  const quote=r=>r.quoted || r.price!=null || r.terms || r.post?.category==='견적서'||/견적/.test(r.post?.title||'')||r.hasSheet;
   const visit=r=>r.visit?.ymd===today();
   const upcoming=r=>r.visit?.ymd>today();
   const visitSoon=r=>visit(r)||upcoming(r);
@@ -59,6 +59,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     const r={...record,post,comments,key:post?'p'+post.id:'r'+record.id};
     const title=post?.title||'';
     r.report=record ? record.kind==='보고서' : /고객관리|종합보고|일일보고|\[정리\]|일일 마감/.test(title);
+    r.hasSheet=!r.report && /(?:^|\n)\s*(?:#{1,6}\s*)?(?:\*\*|\[|■\s*)?(?:고객\s*)?견적서(?:\*\*|\])?(?=\s|$|[:：·])/.test(post?.content||'');
     r.type=r.report?'보고서':quote(r)?'견적서':/A\/S|AS접수|수리|액정|배터리|반품|교환/i.test(title+' '+(r.model||''))?'A/S·수리':r.stage||/개통|상담|신규|방문|예약|기변|가입|내방|번호이동/i.test(title)?'개통·상담':'기타';
     r.text=[title,post?.content,r.customer,r.model,r.memo,r.terms,badge(r),r.price,...comments.map(c=>c.content)].join(' ').toLowerCase();
     return r;
@@ -117,6 +118,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       }
       pre.sort((a,b)=>(a.at||'9').localeCompare(b.at||'9')||(a.visit?.sortTime||'').localeCompare(b.visit?.sortTime||''));
       onSchedule(visits);
+      ready=true;
       $('#rc-warn').hidden=true;
       render();
     } catch(err) {
@@ -126,10 +128,56 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       if(!rows.length)$('#rc-list').textContent='';
     }
   }
+  // 약속한 연락은 건수 제한 없이 유지한다. 자동 추천만 한국 날짜별로 세 건을 고정한다.
+  const dailyKey='yes_rc_daily_v1_'+uid;
+  let ready=false, daily=null, showRest=false, autoRows=[], picks=new Set();
+  const contactDue=r=>!!contact(r) && contact(r)<=today();
+  function autoDate(r) {
+    if(r.report || !open(r) || r.visit || contact(r) || !r.touched || r.touched>=today()) return '';
+    const wait={'보류':3,'상담중':14,'견적안내':2,'입고대기':7}[r.stage];
+    if(!wait) return '';
+    const due=plus(r.touched,wait);
+    return expired(r) && r.expires<due ? r.expires : due;
+  }
+  function dailyReview() {
+    if(!ready)return;
+    const now=today();
+    autoRows=rows.map(r=>({key:r.key,at:autoDate(r),touched:r.touched})).filter(x=>x.at&&x.at<=now)
+      .sort((a,b)=>a.at.localeCompare(b.at)||a.touched.localeCompare(b.touched)||a.key.localeCompare(b.key));
+    if(daily?.day!==now) {
+      let previous;
+      if(!demo)try {previous=JSON.parse(localStorage.getItem(dailyKey));}catch(_){}
+      if(previous?.day===now && Array.isArray(previous.keys)) daily=previous;
+      else {
+        daily={day:now,keys:autoRows.slice(0,3).map(x=>x.key)};
+        // 이름·번호·메모는 저장하지 않는다. 저장을 막은 환경에서는 열린 화면에서만 유지한다.
+        if(!demo)try {localStorage.setItem(dailyKey,JSON.stringify(daily));}catch(_){}
+      }
+      showRest=false;
+    }
+    picks=new Set(autoRows.filter(x=>daily.keys.includes(x.key)).map(x=>x.key));
+  }
+  const compact=v=>String(v||'').normalize('NFKC').toLowerCase().replace(/[\s-]/g,'');
+  function conditionFilter() {
+    const model=compact($('#rc-model').value), low=$('#rc-low'),high=$('#rc-high');
+    const min=low.value===''?0:Math.round(low.valueAsNumber*10000);
+    const max=high.value===''?Infinity:Math.round(high.valueAsNumber*10000);
+    const missing=$('#rc-no-price').checked, range=low.value!==''||high.value!=='';
+    const valid=missing || (low.validity.valid && high.validity.valid && min<=max);
+    const byModel=r=>!model||compact([r.model,r.post?.title,r.post?.content,r.memo,r.terms].join(' ')).includes(model);
+    const unknown=rows.filter(r=>r.stage==='장기보류'&&byModel(r)&&r.price==null).length;
+    low.disabled=high.disabled=missing;
+    $('#rc-no-price-n').textContent=unknown;
+    $('#rc-condition-info').textContent=!valid?'금액 범위를 확인해 주세요. 최소는 최대보다 작거나 같아야 해요.':
+      missing?'안내 금액을 입력하지 않은 상담만 표시해요.':range?'입력된 안내 금액 기준 · 금액 미입력 건 제외':'기종·상담 원문 검색 · 가격은 입력된 안내 금액 기준';
+    return r=>valid && byModel(r) && (missing?r.price==null:!range||(r.price!=null&&r.price>=min&&r.price<=max));
+  }
   const checks={
     '진행 중':going,'상담중':open,'조건대기':r=>r.stage==='장기보류','개통완료':r=>r.stage==='판매완료',
     '다시 보기':r=>reminders(r).length>0,'기존 완료':legacy,
     // 2026-12-28 종훈: 거의 안 쓰는 '다시 보기' 자리에 중요도(1순위·2순위) 찍힌 건 전부. 순위 순, 같은 순위는 기존 정렬.
+    '재연락 기한':contactDue,
+    '오늘 추천':r=>picks.has(r.key)||(showRest&&autoRows.some(x=>x.key===r.key)),
     '중요':r=>!r.report&&prio(r)>0,
     '전체':()=>true,'남은 것':going,'고객':r=>!r.report,'개통·상담':r=>r.type==='개통·상담','견적서':r=>!r.report&&quote(r),
     'A/S·수리':r=>r.type==='A/S·수리','기타':r=>r.type==='기타','보고서':r=>r.report,
@@ -137,11 +185,24 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     '입고 대기':r=>r.stage==='입고대기','판매':sale,'상담 모수':cohort,'전환':r=>cohort(r)&&r.stage==='판매완료'
   };
   const preMatches=(i,k)=>['진행 중','전체','고객'].includes(k) ||
-    (k==='방문 예정' && visitSoon(i)) || (k==='오늘 방문' && visit(i)) || (k==='재연락' && !!i.callback);
+    (k==='재연락 기한' && contactDue(i)) || (k==='방문 예정' && visitSoon(i)) || (k==='오늘 방문' && visit(i)) || (k==='재연락' && !!i.callback);
   const count=k=>rows.filter(checks[k]).length+pre.filter(i=>preMatches(i,k)).length;
   const tab=(k,label=k)=>`<button class="${count(k)?'':'rc-zero'}" data-mode="${k}" aria-pressed="${!query.trim()&&k===mode}">${label} <b>${count(k)}</b></button>`;
   function render() {
     const q=query.trim().toLowerCase();
+    dailyReview();
+    const filtering=!q&&mode==='조건대기';
+    $('#rc-conditions').hidden=!filtering;
+    const accepts=filtering?conditionFilter():()=>true;
+    const due=count('재연락 기한'), more=autoRows.length-picks.size;
+    const todayBox=$('#rc-today');
+    todayBox.hidden=!(due||autoRows.length||mode==='오늘 추천'||mode==='재연락 기한');
+    todayBox.innerHTML=(due||mode==='재연락 기한'?tab('재연락 기한','오늘까지 재연락'):'')+
+      (autoRows.length||mode==='오늘 추천'?`<button type="button" data-mode="오늘 추천" aria-pressed="${!q&&mode==='오늘 추천'}">${picks.size?'오늘 추천 <b>'+picks.size+'</b>':'오늘 추천 확인 끝'}</button>`:'');
+    const rest=$('#rc-rest');
+    rest.hidden=!!q||mode!=='오늘 추천'||!more;
+    rest.textContent=showRest?'추천만 보기':'나머지 '+more+'건 더 보기';
+    rest.setAttribute('aria-expanded',String(showRest));
     $('#rc-stats').innerHTML=['진행 중','상담중','조건대기','개통완료'].map(k=>tab(k)).join('');
     $('#rc-review').innerHTML=tab('중요');
     $('#rc-extra').innerHTML=['오늘 방문','방문 예정','재연락','견적 대기','입고 대기','판매'].map(k=>tab(k,k==='판매'?Number(month.slice(5))+'월 개통':k)).join('');
@@ -178,37 +239,44 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       if(rank(a)===4) return dueOrder(a).localeCompare(dueOrder(b))||recent(b).localeCompare(recent(a));
       return recent(b).localeCompare(recent(a));
     };
-    const list=rows.filter(r=>q?!r.report&&match(r):checks[mode](r)&&(mode!=='견적서'||!$('#rc-expired').checked||open(r)&&expired(r))&&(!stage||(stage==='미분류'?inbox(r):r.stage===stage)))
-      .sort((a,b)=>['재연락','다시 보기'].includes(mode)? dueOrder(a).localeCompare(dueOrder(b))||recent(b).localeCompare(recent(a)) : mode==='중요'? prio(a)-prio(b)||order(a,b) : order(a,b));
+    const list=rows.filter(r=>q?!r.report&&match(r):checks[mode](r)&&accepts(r)&&(mode!=='견적서'||!$('#rc-expired').checked||open(r)&&expired(r))&&(!stage||(stage==='미분류'?inbox(r):r.stage===stage)))
+      .sort((a,b)=>!q&&mode==='오늘 추천'? Number(picks.has(b.key))-Number(picks.has(a.key))||autoDate(a).localeCompare(autoDate(b))||a.touched.localeCompare(b.touched):
+        ['재연락','재연락 기한','다시 보기'].includes(mode)? dueOrder(a).localeCompare(dueOrder(b))||recent(b).localeCompare(recent(a)) : mode==='중요'? prio(a)-prio(b)||order(a,b) : order(a,b));
     root.classList.toggle('rc-quotes',!q&&mode==='견적서');
     if(!list.some(r=>r.key===selected)) selected=wide.matches&&list.length?list[0].key:'';
     const preList=pre.filter(i=>q?match(i):!stage&&preMatches(i,mode));
     const showPre=preList.length>0;
     $('#rc-count').textContent=(q?'전체 고객 검색':modeName[mode]||mode)+' · '+(list.length+preList.length)+'건';
-    const sortText=q?'':mode==='재연락'?'연락 날짜가 있는 상담':mode==='다시 보기'?'다시 볼 날 오래된 순':mode==='중요'?'1순위 → 2순위 순':'';
+    const sortText=q?'':mode==='오늘 추천'?(showRest?'오늘 추천과 나머지 확인 대상':'확인할 날이 오래된 상담부터 · 하루 최대 3건'):mode==='재연락 기한'?'직접 지정 · 기한이 지난 연락과 오늘 연락':mode==='재연락'?'연락 날짜가 있는 상담':mode==='다시 보기'?'다시 볼 날 오래된 순':mode==='중요'?'1순위 → 2순위 순':'';
     $('#rc-sort').textContent=sortText;
     $('#rc-sort').hidden=!sortText;
     $('#rc-reset').hidden=!q&&!stage&&mode==='진행 중';
     const dleft=s=>{const n=-days(s);return n===0?'오늘':n>0?'D-'+n:(-n)+'일 지남';};
     const preBox=showPre?`<section class="rc-pre" aria-label="개통 전 일정"><p class="rc-pre-h"><b>개통 전 일정 ${preList.length}건</b></p>${preList.map(i=>`<a class="rc-pre-i" href="#/issues?open=${encodeURIComponent(i.id)}"><span class="rc-line"><strong>${e(i.customer||i.title||'')}</strong><em class="${i.at&&i.at<=today()?'alert':'wait'}">${i.at?e(dleft(i.at)):'날짜 없음'}</em></span><span class="rc-preview">${e([i.task_type,i.visit?'방문 '+date(i.at)+' '+(i.visit.time||'시간 미정'):i.at?(i.callback?'재연락 ':'')+date(i.at):'',i.linked?'글은 '+badge(i.linked):''].filter(Boolean).join(' · '))}</span></a>`).join('')}</section>`:'';
     $('#rc-list').innerHTML=preBox+list.map(r=>{
-      const alerts=reminders(r);
-      const note=(r.memo||'').trim().split(/\r?\n/,1)[0];
-      const info=[r.model,!note&&r.post?.title!==short(r)&&r.post?.title,r.comments[0]?.content?'최근 댓글 · '+r.comments[0].content:''].filter(Boolean);
-      const visitTime=r.visit?visitText(r.visit):'';
-      const look=nextLook(r);
-      const amount=!r.report&&quote(r)?(r.price!=null?money(r.price):'금액 미입력'):'';
-      return `<article class="rc-row"><button class="rc-card" data-card="${r.key}" aria-expanded="${selected===r.key}">
-        <span class="rc-line"><strong>${e(short(r))}</strong>${prio(r)?'<i class="rc-prio p'+prio(r)+'">'+prio(r)+'순위</i>':''}<em class="${tone(r)}">${e(badge(r))}</em></span>
-        ${visitTime?'<span class="rc-look rc-visit">방문 '+e(visitTime.slice(5).replace('-','/'))+(upcoming(r)?' · '+e(dleft(r.visit.ymd)):'')+'</span>':''}
+      const note=(r.memo||'').trim().split(/\r?\n/,1)[0] || r.comments[0]?.content?.trim();
+      const title=short(r), model=r.model?.trim();
+      const device=model&&!compact(title).includes(compact(model))?model:'';
+      const sheet=r.hasSheet||r.post?.category==='견적서'||/견적서(?:\s*첨부|\s*전달|\s*안내)/.test(r.post?.title||'');
+      const amount=r.report?'':r.price!=null?'안내 '+money(r.price):sheet?'견적서 있음':r.quoted?'견적 안내':r.terms?'안내 조건 있음':'';
+      const look=nextLook(r), due=contact(r), check=reminders(r);
+      const info=[amount, expired(r)&&amount?'유효기간 지남':'', r.quoted&&amount?date(r.quoted)+' 안내':''].filter(Boolean);
+      const auto=autoDate(r);
+      const directCheck=!q && mode==='오늘 추천' && picks.has(r.key) && !drafts.has(r.key) && (wide.matches||selected!==r.key);
+      return `<article class="rc-row${directCheck?' rc-daily-row':''}"><button class="rc-card" data-card="${r.key}" aria-expanded="${selected===r.key}">
+        <span class="rc-line"><strong>${e(title)}</strong>${device?'<span class="rc-model">'+e(device)+'</span>':''}${prio(r)?'<i class="rc-prio p'+prio(r)+'">'+prio(r)+'순위</i>':''}<em class="${tone(r)}">${e(badge(r))}</em></span>
+        ${info.length?'<span class="rc-quote">'+e(info.join(' · '))+'</span>':''}
+        ${note?'<span class="rc-preview rc-latest">'+(r.memo?.trim()?'메모 · ':'최근 댓글 · ')+e(note.slice(0,150))+'</span>':''}
+        ${r.visit?'<span class="rc-look rc-visit">방문 '+e(visitText(r.visit).slice(5).replace('-','/'))+(upcoming(r)?' · '+e(dleft(r.visit.ymd)):'')+'</span>':''}
         ${r.visit?.conflict?'<span class="rc-date-check">날짜 확인 · 게시글 '+e(date(r.visit.conflict))+'</span>':''}
-        ${look?'<span class="rc-look">'+(contact(r)?'재연락 ':'다시 볼 날 ')+e(date(look))+(r.callback||contact(r)?'':' (자동)')+'</span>':''}
-        ${note?'<span class="rc-preview rc-latest">메모 · '+e(note)+'</span>':''}
-        ${info.length?'<span class="rc-preview">'+e(info.join(' · ').slice(0,160))+'</span>':''}
-        ${amount?'<span class="rc-quote">'+e(amount)+' · '+(r.quoted?date(r.quoted)+' 안내 · '+days(r.quoted)+'일 경과':'안내일 미입력')+'</span>':''}
-        <span class="rc-meta">${e([...alerts,elapsed(r)].filter(Boolean).join(' · ')||r.type)} <small>${r.comments.length?'댓글 '+r.comments.length+' · ':''}${r.post?e(r.post.author)+' · '+e(date(day(r.post.created_at)))+' 올림'+(r.post.updated_at&&day(r.post.updated_at)!==day(r.post.created_at)?' · '+e(date(day(r.post.updated_at)))+' 수정':''):e(date(recent(r).slice(0,10)))}</small></span>
-      </button>${!wide.matches&&selected===r.key?detail(r):''}</article>`;
+        ${due?'<span class="rc-look rc-direct'+(contactDue(r)?' due':'')+'">재연락 '+e(date(due))+' · '+e(dleft(due))+' · 직접 지정</span>':''}
+        ${!due&&r.stage==='판매완료'&&look?'<span class="rc-look">개통 후 확인 '+e(date(look))+'</span>':''}
+        ${!due&&auto&&auto<=today()&&(!q&&mode==='오늘 추천'||picks.has(r.key))?'<span class="rc-look">'+(picks.has(r.key)?'오늘 추천':'자동 확인')+' · '+e(elapsed(r))+'</span>':''}
+        ${check.includes('방문 여부 확인')?'<span class="rc-look">방문 여부 확인</span>':''}
+        ${!due&&r.stage!=='판매완료'&&look&&look>today()?'<span class="rc-look">자동 확인 '+e(date(look))+'</span>':''}
+      </button>${directCheck?`<button type="button" data-check="${r.key}" aria-label="${e(title)} 확인했음">확인했음</button>`:''}${!wide.matches&&selected===r.key?detail(r):''}</article>`;
     }).join('')||'<p class="rc-empty">'+(!q&&!stage&&mode==='진행 중'?'<b>진행 중 0건</b>':'조건에 맞는 기록이 없어요.')+'</p>';
+    if(!q && mode==='오늘 추천'&&!list.length) $('#rc-list').innerHTML='<p class="rc-empty">오늘 추천한 상담을 모두 확인했어요.</p>';
     $('#rc-side').innerHTML=wide.matches&&selected?detail(list.find(r=>r.key===selected)):'';
     $('#rc-side').scrollTop=0;
   }
@@ -304,6 +372,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     return `<section class="rc-detail">
       <div class="rc-line"><b>${e(badge(r))}</b>${post?'<a href="#/p/'+post.id+'">원문 · 댓글 쓰기 ↗</a>':''}</div>
       <h3>${e(short(r))}</h3>
+      ${post&&r.customer&&r.customer!==post.title?'<p class="rc-by">'+e(post.title)+'</p>':''}
       ${r.model?'<p>'+e(r.model)+'</p>':''}
       ${r.report?'':`<div class="rc-prio-pick" role="group" aria-label="중요도"><span>중요도</span>${[[1,'1순위'],[2,'2순위'],[0,'일반']].map(([n,t])=>`<button type="button" data-prio="${n}" data-key="${r.key}" aria-pressed="${prio(r)===n}">${t}</button>`).join('')}</div>`}
       ${showQuote?`<section class="rc-sheet">
@@ -325,7 +394,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       ${r.links.map(i=>'<a class="rc-linked" href="#/issues?open='+encodeURIComponent(i.id)+'">'+e([i.task_type || '개통 전 일정',i.title,i.scheduled_at?local(i.scheduled_at).replace('T',' '):i.due_date,i.next_action].filter(Boolean).join(' · '))+' ›</a>').join('')}
       ${r.notion_id?link('https://www.notion.so/'+r.notion_id,'노션 고객 원본'):''}
       ${reminders(r).length?'<p class="rc-alert">'+e(reminders(r).join(' · '))+'</p>':''}
-      <button type="button" class="rc-more" data-edit="${r.key}">${r.report?'분류 변경':'세부 수정 (방문·재연락·견적·노션) ›'}</button>
+      <button type="button" class="rc-more" data-edit="${r.key}">${r.report?'분류 변경':r.stage==='장기보류'?'세부 수정 (기종·안내 금액·재연락) ›':'세부 수정 (방문·재연락·견적·노션) ›'}</button>
       ${r.report?'':actions(r)}
     </section>`;
   }
@@ -365,7 +434,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       let id=r.id;
       if(demo) {
         id=id||uuid();
-        const {post,comments,key,report,type,text,links,visit,linkedContact,...old}=r;
+        const {post,comments,key,report,type,text,links,visit,linkedContact,hasSheet,...old}=r;
         sample=sample.filter(x=>x.id!==id).concat({...old,...rec,id});
       } else {
         const call=r.id?db.from(table).update(rec).eq('id',r.id).eq('revision',r.revision):db.from(table).insert(rec);
@@ -460,7 +529,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
           ${field('개통일','sold','date',r.sold||now,'max="'+now+'"')}
         </div>
         <label>다음 할 일 · 메모<textarea name="memo" maxlength="1000" rows="2">${e(r.memo)}</textarea></label>
-        <details ${quote(r)?'open':''}><summary>견적 정보</summary>
+        <details ${quote(r)||r.stage==='장기보류'?'open':''}><summary>견적 정보</summary>
           <div class="rc-grid">${field('안내 금액 (원)','price','number',r.price??'','min="0" max="999999999"')}${field('안내일','quoted','date',r.quoted||'','max="'+now+'"')}${field('유효기간 종료일','expires','date')}</div>
           <label>당시 정책 · 요금제 · 유지 조건<textarea name="terms" maxlength="1000" rows="2">${e(r.terms)}</textarea></label>
         </details>
@@ -477,7 +546,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
         if(name==='sold'||name==='visit_at')el[name].parentElement.hidden=st!==required;
       }
       el.callback.disabled=report||st==='종료';
-      if(st==='견적안내')f.querySelector('details').open=true;
+      if(st==='견적안내'||st==='장기보류')f.querySelector('details').open=true;
     }
     update();
     el.kind?.addEventListener('change',update);
@@ -523,7 +592,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
         }
         dlg.close();
         selected=r.post?'p'+r.post.id:'r'+saved.id;
-        reset();
+        if(mode!=='조건대기'||rec.stage!=='장기보류')reset();
         mode=report?'보고서':rec.stage==='장기보류'?'조건대기':rec.stage==='판매완료'?'개통완료':rec.stage==='종료'?'고객':'진행 중';
         await refresh();
         root.querySelector('[aria-expanded=true].rc-card')?.scrollIntoView({block:'nearest'});
@@ -561,7 +630,8 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     }
   }
   function reset() {
-    mode='진행 중';query='';stage='';
+    mode='진행 중';query='';stage='';showRest=false;
+    $('#rc-conditions').reset();
     $('#rc-expired').checked=false;$('#rc-q').value='';$('#rc-stage').value='';
   }
   root.innerHTML=`
@@ -569,6 +639,13 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     <div id="rc-warn" role="alert" hidden></div>
     <div id="rc-stats"></div>
     <div class="rc-tools"><input id="rc-q" type="search" aria-label="전체 고객 검색" placeholder="고객 · 번호 · 견적 · 일정 · 댓글 검색"><div id="rc-review"></div></div>
+    <div id="rc-today" hidden></div>
+    <form id="rc-conditions" hidden autocomplete="off">
+      <input id="rc-model" type="search" placeholder="기종·상담 검색" aria-label="조건대기 기종 또는 상담 검색">
+      <div class="rc-range"><input type="number" id="rc-low" min="0" step="0.0001" inputmode="decimal" aria-label="최소 안내 금액 만원" placeholder="최소"><span>~</span><input type="number" id="rc-high" min="0" step="0.0001" inputmode="decimal" aria-label="최대 안내 금액 만원" placeholder="최대"><span>만원</span></div>
+      <div class="rc-line"><label><input id="rc-no-price" type="checkbox"> 금액 미입력 <b id="rc-no-price-n"></b>건</label><button type="button" id="rc-conditions-clear">조건 초기화</button></div>
+      <small id="rc-condition-info" role="status"></small>
+    </form>
     <details id="rc-details"><summary>더보기</summary>
       <div id="rc-tabs"></div>
       <select id="rc-stage" aria-label="상담 상태"><option value="">상태 전체</option>${options([...stages,'미분류'])}</select>
@@ -579,12 +656,16 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     <div class="rc-quote-tools"><label><input type="checkbox" id="rc-expired"> 유효기간 지난 진행 견적만 보기</label></div>
     <div class="rc-line rc-controls"><b id="rc-count" aria-live="polite"></b><button id="rc-reset" hidden>진행 중으로</button></div>
     <p id="rc-sort" class="rc-sort"></p>
-    <div class="rc-work"><div id="rc-list"></div><aside id="rc-side"></aside></div><dialog aria-label="상담 정보 관리"></dialog>`;
+    <div class="rc-work"><div class="rc-results"><div id="rc-list"></div><button type="button" id="rc-rest" hidden></button></div><aside id="rc-side"></aside></div><dialog aria-label="상담 정보 관리"></dialog>`;
   const measure=()=>root.style.setProperty('--rc-top',document.querySelector('.topbar').offsetHeight+'px');
   const observer=new ResizeObserver(measure); observer.observe(document.querySelector('.topbar'));
   measure();
   $('dialog').oncancel=ev=>{if(saving)ev.preventDefault();};
   $('#rc-q').oninput=ev=>{query=ev.target.value;render();if($('.rc-tools').getBoundingClientRect().top<=document.querySelector('.topbar').offsetHeight+1)$('#rc-details').scrollIntoView();};
+  $('#rc-rest').onclick=()=>{showRest=!showRest;render();};
+  $('#rc-conditions').oninput=render;
+  $('#rc-conditions').onsubmit=ev=>ev.preventDefault();
+  $('#rc-conditions-clear').onclick=()=>{$('#rc-conditions').reset();render();};
   $('#rc-expired').onchange=render;
   $('#rc-stage').onchange=ev=>{query=$('#rc-q').value='';stage=ev.target.value;mode='고객';render();};
   $('#rc-month').onchange=ev=>{month=ev.target.value||today().slice(0,7);ev.target.value=month;render();};
@@ -596,13 +677,20 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     if(!b)return;
     const d=b.dataset;
     if(d.mode){
-      reset();if(b.closest('#rc-stats,#rc-review'))$('#rc-details').open=false;
+      reset();if(b.closest('#rc-stats,#rc-review,#rc-today'))$('#rc-details').open=false;
       mode=d.mode;
+      if(mode==='오늘 추천'||mode==='재연락 기한')selected='';
       $('#rc-expired').checked=false;
       if(mode==='보고서')stage=$('#rc-stage').value='';
       render();
       const tab=$('#rc-tabs [aria-pressed=true]');
       if (tab) $('#rc-tabs').scrollLeft+=tab.getBoundingClientRect().left-$('#rc-tabs').getBoundingClientRect().left-10;
+    }
+    if(d.check) {
+      const r=rows.find(r=>r.key===d.check);
+      if(!r||saving||!picks.has(r.key))return;
+      if(drafts.has(r.key))return toast('작성 중인 메모가 있어요. 상세에서 함께 저장해 주세요.');
+      return saveAgain(r,'seen','');
     }
     if(d.edit)edit(rows.find(r=>r.key===d.edit));
     if(d.quick)setQuick(rows.find(r=>r.key===d.key),d.quick,b.closest('.rc-detail').querySelector('.rc-done').elements.note.value.trim());

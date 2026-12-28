@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="assets/yes-icon-180.png?v=20261215-6">
 <link rel="manifest" href="manifest.webmanifest?v=20261215-6">
 <meta name="apple-mobile-web-app-title" content="YES CORE">
-<link rel="stylesheet" href="style.css?v=20261228-5">
+<link rel="stylesheet" href="style.css?v=20261228-6">
 <!-- 2026-12-19 최적화: 스크립트 CDN·게시판 DB 서버와 미리 연결해 둔다 (월간 스크립트는 월간 열 때만 받음) -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://mveldownctofvhwcgnzz.supabase.co" crossorigin>
@@ -352,77 +352,40 @@
       <p class="ln-foot" id="ln-foot"></p>
     </div>
 
-    <!-- 후속관리 (#/issues) — 2026-12-18 종훈 님 확정: 화면 이름 `후속관리`,
-         위에서부터 요약 카드 → 검색창 → 달 이동 바 + 월별 한 줄 칩 스트립 → 당월 리스트
-         → 보기 전환·분류 필터·빠른 등록(월별 스트립·당월 리스트 아래).
-         (2026-12-18 (4) 종훈 님 요청: 검색창만 상단에 남기고 나머지 도구는 아래로 내림.
-          목록 보기에서는 필터·보기 전환이 목록 위에 온다 — `is-listview`)
-         DB(`issues`)·board-api·시트 백업·알림 로직은 그대로, 화면만 바꾼다. -->
+    <!-- 후속관리 · 목록은 기한 순, 월별 집계와 검색도 선택한 업무 범위를 따른다. -->
     <div id="view-issues" hidden>
       <section class="ln-summary iss-summary" aria-label="후속관리 요약">
-        <!-- 2026-12-18 PC 레이아웃 균형: 그리드 아래에 홀로 떠 있던 `+ 후속관리`를 요약 카드 머리로 옮겼다 -->
         <div class="ln-sum-head">
           <h2 class="ln-sum-title">후속관리</h2>
-          <span class="ln-sum-cap" id="iss-sum-cap">항목을 선택하면 상세 내용이 보여요</span>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-issue-new">+ 후속관리</button>
+          <a href="#/archive?tab=history" id="iss-hist-link">전체 완료 <b id="iss-hist-n">0</b> ↗</a>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-issue-new">+ 등록</button>
         </div>
-        <!-- 2026-12-28 종훈 님 요청: `전체 진행`을 맨 앞으로 (전체 진행 → 기한 초과 → 오늘 → 7일 이내 → 완료 기록).
-             PC는 다섯 칸 같은 폭, 폰은 위 네 칸 같은 폭 + 완료 기록 한 줄 그대로. -->
         <div class="fu-stats">
           <button data-fu="active" type="button">전체 진행<b id="iss-sum-active">0</b></button>
           <button data-fu="over" type="button">기한 초과<b id="iss-sum-over">0</b></button>
           <button data-fu="today" type="button">오늘<b id="iss-sum-today">0</b></button>
           <button data-fu="soon" type="button">7일 이내<b id="iss-sum-soon">0</b></button>
-          <a href="#/archive?tab=history" id="iss-hist-link">완료 기록 ↗<b id="iss-hist-n">0</b></a>
         </div>
       </section>
 
-      <!-- 2026-12-18 (4) 종훈 님 요청: 요약 카드 바로 아래에는 검색창만 남긴다 -->
-      <div class="iss-search-row iss-search-top">
-        <input type="search" id="iss-q" class="iss-q" autocomplete="off" placeholder="전체 기간 검색 · 고객, 할 일, 번호 뒷자리" aria-label="후속관리 검색"><button id="fu-clear" class="ln-btn" hidden>검색 종료</button>
-      </div>
-
-      <!-- 2026-12-24 #503: 개통 전 건은 고객예약에서 챙긴다 — 후속관리에선 빠졌다는 안내 한 줄 -->
-      <button type="button" id="iss-undated" data-fu="undated" aria-pressed="false" hidden>날짜 미지정 <b>0</b>건 <span>모아보기 ›</span></button>
-      <a class="iss-preopen" id="iss-preopen" href="#/c/%EA%B3%A0%EA%B0%9D%EC%98%88%EC%95%BD" hidden></a>
-
-      <!-- 2026-12-13 월별 보기 합의안: 지연된 미완료 건은 어느 보기에서나 맨 위에 배너 + `먼저 보기` -->
-      <div class="iss-latebar" id="iss-latebar" hidden>
-        <span class="iss-latebar-k">지연</span>
-        <b class="iss-latebar-n" id="iss-latebar-n">0건</b>
-        <span class="iss-latebar-t" id="iss-latebar-t">기한이 지난 후속관리가 있어</span>
-        <button type="button" class="ln-btn" id="iss-late-go">먼저 보기</button>
-      </div>
-
-      <!-- 1순위: 월별 달력 뷰 — `‹ 2026년 12월 ›` 달 이동 바 + 연도별 월 버튼 그리드(월마다 남은/전체 건수) -->
-      <div class="iss-monthnav" id="iss-monthnav" hidden>
-        <button type="button" class="iss-mnav-btn" data-iss-mnav="-1" aria-label="이전 달">‹</button>
-        <b class="iss-mnav-label" id="iss-mnav-label">2026년 12월</b>
-        <button type="button" class="iss-mnav-btn" data-iss-mnav="1" aria-label="다음 달">›</button>
-        <span class="iss-mnav-n" id="iss-mnav-n">남은 0 / 전체 0</span>
-        <button type="button" class="ln-btn iss-mnav-today" id="iss-mnav-today" hidden>이번 달</button>
-      </div>
-      <div class="iss-cal" id="iss-cal" hidden></div>
-
-      <!-- 1순위: 선택한 달(기본 당월) 리스트 머리 — 남은(미완료) 건수 / 전체 건수 -->
-      <div class="iss-monthhead" id="iss-monthhead" hidden>
-        <b class="iss-monthhead-k" id="iss-monthhead-label">2026년 12월</b>
-        <span class="iss-monthhead-n" id="iss-monthhead-n">남은 0건 / 전체 0건</span>
-      </div>
-      <div id="fu-caption" role="status" hidden></div>
-      <div id="fu-work"><div id="fu-rows">
-      <div class="iss-mlist" id="iss-mlist" hidden></div>
-      <div class="ln-empty" id="iss-mempty" hidden>이 달에는 후속관리가 없습니다. 위 월 버튼이나 <b>‹ ›</b>로 다른 달을 보거나 <b>+ 후속관리</b>로 넣어 보세요.</div>
-
-      <ul class="ln-list" id="iss-list" hidden></ul>
-      <div class="ln-empty" id="iss-empty" hidden>진행 중인 후속관리가 없습니다. <b>+ 후속관리</b>로 첫 항목을 넣어 보세요.</div>
-      </div><aside id="fu-side" aria-label="선택한 후속관리"></aside></div>
-      <div class="iss-tools" id="iss-tools">
-        <div class="iss-monthbar">
+      <div class="fu-switch">
+        <div id="iss-scope" role="group" aria-label="업무 구분">
+          <button type="button" data-scope="전체" aria-pressed="true">전체</button>
+          <button type="button" data-scope="고객지원" aria-pressed="false">고객지원</button>
+          <button type="button" data-scope="매장업무" aria-pressed="false">매장업무</button>
+        </div>
           <div class="iss-viewtoggle" id="iss-viewtoggle" role="group" aria-label="후속관리 보기 방식">
             <button type="button" data-iss-view="목록" aria-pressed="false">목록</button>
             <button type="button" data-iss-view="월별" aria-pressed="true">월별</button>
           </div>
+      </div>
+      <div class="iss-search-row iss-search-top">
+        <input type="search" id="iss-q" class="iss-q" autocomplete="off" placeholder="전체 기간 · 고객, 할 일, 번호 뒷자리" aria-label="후속관리 검색">
+        <button id="fu-clear" class="ln-btn" type="button" hidden>검색 종료</button>
+        <button id="iss-options" class="ln-btn" type="button" aria-controls="iss-tools" aria-expanded="false">필터</button>
+      </div>
+      <div class="iss-tools" id="iss-tools" hidden>
+        <div class="iss-monthbar">
           <div class="ln-filters" id="iss-months" role="group" aria-label="월별 필터"></div>
           <input type="month" id="iss-month-pick" class="iss-month-pick" aria-label="달 고르기">
         </div>
@@ -448,7 +411,33 @@
           <button type="button" class="ln-btn" data-iss-quick="기타">+ 일반</button>
         </div>
       </div>
+      <div class="fu-notes">
+        <button type="button" id="iss-undated" data-fu="undated" aria-pressed="false" hidden>날짜 미지정 <b>0</b>건 <span>모아보기 ›</span></button>
+        <a class="iss-preopen" id="iss-preopen" href="#/c/%EA%B3%A0%EA%B0%9D%EC%98%88%EC%95%BD" hidden></a>
+      </div>
+      <!-- 1순위: 월별 달력 뷰 — `‹ 2026년 12월 ›` 달 이동 바 + 연도별 월 버튼 그리드(월마다 남은/전체 건수) -->
+      <div class="iss-monthnav" id="iss-monthnav" hidden>
+        <button type="button" class="iss-mnav-btn" data-iss-mnav="-1" aria-label="이전 달">‹</button>
+        <b class="iss-mnav-label" id="iss-mnav-label">2026년 12월</b>
+        <button type="button" class="iss-mnav-btn" data-iss-mnav="1" aria-label="다음 달">›</button>
+        <span class="iss-mnav-n" id="iss-mnav-n">남은 0 / 전체 0</span>
+        <button type="button" class="ln-btn iss-mnav-today" id="iss-mnav-today" hidden>이번 달</button>
+      </div>
+      <div class="iss-cal" id="iss-cal" hidden></div>
 
+      <!-- 1순위: 선택한 달(기본 당월) 리스트 머리 — 남은(미완료) 건수 / 전체 건수 -->
+      <div class="iss-monthhead" id="iss-monthhead" hidden>
+        <b class="iss-monthhead-k" id="iss-monthhead-label">2026년 12월</b>
+        <span class="iss-monthhead-n" id="iss-monthhead-n">남은 0건 / 전체 0건</span>
+      </div>
+      <div id="fu-caption" role="status" hidden></div>
+      <div id="fu-work"><div id="fu-rows">
+      <div class="iss-mlist" id="iss-mlist" hidden></div>
+      <div class="ln-empty" id="iss-mempty" hidden>이 달에는 후속관리가 없습니다. 위 월 버튼이나 <b>‹ ›</b>로 다른 달을 보거나 <b>+ 후속관리</b>로 넣어 보세요.</div>
+
+      <ul class="ln-list" id="iss-list" hidden></ul>
+      <div class="ln-empty" id="iss-empty" hidden>진행 중인 후속관리가 없습니다. <b>+ 후속관리</b>로 첫 항목을 넣어 보세요.</div>
+      </div><aside id="fu-side" aria-label="선택한 후속관리"></aside></div>
       <p class="ln-foot" id="iss-foot"></p>
     </div>
 
@@ -778,6 +767,31 @@
       <button type="button" class="ln-x" data-iss-close aria-label="닫기">×</button>
     </div>
     <form class="ln-form" id="issue-form" data-cat="기타" data-status="대기" data-priority="보통">
+      <div id="iss-templates" role="group" aria-label="등록 양식">
+        <button type="button" data-template="일반" aria-pressed="true">일반</button>
+        <button type="button" data-template="요금제" aria-pressed="false">요금제</button>
+        <button type="button" data-template="부가" aria-pressed="false">부가·보험</button>
+        <button type="button" data-template="비용" aria-pressed="false">비용지원</button>
+      </div>
+      <div id="iss-fast" hidden>
+        <label class="ln-fld"><span>고객 구분명 *</span><input id="fast-name" maxlength="60" placeholder="이름 또는 구분명" autocomplete="off"></label>
+        <div class="ln-two" data-fields="요금제">
+          <label class="ln-fld"><span>현재 요금제</span><input id="fast-from" maxlength="40" placeholder="예) 85"></label>
+          <label class="ln-fld"><span>변경할 요금제 *</span><input id="fast-to" maxlength="40" placeholder="예) 47"></label>
+        </div>
+        <div class="ln-two" data-fields="부가">
+          <label class="ln-fld"><span>처리 종류</span><select id="fast-action"><option>부가서비스 삭제</option><option>보험 해지</option></select></label>
+          <label class="ln-fld"><span>서비스·보험명 *</span><input id="fast-service" maxlength="65" placeholder="예) 벨링팩"></label>
+        </div>
+        <div class="ln-two" data-fields="비용">
+          <label class="ln-fld"><span>지원 항목 *</span><input id="fast-cost" maxlength="65" placeholder="예) 유심비"></label>
+          <label class="ln-fld"><span>지원 금액 (원) *</span><input id="fast-amount" inputmode="numeric" maxlength="13" autocomplete="off" placeholder="예) 30,000"></label>
+        </div>
+        <label class="ln-fld"><span id="fast-when">처리일</span><input type="date" id="fast-day"></label>
+        <label class="ln-fld"><span>메모</span><textarea id="fast-memo" rows="2" maxlength="800" placeholder="확인할 내용이나 약속한 조건"></textarea></label>
+        <div id="fast-preview" aria-live="polite"></div>
+      </div>
+      <div id="iss-standard">
       <label class="ln-fld"><span>제목 *</span><input id="iss-f-title" maxlength="200" placeholder="예: 12월까지 PS구두정책" autocomplete="off"></label>
       <!-- 2026-12-10 #214: 고객예약 칸 — 중복 후보는 고객 구분값·할 일 종류·기한 세 개가 모두 같을 때만 본다 -->
       <div class="ln-two">
@@ -842,7 +856,8 @@
       <label class="ln-fld"><span>다음행동 <span class="ln-hint">줄바꿈·띄어쓰기 그대로 · **굵게**</span></span><textarea id="iss-f-next" rows="3" maxlength="1000" placeholder="예: 예약 후 검사 · 기기 재고 확인"></textarea></label>
       <label class="ln-fld"><span>관련금액</span><input id="iss-f-amount" inputmode="numeric" data-money placeholder="예: 30,000"></label>
       <label class="ln-fld"><span>처리결과 <span class="ln-hint" id="iss-f-result-hint">(완료일 때 적습니다)</span></span><textarea id="iss-f-result" rows="3" maxlength="1000" placeholder="예: 개통완료"></textarea></label>
-      <p class="form-error" id="iss-form-error" hidden></p>
+      </div>
+      <p class="form-error" role="alert" id="iss-form-error" hidden></p>
       <div class="ln-sheet-foot">
         <button type="button" class="ln-btn" data-iss-close>취소</button>
         <button type="submit" class="ln-btn blue" id="btn-issue-save">저장</button>
@@ -902,8 +917,8 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="reservations.js?v=20261228-4"></script>
-<script src="app.js?v=20261228-4"></script>
+<script src="reservations.js?v=20261228-6"></script>
+<script src="app.js?v=20261228-6"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')
