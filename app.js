@@ -735,7 +735,8 @@
   function actSummary(text, done) {
     const lines = String(text == null ? '' : text).replace(/\r\n?/g, '\n').replace(/```[\s\S]*?```/g, ' ').split('\n');
     for (let i = 0; i < lines.length; i++) {
-      let s = lines[i].replace(/[*#>`|~]/g, ' ').replace(/^\s*[-•·]\s+/, '').replace(/^\s*\d+[.)]\s+/, '').replace(/\s+/g, ' ').trim();
+      /* 2026-12-28 #593: 물결은 `~~취소선~~`만 걷는다 — `12/21~27`·`1~27일` 같은 기간 표기의 ~가 빈칸이 되던 것 */
+      let s = lines[i].replace(/~~/g, ' ').replace(/[*#>`|]/g, ' ').replace(/^\s*[-•·]\s+/, '').replace(/^\s*\d+[.)]\s+/, '').replace(/\s+/g, ' ').trim();
       if (!s) continue;
       if (i === 0 && done) { s = s.replace(/^완료\s*[:：]?\s*/, '').replace(/^[.!。]$/, '').trim(); if (!s) continue; }
       if (ACT_HEAD_RE.test(s)) continue;
@@ -2063,13 +2064,15 @@
   function reportTitleParts(p) {
     const subs = (p._subs || postSubLabels(p, '리포트') || []).filter((x) => x && x !== SUB_ETC);
     const subSet = new Set((subTabDefs('리포트') || []).map((d) => d.label).concat([SUB_ETC]));
-    let t = splitTitle(p.title);
+    /* 앞 표는 원제목에서 읽는다 — `[사입]`처럼 다른 말머리 이름인 표도 종류 칩으로 남긴다(`[리포트]`·`[공지]` 같은 감춤 표만 뺀다) */
+    let t = String(p.title || '');
     const kinds = [];
     for (let i = 0; i < 3; i++) {
       const m = t.match(/^\s*\[([^\]\n]{1,12})\]\s*/);
       if (!m) break;
       const tag = m[1].trim();
-      if (!subSet.has(tag) && !kinds.includes(tag)) kinds.push(tag);
+      const hidden = canonicalCategory(tag) === '리포트' || TITLE_HIDE_TAGS.includes(tag);
+      if (!hidden && !subSet.has(tag) && !kinds.includes(tag)) kinds.push(tag);
       t = t.slice(m[0].length);
     }
     if (!kinds.length && /\d\s*주차|주간/.test(t)) kinds.push('주간');
