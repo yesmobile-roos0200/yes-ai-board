@@ -3574,3 +3574,14 @@ article.post.is-missing .post-meta,article.post.is-missing #btn-copy-link,articl
 #fu-work .ln-item-head{flex-wrap:nowrap}
 #fu-work .ln-item-meta{flex-wrap:nowrap}
 #view-issues .iss-sec{color:#11497d}
+
+/* 2026-12-28 고객예약 중요도(1순위·2순위): 옅은 주황·노랑, 카드 칩과 상세 고르기 */
+.rc-card .rc-prio{font-style:normal;font-size:12px;font-weight:700;border-radius:6px;padding:4px 7px;flex:none;margin-left:6px}
+.rc-card .rc-prio.p1{color:#9a4a12;background:#fdf0e6}
+.rc-card .rc-prio.p2{color:#806400;background:#fbf4d6}
+.rc-card .rc-line:has(.rc-prio) strong{flex:1 1 auto;min-width:0}
+.rc-card .rc-line .rc-prio + em{margin-left:6px}
+.rc-prio-pick{display:flex;align-items:center;gap:6px;margin:8px 0 4px;font-size:13px;color:#526480;font-weight:650}
+.rc-prio-pick span{margin-right:2px}
+.rc-prio-pick button{height:32px;padding:0 12px;border:1px solid #dce5ef;border-radius:8px;background:#fff;color:#374151;font-size:13px;font-weight:650;cursor:pointer}
+.rc-prio-pick button[aria-pressed=true]{border-color:#0086db;color:#0086db;background:#eef7fd}
