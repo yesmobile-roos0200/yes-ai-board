@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script defer src="install.js?v=20261214-1"></script>
+<script defer src="push.js?v=20261228-1"></script>
 <link rel="apple-touch-icon" href="assets/yes-icon-180.png?v=20261215-6">
 <link rel="manifest" href="manifest.webmanifest?v=20261215-6">
 <meta name="apple-mobile-web-app-title" content="YES CORE">
@@ -62,6 +63,16 @@
         <span class="menu-nav-text">YES CORE 설치</span>
       </button>
       <p class="menu-hint" role="status" id="install-note" hidden>브라우저 메뉴에서 ‘홈 화면에 추가’ 또는 ‘앱 설치’를 선택해 주세요.</p>
+      <!-- 2026-12-28 푸시 알림 1단계 (#583 938): 이 기기 알림 켜기·끄기, 테스트 알림 -->
+      <button type="button" class="btn btn-ghost menu-nav-btn" id="menu-push" aria-pressed="false" hidden>
+        <svg class="menu-nav-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
+        <span class="menu-nav-text" id="menu-push-text">이 기기 알림 켜기</span>
+      </button>
+      <button type="button" class="btn btn-ghost menu-nav-btn" id="menu-push-test" hidden>
+        <svg class="menu-nav-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5L4 12Z"/></svg>
+        <span class="menu-nav-text">테스트 알림 보내기</span>
+      </button>
+      <p class="menu-hint" role="status" id="push-note" hidden></p>
       <button type="button" class="btn btn-ghost menu-logout" id="btn-logout">로그아웃</button>
     </div>
   </div>
@@ -918,7 +929,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="reservations.js?v=20261228-7"></script>
-<script src="app.js?v=20261228-8"></script>
+<script src="app.js?v=20261228-9"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')

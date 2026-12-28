@@ -501,6 +501,8 @@
   };
 
   let db = null;
+  /* 2026-12-28 푸시 알림(push.js)이 같은 로그인으로 구독을 저장하도록 DB 연결만 빌려준다. 체험 화면에서는 안 줌 */
+  window.YES_CORE_DB = () => (DEMO ? null : db);
 
   /* ---------- 유틸 ---------- */
   const esc = (s) => String(s == null ? '' : s)
