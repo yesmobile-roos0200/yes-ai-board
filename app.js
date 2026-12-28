@@ -1548,17 +1548,25 @@
      issues DB의 분류값 '고객예약'은 예스매장 알림·시트 백업·예스일정이 그대로 읽으니 값은 바꾸지 않고,
      화면에서만 개통 전 건(할 일 종류 개통·상담/개통/방문 예약, 또는 방문 예약으로 읽히는 건)을 후속관리에서 뺀다.
      이 건들은 고객예약 화면 '진행 중'에 따로 보인다(reservations.js preOpen). */
-  const ISSUE_PRE_OPEN_TYPES = ['개통·상담', '개통', '방문 예약'];
+  /* 2026-12-28 종훈 "개통 전은 고객예약, 개통 후의 사후 관리는 후속관리" — 종류(중고 등)와 상관없이.
+     그래서 '개통 후 사후 관리' 종류만 후속관리에 남기고, 나머지 고객 건(개통·상담·중고·기기·방문 등)은 개통 전으로 본다.
+     종류가 비었거나 '기타'면 예전처럼 방문으로 읽힐 때만 개통 전(옛 건이 엉뚱하게 빠지지 않게). */
+  const ISSUE_AFTER_OPEN_TYPES = ['요금제 변경', '부가서비스 삭제', '요금수납', '선약 종료', '할인 등록', '정지', '명의변경', '수리'];
   function issueIsPreOpen(i) {
     if (!i || i.category !== '고객예약') return false;
-    return ISSUE_PRE_OPEN_TYPES.includes(String(i.task_type || '').trim()) || isStoreVisit(i);
+    const kind = String(i.task_type || '').trim();
+    if (!kind || kind === '기타') return isStoreVisit(i);
+    return !ISSUE_AFTER_OPEN_TYPES.includes(kind);
   }
+  /* 2026-12-28: 다른 AI가 고객예약 글로 옮기면서 is_active=false로 꺼 둔 건(상태는 완료 아님)은 후속관리에 안 보인다.
+     예전엔 상태만 봐서 꺼 둔 건도 계속 떠 있었다(은행동 건 #534). DB 값은 그대로. */
+  function issueIsParked(i) { return !!i && i.is_active === false && !issueIsDone(i); }
   /* 후속관리 화면에서는 분류값 '고객예약'을 '고객 후속'으로 보여 준다(개통 후 고객 일). DB 값은 그대로. */
   const ISSUE_CAT_LABEL = { '고객예약': '고객 후속' };
   function issueCatLabel(c) { return ISSUE_CAT_LABEL[c] || c || '기타'; }
   function countToday(rows, day) {
     const active = rows.filter(i => !issueIsDone(i) && issueWhen(i) === day);
-    return { issues: active.filter(i => !issueIsPreOpen(i)).length, 고객예약: active.filter(isStoreVisit).length };
+    return { issues: active.filter(i => !issueIsPreOpen(i) && !issueIsParked(i)).length, 고객예약: active.filter(i => isStoreVisit(i) && !issueIsParked(i)).length };
   }
   const tileHints = { issues: '오늘 미완료 후속관리', 고객예약: '오늘 남은 방문 예약', 업무: '오늘 마감 및 기한 초과 업무' };
   let tileCounts = {}, tileStamp = 0, tileEpoch = 0, tileDay = '';
@@ -1666,7 +1674,7 @@
     const start = new Date(day + 'T00:00:00+09:00');
     const end = new Date(start.getTime() + 86400000);
     const [schedule, jobs] = await Promise.allSettled([
-      db.from('issues').select('category,status,scheduled_at,due_date,task_type,title')
+      db.from('issues').select('category,status,scheduled_at,due_date,task_type,title,is_active')
         .or(`due_date.eq.${day},and(scheduled_at.gte.${start.toISOString()},scheduled_at.lt.${end.toISOString()})`),
       db.from('ai_board_posts').select('id', { count: 'exact', head: true })
         .eq('category','업무').lte('due_date',day).or('status.is.null,status.not.in.(완료,보류)')
@@ -4636,8 +4644,8 @@
 
   /* 2026-12-24 #503: 후속관리 화면이 쓰는 목록은 개통 후 건만(개통 전은 고객예약으로). 원본은 issueAll() */
   function issueAll() { return state.issues || { list: [], at: null }; }
-  function issueStore() { const s = issueAll(); return { list: s.list.filter((i) => !issueIsPreOpen(i)), at: s.at }; }
-  function issuePreOpen() { return issueAll().list.filter((i) => issueIsPreOpen(i) && !issueIsDone(i)); }
+  function issueStore() { const s = issueAll(); return { list: s.list.filter((i) => !issueIsPreOpen(i) && !issueIsParked(i)), at: s.at }; }
+  function issuePreOpen() { return issueAll().list.filter((i) => issueIsPreOpen(i) && !issueIsDone(i) && !issueIsParked(i)); }
   function issueById(id) { return issueAll().list.find((i) => String(i.id) === String(id)) || null; }
   function issueIsDone(i) { return i.status === ISSUE_DONE; }
   function issueDueYmd(i) { return i && i.due_date ? String(i.due_date).slice(0, 10) : null; }

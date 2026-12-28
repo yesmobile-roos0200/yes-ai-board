@@ -3563,3 +3563,8 @@ body.img-viewer-on{overflow:hidden}
 article.post.is-missing .post-meta,article.post.is-missing #btn-copy-link,article.post.is-missing #btn-copy-md{display:none}
 /* 없는 글 화면의 빈 말머리 알약 자리 숨김 (#566 911) */
 #detail-cat:empty{display:none}
+/* 2026-12-28 뮤즈 #561 남은 차이 2개: ① 후속관리 카드는 제목·배지·D-day를 한 줄에 고정(제목만 …으로 줄임) → 카드 높이 고르게
+   ② 상세 소제목('할 일 · 메모'·'처리 결과')을 고객예약 견적서 머리와 같은 파랑으로 */
+#fu-work .ln-item-head{flex-wrap:nowrap}
+#fu-work .ln-item-meta{flex-wrap:nowrap}
+#view-issues .iss-sec{color:#11497d}
