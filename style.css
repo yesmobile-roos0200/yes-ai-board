@@ -3595,3 +3595,6 @@ article.post.is-missing .post-meta,article.post.is-missing #btn-copy-link,articl
 .iss-kinds button:hover,.iss-kinds button[aria-pressed=true]{background:#e0edff;border-color:#5580ba;color:#103a72}
 #reservations .rc-linked{display:block;margin:8px 0;padding:10px;border-radius:8px;background:#eff5fc;color:#24588c;overflow-wrap:anywhere}
 #reservations .rc-date-check{display:block;color:#9a490d;font-weight:600;font-size:13px}
+/* 2026-12-28 뮤즈 #585: 중요 칩 글자 13px 더 굵게, 상세 중요도 버튼 높이 40px(폰 터치 기준) */
+.rc-card .rc-prio{font-size:13px;font-weight:800;padding:4px 8px}
+.rc-prio-pick button{height:40px;padding:0 14px}
