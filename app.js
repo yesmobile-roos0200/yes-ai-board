@@ -485,7 +485,7 @@
     lineFormId: null,     // 수정 중인 회선 id (신규면 null)
     issues: null,         // 후속관리 { list, at }
     issuesDirty: true,
-    issuesScope: '전체',
+    issuesScope: '고객지원',
     issuesFilter: '전체',
     issuesMonth: '전체',   // 2026-12-10 #214 월별 필터 — 전체 · 이번 달 · 다음 달 · YYYY-MM
     issuesQ: '',          // 2026-12-10 #214 키워드 검색(고객·할 일·메모)
@@ -4695,12 +4695,13 @@
   // 완료 기록과 홈 집계는 전체를 유지하고, 후속관리 안에서만 선택한 범위를 적용한다.
   /* 2026-12-29 종훈 '완료된 것만도 후속관리에서': 업무 구분의 네 번째 칸 — 끝난 고객 건만 최근 완료순. 자료실 '전체 완료'는 그대로. */
   const ISSUE_DONE_SCOPE = '완료 고객';
-  function inIssueScope(i) {
-    if(state.issuesScope==='전체') return true;
-    if(state.issuesScope===ISSUE_DONE_SCOPE) return issueIsDone(i) && i.category==='고객예약';
-    return state.issuesScope==='고객지원' ? i.category==='고객예약' : i.category!=='고객예약';
+  /* 2026-12-29 종훈 '전체는 빼고 기본을 고객지원으로': 메뉴는 고객지원 | 매장업무 | 완료 고객 */
+  function issueHomeScope(i) { return i.category==='고객예약' ? '고객지원' : '매장업무'; }
+  function inIssueScope(i, scope=state.issuesScope) {
+    if(scope===ISSUE_DONE_SCOPE) return issueIsDone(i) && i.category==='고객예약';
+    return issueHomeScope(i)===scope;
   }
-  function scopedIssues() { return issueStore().list.filter(inIssueScope); }
+  function scopedIssues() { return issueStore().list.filter((i) => inIssueScope(i)); }
   function issuePreOpen() { return issueAll().list.filter((i) => issueIsPreOpen(i) && !issueIsDone(i) && !issueIsParked(i)); }
   function issueById(id) { return issueAll().list.find((i) => String(i.id) === String(id)) || null; }
   function issueIsDone(i) { return i.status === ISSUE_DONE; }
@@ -5210,8 +5211,15 @@
 
   function renderIssues() {
     const doneView = state.issuesScope===ISSUE_DONE_SCOPE;
-    /* 완료 고객에서는 위쪽 진행 숫자를 전체 기준으로 두고, 누르면 전체 진행 목록으로 돌아간다 */
-    const scoped=scopedIssues(), base=doneView?issueStore().list:scoped, s=issueStats(base);
+    /* 완료 고객에서는 위쪽 진행 숫자를 고객지원 기준으로 두고, 누르면 고객지원으로 돌아간다 */
+    const everything=issueStore().list, scoped=scopedIssues(), base=doneView?everything.filter((i)=>inIssueScope(i,'고객지원')):scoped, s=issueStats(base);
+    /* 매장업무가 묻히지 않게: 기한 초과·오늘·7일 이내 건수를 버튼에 작게 */
+    const near=issueStats(everything.filter((i)=>inIssueScope(i,'매장업무'))), nearN=near.over+near.soon, nearEl=$('#iss-store-n');
+    nearEl.hidden=!nearN;
+    nearEl.textContent=nearN||'';
+    nearEl.title=nearN?`기한 초과·7일 이내 ${nearN}건`:'';
+    const elsewhere=$('#fu-else');
+    elsewhere.hidden=true; elsewhere.replaceChildren();
     for (const b of $$('#iss-scope button')) b.setAttribute('aria-pressed',String(b.dataset.scope===state.issuesScope));
     /* 2026-12-24 #503: 후속관리에서 뺀 개통 전 건 수 — 고객예약으로 가는 안내 한 줄 */
     const pre = $('#iss-preopen');
@@ -5262,7 +5270,7 @@
     }
     $$('#iss-filters .ln-filter').forEach((b) => {
       const key = b.dataset.issFilter;
-      b.hidden=ISSUE_CATEGORIES.includes(key) && state.issuesScope!=='전체' &&
+      b.hidden=ISSUE_CATEGORIES.includes(key) &&
         (state.issuesScope==='고객지원'||key==='고객예약');
       const on = key === (state.issuesFilter || '전체');
       b.classList.toggle('active', on);
@@ -5322,8 +5330,15 @@
       for (const el of [navRow,cal,mhead,ml,mempty,foot]) el.hidden=true;
       ml.replaceChildren();
       const digits=/^[\d().\s-]+$/.test(q) ? digitsOnly(q) : '';
-      const results=scoped.filter(i=>issuesQMatch(i) || (digits.length>=4 &&
+      const matched=everything.filter(i=>issuesQMatch(i) || (digits.length>=4 &&
         [i.customer,i.title,i.next_action,i.result_note].some(t=>String(t||'').replace(/(\d)[(). -]+(?=\d)/g,'$1').includes(digits))));
+      const results=matched.filter((i)=>inIssueScope(i));
+      /* 다른 메뉴에만 있는 결과는 건수와 함께 바로 넘어가는 버튼으로 알려 준다 */
+      elsewhere.innerHTML=['고객지원','매장업무'].map((name)=>{
+        const n=matched.filter((i)=>inIssueScope(i,name) && !inIssueScope(i)).length;
+        return n?`<button type="button" class="ln-btn" data-scope="${name}">${name}${doneView&&name==='고객지원'?' 진행':''} ${n}건 보기 ›</button>`:'';
+      }).join('');
+      elsewhere.hidden=!elsewhere.childElementCount;
       results.sort((a,b)=>Number(issueIsDone(a))-Number(issueIsDone(b)) ||
         (issueIsDone(a)?String(b.completed_at).localeCompare(String(a.completed_at)):(issueWhen(a)||'9999').localeCompare(issueWhen(b)||'9999')));
       const done=results.filter(issueIsDone).length;
@@ -5331,7 +5346,7 @@
       ul.innerHTML=results.map(issueItemHtml).join('');
       ul.hidden=!results.length;
       empty.hidden=!!results.length;
-      empty.textContent=state.issuesScope==='전체'?'일치하는 기록이 없어요. 이름이나 번호 뒷자리를 확인해 주세요.':'이 범위에 일치하는 기록이 없어요. 전체에서도 검색해 보세요.';
+      empty.textContent=elsewhere.hidden?'일치하는 기록이 없어요. 이름이나 번호 뒷자리를 확인해 주세요.':`${state.issuesScope}에는 없어요. 위 버튼을 눌러 보세요.`;
     } else if (doneView) {
       for (const el of [navRow,cal,mhead,ml,mempty]) el.hidden=true;
       ml.replaceChildren();
@@ -5625,7 +5640,7 @@
       }
       closeModal('#issue-form-modal');
       if (!state.issueFormId) {
-        if(!inIssueScope(payload)) state.issuesScope=payload.category==='고객예약'?'고객지원':'매장업무';
+        if(!inIssueScope(payload)) state.issuesScope=issueHomeScope(payload);
         state.issuesLate=false;state.issuesFilter='전체';state.issuesMonth='전체';
         state.issuesQ=$('#iss-q').value='';savedSearch=null;
         $('#iss-month-pick').value='';
@@ -5734,7 +5749,7 @@
       measure();
       wideIssues.addEventListener('change',()=>{ if (!view.hidden) syncPane(); });
       view.addEventListener('click', async (e) => {
-        const scope=e.target.closest('#iss-scope [data-scope]');
+        const scope=e.target.closest('#iss-scope [data-scope],#fu-else [data-scope]');
         if(scope) {
           state.issuesScope=scope.dataset.scope;
           if(ISSUE_CATEGORIES.includes(state.issuesFilter)) state.issuesFilter='전체';
@@ -5754,7 +5769,7 @@
           $('#iss-q').value='';
           if (!stat) { searchIssues(''); return; }
           savedSearch=null;
-          if(state.issuesScope===ISSUE_DONE_SCOPE) state.issuesScope='전체';
+          if(state.issuesScope===ISSUE_DONE_SCOPE) state.issuesScope='고객지원';
           $('#iss-options').setAttribute('aria-expanded','false');
           state.issuesQ='';
           selectedIssue='';
@@ -6681,7 +6696,17 @@
     if (path === '/issues' || path === '/issues/') {
       /* 2026-12-24 #503: 방문 예약은 개통 전 = 고객예약. 옛 링크(?filter=visits)는 고객예약으로 보낸다 */
       if (params.get('filter') === 'visits') { location.replace('#/c/' + encodeURIComponent('고객예약')); return; }
+      const fromTile = state.issuesFromTile; state.issuesFromTile = false;
       await loadIssues();
+      /* 링크가 가리키는 건이 있는 메뉴를 연다. 첫 화면 숫자(오늘 건수)가 매장업무뿐이면 매장업무로. */
+      const target = issueById(params.get('open'));
+      let scope = state.issuesScope;
+      if (target) scope = issueIsDone(target) && target.category==='고객예약' ? ISSUE_DONE_SCOPE : issueHomeScope(target);
+      else if (fromTile) {
+        const today = issueStore().list.filter((i) => !issueIsDone(i) && issueDaysLeft(i) === 0);
+        if (today.length && today.every((i) => issueHomeScope(i)==='매장업무')) scope = '매장업무';
+      }
+      if (scope !== state.issuesScope) { state.issuesScope = scope; selectedIssue = ''; renderIssues(); }
       /* 고객예약 '진행 중'의 개통 전 일정에서 누르면 그 건의 수정 창을 바로 연다 */
       const openId = params.get('open');
       if (openId && issueById(openId)) openIssueForm(openId);
@@ -6776,7 +6801,7 @@
     state.lines = null;
     state.linesDirty = true;
     state.issues = null;
-    state.issuesScope='전체';
+    state.issuesScope='고객지원';
     state.issuesDirty = true; refreshTileCounts(true);
     showScreen('#screen-login');
   }
@@ -6895,6 +6920,7 @@
       }
       if (nav === 'issues') {
         if (state.view === 'issues') { loadIssues(true); return; }
+        state.issuesFromTile = true;
         location.hash = '#/issues';
         if (location.hash === before) loadIssues();
         return;
@@ -7292,7 +7318,7 @@
     state.lineOpenId = null;
     state.lineFormId = null;
     state.issues = null;
-    state.issuesScope='전체';
+    state.issuesScope='고객지원';
     state.issuesDirty = true; refreshTileCounts(true);
     state.issueFormId = null;
     history.replaceState(null, '', location.pathname);
