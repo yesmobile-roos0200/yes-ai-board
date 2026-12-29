@@ -3638,9 +3638,19 @@ article.post.is-missing .post-meta,article.post.is-missing #btn-copy-link,articl
 #iss-scope,#iss-templates{background:#e9eef5;border-radius:10px;padding:3px}
 #iss-scope button,#iss-templates button{border:1px solid transparent;border-radius:8px;background:transparent;font:inherit;font-size:14px;font-weight:650;white-space:nowrap;color:#44566c;min-height:34px;padding:3px 12px;cursor:pointer}
 #iss-scope [aria-pressed=true],#iss-templates [aria-pressed=true]{background:#fff;color:#045e9e;box-shadow:0 1px 4px #17365d16;border-color:#ccdae8}
-#iss-store-n{display:inline-block;margin-left:4px;min-width:17px;padding:0 4px;border-radius:9px;background:#b4232a;color:#fff;font-size:11px;font-style:normal;font-weight:700;line-height:17px;text-align:center}
+#iss-store-n{display:inline-block;margin-left:4px;min-width:17px;padding:0 4px;border-radius:9px;background:#0067ad;color:#fff;font-size:11px;font-style:normal;font-weight:700;line-height:17px;text-align:center}
 #fu-else{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
-#iss-store-n[hidden],#fu-else[hidden]{display:none}
+#iss-store-n.is-hot{background:#bd2639}
+#iss-store-near{display:flex;align-items:center;gap:4px;width:100%;min-height:36px;margin:6px 0 0;padding:4px 10px;border:1px solid #cfe3f4;border-radius:9px;background:#eaf5ff;color:#44566c;font:inherit;font-size:13px;font-weight:600;text-align:left;white-space:nowrap;cursor:pointer}
+#iss-store-near b{color:#0067ad}
+#iss-store-near span{min-width:0;overflow:hidden;text-overflow:ellipsis;color:#01113c}
+#iss-store-near em{flex:none;font-style:normal}
+#iss-store-near i{flex:none;margin-left:auto;font-style:normal}
+#iss-store-near.is-hot{background:#fff1f2;border-color:#f3cbd0}
+#iss-store-near.is-hot b{color:#bd2639}
+#view-issues [data-store-near=soon] .ln-dday{color:#0067ad;background:#eaf5ff;border-color:#cfe3f4}
+#view-issues [data-store-near=hot] .ln-dday{color:#bd2639;background:#fff1f2;border-color:#f3cbd0}
+#iss-store-n[hidden],#fu-else[hidden],#iss-store-near[hidden]{display:none}
 #iss-viewtoggle button{height:36px;font-size:13px}
 #view-issues .iss-search-top{margin:0;padding:6px 0}
 #iss-options{min-height:40px}
