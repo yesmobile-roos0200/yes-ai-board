@@ -195,20 +195,20 @@
     if (!eligible(r) || !calc || !calc.term(r.개통일, r.약정기간, today)) {
       box.textContent = eligible(r) && ![12,24].includes(r.약정기간) ?
         '약정기간 확인 필요 · 기간이 비어 있거나 0개월이면 만료로 간주하지 않아요.' :
-        '테스트 모드 · 일반 무선 정상 약정과 계산 조건이 확인된 건만 추정합니다.';
+        '계산 제외 · 할부금과 위약금은 정상 상태의 SKT·KT·LG U+ 무선 약정만 추정해요.';
       return;
     }
     const plan = r.할인유형 === '선택약정';
     const input = (name,label,value,max=999999999,step=1) =>
       `<label>${label}<input type="number" name="${name}" value="${esc(value ?? '')}" min="0" max="${max}" step="${step}" placeholder="자동" inputmode="${step===1?'numeric':'decimal'}"></label>`;
-    box.innerHTML = `<div class="cb-head"><h3>약정 · 할부 계산</h3><span>테스트 모드 · 예상액</span></div>
+    box.innerHTML = `<div class="cb-head"><h3>지금 바꾸면 얼마?</h3><span>예상액 · 통신사 확인 필요</span></div>
+      <div data-output aria-live="polite"></div>
       <div class="cb-bar">
         <label>기준일 <input type="date" name="asOf" aria-label="계산 기준일" value="${esc(options.date)}"></label>
         <button type="button" data-jump="today">오늘</button>
         <button type="button" data-jump="first">반환율 감소일</button>
         <button type="button" data-jump="end">약정 만료</button>
       </div>
-      <div data-output aria-live="polite"></div>
       <details class="cb-edit"><summary>계산 조건 · 납부 회차 조정</summary>
         <p>가상으로 비교할 수 있어요. 창을 닫으면 초기화됩니다.</p>
         <div class="cb-inputs">
@@ -279,20 +279,26 @@
       const phase = c.left <= 0 ? '약정 만료' : c.used<=c.hold ?
         (isPlan?'누적 할인액 전액':'이통사 지원금 전액') + ' · '+first+'부터 반환율 감소' :
         '잔여 비율 '+(100*c.left/(c.days-c.hold)).toFixed(1)+'% 적용';
-      out.innerHTML = `<div class="cb-total"><span>잔여원금 + 반환금</span><b>${won(c.total)}</b></div>
-        <p>${p.type} ${p.months}개월 · ${phase}${isPlan?(options.method==='cycle'?' · 개통일 기준 추정':' · 달력 월 기준 추정'):''}</p>
-        <dl class="cu-grid">
+      const moreOpen = !!out.querySelector('.cb-more')?.open;   // 기준일을 바꿔도 펼친 상태 유지
+      const back = isPlan ? '선택약정 반환금' : '이통사 위약금';
+      out.innerHTML = `<div class="cb-total"><span>${date===today?'오늘':esc(date)} 기준 합계</span><b>${won(c.total)}</b></div>
+        <dl class="cb-key">
+          <div><dt>잔여 할부금</dt><dd>${won(a.balance)}</dd></div>
+          <div><dt>${back}${p.includeNetwork?' + 유통망':''}</dt><dd>${won(c.total-a.balance)}</dd></div>
+          <div><dt>약정 만료</dt><dd>${c.left>0?'D-'+num(c.left):'만료됨'}<small>${esc(c.end)}</small></dd></div>
+        </dl>
+        <p>${p.type} ${p.months}개월 · ${phase}</p>
+        ${!p.includeNetwork&&c.network?`<p>유통망 반환금 ${won(c.network)}은 합계에서 뺐어요.</p>`:''}
+        <details class="cb-more"${moreOpen?' open':''}><summary>납부 회차 · 사용일수 자세히</summary><dl class="cu-grid">
           ${field('사용일수',num(c.used)+'일')}
           ${field('잔여일수',num(Math.max(0,c.left))+'일')}
-          ${field('약정 만료일',c.end)}
-          ${field('잔여 할부원금',won(a.balance),'is-sum')}
           ${field('납부 / 전체',p.principal ? a.paid+' / '+p.count+'회' : '할부 없음')}
           ${field('월 납부액 (이자 포함)',won(a.remaining?a.payment:0))}
-          ${field(isPlan?'선택약정 반환금':'이통사 위약금',won(c.carrier+c.refund),'is-sum')}
+          ${field(back,won(c.carrier+c.refund),'is-sum')}
           ${field('유통망 반환금'+(p.includeNetwork?'':' (합계 제외)'),won(c.network))}
           ${field(isPlan?'선약 누적 할인액':'이통사 지원금',won(isPlan?c.accrued:p.carrier))}
         </dl>
-        <p>${p.principal?'연 '+p.rate+'% · '+a.remaining+'회 남음 · ':''}${optional('paid')!=null||(isPlan&&optional('accrued')!=null)?'직접 입력 반영':'자동 추정'} · 통신사 확인 필요</p>`;
+        <p>${p.principal?'연 '+p.rate+'% · '+a.remaining+'회 남음 · ':''}${optional('paid')!=null||(isPlan&&optional('accrued')!=null)?'직접 입력 반영':'자동 추정'}${isPlan?(options.method==='cycle'?' · 개통일 기준 추정':' · 달력 월 기준 추정'):''}</p></details>`;
       showSchedule();
     }
     function resetActual() { el('paid').value = ''; el('accrued').value = ''; }
@@ -328,7 +334,7 @@
     const host = opts.host, row = opts.row;
     const esc = opts.esc || ((s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
     let today = opts.today ? opts.today() : ymd(new Date());
-    const st = { tab: 'find', q: '', soon: false, month: BACKUP_DAY.slice(0, 7), mine: false, telco: '', vendor: '', openId: '' };
+    const st = { tab: 'find', q: '', soon: false, month: BACKUP_DAY.slice(0, 7), mine: false, telco: '', vendor: '', openId: '', more: false };
 
     const filters = {date:today,metric:'total',limit:'',include:false,method:'cycle'};
     const deposits = new Map(); // 탭 이동 시 유지하고 화면 초기화 시 폐기
@@ -344,7 +350,7 @@
     }
 
     function banner() {
-      return `<p class="cu-banner"><b>테스트 모드</b> 가짜 샘플 ${DATA.length}건 · 백업 기준일 ${esc(BACKUP_DAY)}(샘플) · 실제 고객 자료는 아직 연결 안 함</p>`;
+      return `<p class="cu-banner"><b>가짜 샘플 ${DATA.length}건</b>백업 기준 ${esc(BACKUP_DAY)} · 실자료 연결 전</p>`;
     }
 
     /* --- 고객 조회 --- */
@@ -367,7 +373,7 @@
         const whole = squash(st.q);
         list = list.filter((r) => rowMatches(r, tokens) || (tokens.length > 1 && rowMatches(r, [whole])));
       }
-      if (st.soon) list = list.filter((r) => { const c = contract(r, filters.date); return c.used>=0 && c.left >= 0 && c.left <= 60; });
+      if (st.soon) list = list.filter(isSoon);
       return list.sort((a, b) => (a.개통일 < b.개통일 ? 1 : a.개통일 > b.개통일 ? -1 : 0));
     }
     /* 검색칸은 한 번만 만들고 결과 부분만 다시 그린다.
@@ -380,9 +386,10 @@
             <span class="ln-search-ic" aria-hidden="true">⌕</span>
             <input type="search" id="cu-q" placeholder="이름 · 연락처 · 고객번호 · 모델 · 요금제" aria-label="고객 검색" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
           </label>
-          <button type="button" class="ln-filter" data-cu-soon aria-pressed="false">약정 만료 60일 안</button>
+          <button type="button" class="ln-filter" data-cu-soon aria-pressed="false">약정 만료 60일 안 <span class="ln-n" data-soon-n></span></button>
+          <button type="button" class="ln-filter cu-more" data-cu-more aria-expanded="false" aria-controls="cu-limits">금액 조건 <span aria-hidden="true">▾</span></button>
         </div>
-        <div class="cu-limits">
+        <div class="cu-limits" id="cu-limits">
           <label>기준일<input type="date" data-cf="date" value="${esc(filters.date)}"></label>
           <label>비교 항목<select data-cf="metric">${Object.entries(metrics).map(([k,v])=>`<option value="${k}" ${k===filters.metric?'selected':''}>${v}</option>`).join('')}</select></label>
           <label>금액 상한 (원)<input type="text" data-cf="limit" inputmode="numeric" placeholder="전체 금액" value="${esc(filters.limit)}" maxlength="15"></label>
@@ -395,11 +402,26 @@
       }
       const soon = host.querySelector('[data-cu-soon]');
       if (soon) { soon.classList.toggle('active', st.soon); soon.setAttribute('aria-pressed', String(st.soon)); }
+      paintMore();
       paintFind();
     }
+    /* 폰: 금액 조건은 접어 두고, 조건을 걸어 둔 채 접으면 버튼에 표시한다 (PC 는 늘 펼침 — customers.css) */
+    function paintMore() {
+      const btn = host.querySelector('[data-cu-more]'), panel = host.querySelector('#cu-limits');
+      if (!btn || !panel) return;
+      const used = !!filters.limit.trim() || filters.metric !== 'total' || filters.include || filters.method !== 'cycle' || filters.date !== today;
+      panel.classList.toggle('is-open', st.more);
+      btn.classList.toggle('active', used);
+      btn.setAttribute('aria-expanded', String(st.more));
+      btn.innerHTML = `금액 조건${used ? ' 적용 중' : ''} <span aria-hidden="true">${st.more ? '▴' : '▾'}</span>`;
+    }
+    const isSoon = (r) => { const c = contract(r, filters.date); return c.used >= 0 && c.left >= 0 && c.left <= 60; };
     function paintFind() {
       const box = host.querySelector('#cu-results');
       if (!box) return;
+      paintMore();
+      const soonN = host.querySelector('[data-soon-n]');
+      if (soonN) soonN.textContent = String(DATA.filter(isSoon).length);
       const limit = parseWon(filters.limit);
       if (!calc?.accruedByCycle) {
         box.textContent='계산기를 불러오지 못했어요. 새로고침해 주세요.';
@@ -438,10 +460,10 @@
           <td class="cu-go"><button type="button" class="ln-btn cu-open" data-cu-open="${esc(r.id)}">상세 <span aria-hidden="true">›</span></button></td>
         </tr>`;
       }).join('');
-      box.innerHTML = `<p class="cu-count">${list.length}건${st.q.trim() ? ` · '${esc(st.q.trim())}' 검색` : ''} · ${limited?'낮은 금액 순 · 계산 불가 건 제외':'최신 개통일 순'} · ${filters.include?'유통망 포함':'유통망 별도'} · 예상액</p>
+      box.innerHTML = `<p class="cu-count">${list.length}건${st.q.trim() ? ` · '${esc(st.q.trim())}' 검색` : ''} · ${limited?'낮은 금액 순 · 계산 불가 건 제외':'최신 개통일 순'} · 금액은 ${metricLabel} 예상액${filters.include?'(유통망 포함)':''}</p>
         ${list.length ? `<div class="cu-tablewrap"><table class="cu-table cu-find">
           <thead><tr><th>구분</th><th>고객명</th><th>연락처</th><th>통신사</th><th>단말(요금제)</th><th>개통일</th><th class="cu-price">${metricLabel}</th><th><span class="cu-vh">상세</span></th></tr></thead>
-          <tbody>${body}</tbody></table></div>` : '<p class="cu-empty">조건에 맞는 고객이 없어요. 검색어나 금액 한도를 바꿔 보세요.</p>'}`;
+          <tbody>${body}</tbody></table></div>` : '<p class="cu-empty">조건에 맞는 고객이 없어요. <br><button type="button" class="ln-btn" data-clear-find>조건 모두 지우기</button></p>'}`;
     }
 
     function field(k, v, cls) {
@@ -454,7 +476,16 @@
       if (!r) return;
       const m = money(r);
       const others = DATA.filter((x) => x.id !== r.id && (digits(x.연락처) === digits(r.연락처) || x.고객명 === r.고객명));
-      const sec = (title, items) => `<section class="cu-sec"><h3>${esc(title)}</h3><dl class="cu-grid">${items.join('')}</dl></section>`;
+      /* 빈 칸·0원은 줄을 차지하지 않게 이름만 모아 한 줄로 */
+      const blank = (v) => v == null || v === '' || v === 0 || v === '0원' || v === '0개월';
+      const grid = (items) => {
+        const none = items.filter(([, v, , keep]) => !keep && blank(v)).map(([k]) => k);
+        const show = items.filter(([, v, , keep]) => keep || !blank(v));
+        return `${show.length ? `<dl class="cu-grid">${show.map(([k, v, c]) => field(k, v, c)).join('')}</dl>` : ''}${none.length ? `<p class="cu-none">없음 · ${none.map(esc).join(', ')}</p>` : ''}`;
+      };
+      const sec = (title, items) => `<section class="cu-sec"><h3>${esc(title)}</h3>${grid(items)}</section>`;
+      const tel = digits(r.연락처);
+      const memo = [['상담메모', r.상담메모], ['판매메모', r.판매메모]].filter(([, v]) => v);
       const sheet = document.createElement('div');
       sheet.className = 'cu-modal';
       sheet.setAttribute('role', 'dialog');
@@ -462,31 +493,56 @@
       sheet.setAttribute('aria-label', r.고객명 + ' 상세');
       sheet.innerHTML = `<div class="cu-sheet">
         <div class="cu-sheet-head">
-          <div><span class="cu-test cu-test-in">테스트 모드 · 가짜 샘플</span><b class="cu-sheet-name">${esc(r.고객명)}</b> <span class="cu-sub">${esc(r.구분)} · ${esc(r.통신사)} · ${esc(r.개통일)} 개통</span></div>
+          <div><span class="cu-test cu-test-in">가짜 샘플</span><b class="cu-sheet-name">${esc(r.고객명)}</b>${r.상태 !== '정상' ? `<span class="cu-st is-${r.상태 === '취소' ? 'cancel' : 'back'}">${esc(r.상태)}</span>` : ''}
+            <span class="cu-sub">${esc(r.통신사)} · ${esc(r.모델명)} · ${esc(r.개통일)} 개통</span></div>
           <button type="button" class="cu-x" data-cu-close aria-label="닫기">✕</button>
         </div>
-        <section class="cu-calc"></section>
-        ${sec('기본', [field('고객명', r.고객명), field('휴대전화(연락처)', r.연락처), field('고객번호', r['고객번호']), field('가입유형', r.가입유형), field('거래처', r.거래처), field('판매자', r.판매자), field('상태', r.상태)])}
-        ${sec('개통·요금', [field('개통모델', `${r.모델명} (${r.개통모델})`), field('요금제', r.요금제), field('월정액', won(r.월정액)), field('변경요금제', r.변경요금제), field('결합유형', r.결합유형), field('휴대폰보험', r.휴대폰보험), field('부가서비스', r.부가서비스), field('복지할인', r.복지할인), field('청구할인카드', r.청구할인카드)])}
-        ${sec('할인·지원금', [field('출고가', won(r.출고가)), field('할인유형', r.할인유형), field('공시지원금', won(r.공시지원금)), field('추가공시지원', won(r.추가공시지원)), field('할부원금', won(r.할부원금)), field('할부개월', r.할부개월 + '개월'), field('월약정할인', won(r.월약정할인)), field('단말할부지원', won(r.단말할부지원)), field('현금지원', won(r.현금지원)), field('현금지원약속일', r.현금지원약속일)])}
-        ${sec('정산', [field('기본리베이트', won(r.기본리베이트)), field('추가정책', won(r.추가정책)), field('중고폰회수', won(r.중고폰회수)), field('차감정책', won(r.차감정책)), field('선납금', won(m.prepaid)), field('번호이동수수료', won(m.port)), field('고객에게받은돈', won(r.고객에게받은돈)), field('총수익', won(m.rebate)), field('고객지원', won(m.support)), field('순이익', won(m.net), 'is-sum')])}
-        ${sec('메모', [field('상담메모', r.상담메모, 'is-wide'), field('판매메모', r.판매메모, 'is-wide')])}
+        <div class="cu-contact">
+          <b>${esc(r.연락처 || '연락처 없음')}</b>
+          ${tel ? `<span class="cu-acts"><a class="ln-btn cu-call" href="tel:${tel}">전화</a><a class="ln-btn cu-call" href="sms:${tel}">문자</a><button type="button" class="ln-btn" data-cu-copy="${esc(r.연락처)}">번호 복사</button></span>` : ''}
+        </div>
+        ${memo.length ? `<div class="cu-memo">${memo.map(([k, v]) => `<p><b>${k}</b>${esc(v)}</p>`).join('')}</div>` : ''}
         ${others.length ? `<section class="cu-sec"><h3>같은 이름·번호 다른 기록 ${others.length}건</h3><ul class="cu-others">${others.map((o) =>
-          `<li><button type="button" class="cu-link" data-cu-open="${esc(o.id)}">${esc(o.고객명)} · ${esc(o.연락처)} · ${esc(o.통신사)} ${esc(o.모델명)} · ${esc(o.개통일)}</button></li>`).join('')}</ul></section>` : ''}
+          `<li><button type="button" class="cu-link" data-cu-open="${esc(o.id)}">${esc(o.고객명)} · ${esc(o.연락처)} · ${esc(o.통신사)} ${esc(o.모델명)} · ${esc(o.개통일)} ›</button></li>`).join('')}</ul></section>` : ''}
+        <section class="cu-calc"></section>
+        ${sec('개통·요금', [['개통모델', `${r.모델명} (${r.개통모델})`], ['가입유형', r.가입유형], ['요금제', r.요금제], ['월정액', won(r.월정액)], ['변경요금제', r.변경요금제], ['결합유형', r.결합유형], ['휴대폰보험', r.휴대폰보험], ['부가서비스', r.부가서비스], ['복지할인', r.복지할인], ['청구할인카드', r.청구할인카드]])}
+        ${sec('할인·지원금', [['할인유형', r.할인유형], ['출고가', won(r.출고가)], ['공시지원금', won(r.공시지원금)], ['추가공시지원', won(r.추가공시지원)], ['할부원금', won(r.할부원금)], ['할부개월', r.할부개월 + '개월'], ['월약정할인', won(r.월약정할인)], ['단말할부지원', won(r.단말할부지원)], ['현금지원', won(r.현금지원)], ['현금지원약속일', r.현금지원약속일]])}
+        ${sec('기본', [['고객번호', r['고객번호'], '', true], ['구분', r.구분], ['상태', r.상태], ['거래처', r.거래처], ['판매자', r.판매자]])}
+        <details class="cu-sec cu-private"><summary>정산 · 순이익 보기 <small>손님 앞에서는 접어 두세요</small></summary>
+          ${grid([['순이익', won(m.net), 'is-sum'], ['총수익', won(m.rebate)], ['고객지원', won(m.support)], ['기본리베이트', won(r.기본리베이트)], ['추가정책', won(r.추가정책)], ['중고폰회수', won(r.중고폰회수)], ['차감정책', won(r.차감정책)], ['선납금', won(m.prepaid)], ['번호이동수수료', won(m.port)], ['고객에게받은돈', won(r.고객에게받은돈)]])}
+        </details>
       </div>`;
       mountBalance(sheet.querySelector('.cu-calc'), r, opts.today ? opts.today() : ymd(new Date()), esc, field, st.tab==='find'?{...filters}:{...filters,date:today});
-      closeDetail();
+      closeDetail(true);
       document.body.appendChild(sheet);
+      /* 폰 뒤로가기 = 상세만 닫기 (게시판 밖으로 나가지 않게) */
+      if (!(history.state && history.state.yesCust)) {
+        try { history.pushState(Object.assign({}, history.state || {}, { yesCust: true }), ''); } catch (e) { /* 무시 */ }
+      }
       document.body.classList.add('cu-lock');
       st.openId = id;
       const x = sheet.querySelector('[data-cu-close]');
       if (x) x.focus();
     }
-    function closeDetail() {
+    function closeDetail(keepHistory) {
       const old = document.querySelector('.cu-modal');
       if (old) old.remove();
       document.body.classList.remove('cu-lock');
       st.openId = '';
+      if (old && !keepHistory && history.state && history.state.yesCust) history.back();
+    }
+    async function copyText(btn, text) {
+      let ok = false;
+      try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+        const t = document.createElement('textarea');
+        t.value = text; t.style.cssText = 'position:fixed;opacity:0';
+        btn.after(t); t.select();
+        try { ok = document.execCommand('copy'); } catch (e2) { /* 무시 */ }
+        t.remove();
+      }
+      const was = btn.dataset.label || (btn.dataset.label = btn.textContent);
+      btn.textContent = ok ? '복사됨 ✓' : '복사 안 됨';
+      setTimeout(() => { btn.textContent = was; }, 1500);
     }
 
     /* --- 판매수익 --- */
@@ -535,17 +591,18 @@
           <td>${esc(r.구분)}</td><td>${esc(r.통신사)}</td><td>${esc(r.거래처)}</td><td>${esc(r.모델명)}</td>
           <td class="cu-num">${num(m.rebate)}</td><td class="cu-num">${num(m.support)}</td><td class="cu-num">${num(m.vat)}</td>
           <td class="cu-num cu-net${m.net < 0 ? ' is-loss' : ''}">${num(m.net)}</td><td>${esc(r.판매자)}</td>
+          <td class="cu-msub">${esc(r.모델명)} · ${esc(r.통신사)} · ${esc(r.거래처)}${r.판매자 !== '본인' ? ` · <b>${esc(r.판매자)}</b>` : ''}<span>수익 ${num(m.rebate)} · 지원 ${num(m.support)} · 세액 ${num(m.vat)}</span></td>
         </tr>`;
       }).join('');
       host.innerHTML = `${banner()}${monthBar()}
-        <dl class="cu-sum">
+        <dl class="cu-sum cu-sum-sales">
           <div><dt>총 판매</dt><dd>${t.n}건</dd></div>
           <div><dt>총 리베이트</dt><dd>${num(t.rebate)}</dd></div>
           <div><dt>총 지원금</dt><dd>${num(t.support)}</dd></div>
           <div><dt>예상 세액</dt><dd>${num(t.vat)}</dd></div>
           <div class="is-net"><dt>순이익</dt><dd>${num(t.net)}</dd></div>
         </dl>
-        <p class="cu-count">${list.length}건${t.off ? ` · 취소·환수 ${t.off}건은 합계에서 뺌` : ''} · 현금지원·기타지원 메뉴는 2단계</p>
+        <p class="cu-count">${list.length}건${t.off ? ` · 취소·환수 ${t.off}건은 합계에서 뺌` : ''} · 현금·기타지원 메뉴 미포함</p>
         ${list.length ? `<div class="cu-tablewrap"><table class="cu-table cu-sales">
           <thead><tr><th>NO</th><th>개통일</th><th>고객명</th><th>상품</th><th>통신사</th><th>거래처</th><th>모델명</th><th>총수익</th><th>고객지원</th><th>예상 세액</th><th>순이익</th><th>판매자</th></tr></thead>
           <tbody>${body}</tbody></table></div>` : '<p class="cu-empty">이 달 샘플 판매가 없어요.</p>'}`;
@@ -577,13 +634,13 @@
       const body = groups.map(g=>{
         const t=g.t;
         return `<tr data-ledger="${esc(g.key)}">
-          <td class="cu-name"><b>${esc(g.vendor)}</b><span class="cu-sub">${esc(g.telco)} · ${t.n}건</span></td>
+          <td class="cu-name"><b>${esc(g.vendor)}</b><span class="cu-sub">${esc(g.telco)} · ${t.n}건</span><span class="cu-mform">리베이트 ${num(t.rebate)}${t.prepaid?` − 선납 ${num(t.prepaid)}`:''}${t.port?` − 번이 ${num(t.port)}`:''}</span></td>
           <td class="cu-num" data-label="리베이트">${num(t.rebate)}</td>
           <td class="cu-num" data-label="선납금 차감">${num(-t.prepaid||0)}</td>
           <td class="cu-num" data-label="번이 수수료">${num(-t.port||0)}</td>
           <td class="cu-num" data-label="월 GR ±">${input(g,'gr')}</td>
           <td class="cu-num cu-net" data-label="입금 예정" data-expected></td>
-          <td class="cu-num" data-label="실제 입금">${input(g,'received')}</td>
+          <td class="cu-num cu-recv" data-label="실제 입금">${input(g,'received')}<button type="button" class="ln-btn" data-fill title="입금 예정액을 그대로 넣기">예정대로</button></td>
           <td class="cu-num" data-label="차액" data-delta></td>
         </tr>`;
       }).join('');
@@ -597,9 +654,9 @@
           <td class="cu-num">${num(-all.port||0)}</td>
           ${['gr','expected','received','delta'].map(k=>`<td class="cu-num" data-sum="${k}"></td>`).join('')}
           </tr></tfoot></table></div>` : '<p class="cu-empty">이 달에 조건에 맞는 정상 판매가 없어요.</p>'}
-        <div class="cu-explain">입금 예정 = 리베이트 − 선납금 − 번이 수수료 + 월 GR(가정) · 판매수익의 고객지원·세액과 별도<br>
+        <details class="cu-explain"><summary>계산 방식</summary>입금 예정 = 리베이트 − 선납금 − 번이 수수료 + 월 GR(가정) · 판매수익의 고객지원·세액과 별도<br>
           차액 = 실제 입금 − 입금 예정 · 실제 입금과 차액 합계에는 입력한 건만 포함해요. 미입금은 0을 입력하세요.<br>
-          월 GR과 입금액은 월·판매자 범위·거래처·통신사별로 임시 보관해요. 새로고침하면 지워져요.</div>`;
+          월 GR과 입금액은 월·판매자 범위·거래처·통신사별로 임시 보관해요. 새로고침하면 지워져요.</details>`;
       if (groups.length) updateLedger();
     }
     function updateLedger() {
@@ -623,6 +680,7 @@
         const delta=result?.delta;
         d.dataset.state=!result?'bad':delta==null?'pending':delta<0?'bad':delta>0?'over':'match';
         d.textContent=!result?'숫자 확인':delta==null?'대기':diffText(delta);
+        row.querySelector('[data-fill]').hidden=Number.isNaN(gr)||expected<0||record.received.trim()!=='';   // 금액을 치기 시작하면 칸을 넓게
         if (!result) {invalid++;return;}
         if (delta===null) return;
         checked++;
@@ -632,7 +690,7 @@
       const sum=k=>((k==='gr'||k==='expected')?badGr:invalid||!checked)?'—':num(totals[k]);
       for (const k in totals) host.querySelector('[data-sum="'+k+'"]').textContent=sum(k);
       host.querySelector('.cu-recon').innerHTML=`<dl class="cu-sum">
-        <div><dt>입금 예정</dt><dd>${sum('expected')}</dd></div>
+        <div class="is-main"><dt>입금 예정</dt><dd>${sum('expected')}</dd></div>
         <div><dt>입금 입력 ${checked}/${groups.length}</dt><dd>${sum('received')}</dd></div>
         <div><dt>입력분 차액</dt><dd>${sum('delta')}</dd></div>
         <div><dt>부족 / 초과</dt><dd>${short}건 / ${over}건</dd></div>
@@ -693,6 +751,17 @@
       deposits.set(key,record);
       updateLedger();
     });
+    host.addEventListener('click', e=>{
+      if (e.target.closest('[data-cu-more]')) { st.more=!st.more; paintMore(); return; }
+      if (!e.target.closest('[data-fill]')) return;
+      const line=e.target.closest('[data-ledger]');
+      const g=settleGroups().find(x=>x.key===line.dataset.ledger);
+      const record=deposits.get(g.key) || {gr:'',received:''};
+      record.received=num(calc.settlement(g.t,parseWon(record.gr,true)??0).expected);
+      deposits.set(g.key,record);
+      line.querySelector('[data-deposit="received"]').value=record.received;
+      updateLedger();
+    });
     host.addEventListener('input', onQuery);
     host.addEventListener('compositionend', onQuery);
     host.addEventListener('search', onQuery);
@@ -727,8 +796,11 @@
       if (!m) return;
       const open = e.target.closest('.cu-modal [data-cu-open]');
       if (open) { renderDetail(open.dataset.cuOpen); return; }
+      const copy = e.target.closest('[data-cu-copy]');
+      if (copy) { copyText(copy, copy.dataset.cuCopy); return; }
       if (e.target.closest('[data-cu-close]') || e.target === m) closeDetail();
     });
+    if (window.addEventListener) window.addEventListener('popstate', () => { if (st.openId) closeDetail(true); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.openId) closeDetail(); });
 
     return {

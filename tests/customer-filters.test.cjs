@@ -61,3 +61,12 @@ test('입금 미입력과 0원, 범위 격리, 초과·부족 상쇄, 잘못된 
     change(key,key==='mine'?'0':'1');show();assert.match(host.innerHTML,/value="10,000"/);
   }
 });
+test('예정대로 버튼은 월 GR까지 반영한 입금 예정액을 넣고 일치로 표시',()=>{
+  const {host,show,fill,read}=fixture();
+  show();fill(0,'gr','-10,000');
+  const line={dataset:{ledger:host.innerHTML.match(/<tr data-ledger="([^"]+)"/)[1].replaceAll('&quot;','"')},querySelector:()=>({})};
+  host.dispatch('click',{closest:s=>s==='[data-fill]'?{}:s==='[data-ledger]'?line:null});
+  assert.equal(read(0,'delta'),'일치');
+  const expected=read(0,'expected');
+  show();assert.ok(host.innerHTML.includes('value="'+expected+'"'));
+});

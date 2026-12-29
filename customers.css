@@ -211,3 +211,101 @@ body.cu-lock{overflow:hidden}
  .cu-settle [data-sum=delta]:before{content:"입력분 차액"}
  .cu-sheet{height:fit-content}
 }
+
+/* 2026-12-29 쓰기 편하게 — 폰은 검색 결과·답부터, 표는 카드로. 계산식은 그대로 */
+.cu-more{display:none}
+.cu-empty .ln-btn{margin-top:10px}
+.cu-msub,.cu-mform{display:none}
+.cu-contact{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;padding:10px 12px;border:1px solid #dce4ef;border-radius:12px}
+.cu-contact>b{font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cu-acts{display:flex;gap:6px}
+.cu-acts .ln-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;font-size:14px;font-weight:700;text-decoration:none}
+@media(min-width:721px){.cu-acts .cu-call{display:none}}
+.cu-memo{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:#fffbea;border:1px solid #f1e2a8}
+.cu-memo p{margin:0;font-size:14.5px;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
+.cu-memo p+p{margin-top:6px}
+.cu-memo b{margin-right:8px;font-size:12.5px;color:#6b5200}
+.cu-none{margin:4px 0 0;font-size:12.5px;line-height:1.5;color:#5b6375;word-break:keep-all}
+.cu-link{min-height:40px}
+.cu-private summary{min-height:40px;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;font-weight:700;color:#01113c}
+.cu-private summary::before{content:"▸";color:#5b6375}
+.cu-private[open] summary::before{content:"▾"}
+.cu-private summary::-webkit-details-marker{display:none}
+.cu-private small{font-size:12px;font-weight:500;color:#5b6375}
+.cu-calc .cb-total{margin-top:10px}
+.cu-calc .cb-total b{font-size:24px}
+.cb-key{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 0}
+.cb-key div{padding:8px 10px;border:1px solid #dae2ec;border-radius:9px;background:#fff}
+.cb-key dt{font-size:12px;color:#475569;word-break:keep-all}
+.cb-key dd{margin:2px 0 0;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.cb-key small{display:block;font-size:12px;font-weight:500;color:#475569}
+.cu-recv{white-space:nowrap}
+.cu-recv input{display:inline-block;vertical-align:middle}
+.cu-recv .ln-btn{height:40px;margin-left:6px;vertical-align:middle}
+.cu-recv .ln-btn[hidden]{display:inline-flex;visibility:hidden}
+.cu-explain summary{cursor:pointer;font-weight:700;min-height:36px;display:list-item;padding-top:6px}
+@media(max-width:720px){
+  .cu-banner{font-size:12.5px;margin-bottom:8px}
+  .cu-count{word-break:keep-all}
+  .cu-more{display:inline-flex;align-items:center;gap:4px}
+  .cu-limits{display:none}
+  .cu-limits.is-open{display:grid}
+  .cu-tools .cu-search{flex-basis:100%}
+  .cu-tools .ln-sel{flex:1 1 0;max-width:none;height:44px;font-size:14px}
+  .cu-seg{flex:1 1 auto}
+  .cu-seg button{flex:1 1 0;height:42px;padding:0 8px}
+  /* 고객 카드 3줄: 이름·번호 / 단말·통신사 / 개통일·금액 */
+  .cu-find tbody tr{padding:12px 32px 12px 14px;gap:4px 10px}
+  .cu-find .cu-name b{font-size:16px}
+  .cu-find .cu-day{grid-column:1;grid-row:3}
+  .cu-find .cu-price{grid-column:2;grid-row:3;padding-top:0;text-align:right}
+  .cu-find .cu-price b{font-size:14.5px}
+  .cu-find .cu-price b:before{content:none}
+  /* 판매수익: 순이익 먼저, 나머지 4칸 한 줄 */
+  .cu-sum-sales{grid-template-columns:.7fr repeat(3,1fr);gap:6px}
+  .cu-sum-sales div{padding:8px 8px}
+  .cu-sum-sales dt{font-size:12px;white-space:nowrap}
+  .cu-sum-sales dd{font-size:14px}
+  .cu-sum-sales .is-net{order:-1;grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;padding:12px 14px}
+  .cu-sum-sales .is-net dt{font-size:14px;color:var(--ink)}
+  .cu-sum-sales .is-net dd{font-size:22px}
+  .cu-sales,.cu-sales tbody{display:block}
+  .cu-sales thead{display:none}
+  .cu-sales tbody tr{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:3px 6px;padding:11px 14px;border-bottom:1px solid #eef1f5}
+  .cu-sales tbody tr:last-child{border-bottom:0}
+  .cu-sales tbody td{display:none;padding:0;border:0}
+  .cu-sales tbody td.cu-day{display:block;font-size:13px;color:var(--ink-2);line-height:22px}
+  .cu-sales tbody td.cu-name{display:block;font-size:15.5px}
+  .cu-sales tbody td.cu-net{display:block;font-size:15.5px}
+  .cu-sales tbody td.cu-msub{display:block;grid-column:2/-1;font-size:13px;line-height:1.5;color:#3f4658;word-break:keep-all}
+  .cu-msub span{display:block;color:#5b6375;font-size:12.5px;font-variant-numeric:tabular-nums}
+  /* 거래처별정산: 거래처 + 입금 예정 / 식 한 줄 / 월 GR · 실제 입금 · 차액 */
+  .cu-recon .cu-sum{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .cu-recon .cu-sum div{padding:8px}
+  .cu-recon .cu-sum dt{font-size:11.5px;word-break:keep-all}
+  .cu-recon .cu-sum dd{font-size:13.5px}
+  .cu-recon .cu-sum div:last-child{grid-column:auto}
+  .cu-recon .cu-sum .is-main{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;padding:12px 14px}
+  .cu-recon .cu-sum .is-main dt{font-size:14px;color:var(--ink)}
+  .cu-recon .cu-sum .is-main dd{font-size:22px}
+  .cu-settle tbody tr{grid-template-columns:78px minmax(0,1fr) 92px;gap:6px 8px;align-items:end;padding:12px 14px}
+  .cu-settle tbody td{padding:0}
+  .cu-settle tbody td:first-child{grid-column:1/3;grid-row:1;align-self:start}
+  .cu-settle tbody td:nth-child(2),.cu-settle tbody td:nth-child(3),.cu-settle tbody td:nth-child(4){display:none}
+  .cu-settle tbody td[data-expected]{grid-column:3;grid-row:1;text-align:right;font-size:16px;align-self:start}
+  .cu-settle tbody td[data-delta]{min-height:44px;display:flex;flex-direction:column;justify-content:center;padding:2px 8px;border-radius:8px;font-size:13px;text-align:right}
+  .cu-settle .cu-mform{display:block;word-break:keep-all;margin-top:2px;font-size:12.5px;line-height:1.45;color:#5b6375;white-space:normal;font-variant-numeric:tabular-nums}
+  .cu-settle .cu-recv{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:3px 4px;align-items:center}
+  .cu-settle .cu-recv:before{grid-column:1/-1}
+  .cu-settle .cu-recv input{margin:0}
+  .cu-settle .cu-recv .ln-btn{margin:0;padding:0 7px;font-size:12.5px;height:44px}
+  .cu-settle .cu-recv .ln-btn[hidden]{display:none}
+  .cu-settle tbody input{height:44px;padding:0 6px}
+  .cu-contact>b{font-size:20px}
+  .cu-acts{width:100%}
+  .cu-acts .ln-btn{flex:1 1 0;min-height:46px;font-size:15px;padding:0 6px}
+  .cu-sheet-head{position:sticky;top:0;z-index:3;background:#fff;margin:-12px -14px 8px;padding:12px 14px 8px;border-bottom:1px solid #eef1f5}
+  .cu-sheet-head .cu-sub{display:block;margin-top:2px;font-size:13px}
+  .cb-key div{padding:8px}
+  .cb-key dd{font-size:14.5px}
+}
