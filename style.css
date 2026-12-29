@@ -3629,8 +3629,7 @@ article.post.is-missing .post-meta,article.post.is-missing #btn-copy-link,articl
 #view-issues .iss-summary{margin-bottom:8px}
 #view-issues .ln-sum-head{padding:7px 10px;gap:8px}
 #view-issues .ln-sum-title{white-space:nowrap}
-#view-issues #iss-hist-link{font-weight:600;color:#48617f;font-size:13px;white-space:nowrap;margin-left:auto}
-#view-issues #btn-issue-new{margin:0;min-height:34px;white-space:nowrap}
+#view-issues #btn-issue-new{margin:0 0 0 auto;min-height:34px;white-space:nowrap}
 #view-issues .fu-stats{grid-template-columns:repeat(4,minmax(0,1fr));padding:6px;gap:5px}
 #view-issues .fu-stats button{display:flex;gap:7px;align-items:center;justify-content:center;min-height:45px;padding:5px 0;font-size:14px}
 #view-issues .fu-stats b{font-size:19px}
@@ -3670,7 +3669,6 @@ article.post.is-missing .post-meta,article.post.is-missing #btn-copy-link,articl
 }
 @media(max-width:600px){
  #iss-templates button{font-size:13px}
- #view-issues #iss-hist-link{font-size:12px}
  #rc-conditions .rc-line{gap:4px}
 }
 @media(max-width:370px){
