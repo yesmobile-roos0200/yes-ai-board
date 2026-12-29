@@ -3639,6 +3639,9 @@ article.post.is-missing .post-meta,article.post.is-missing #btn-copy-link,articl
 #iss-scope,#iss-templates{background:#e9eef5;border-radius:10px;padding:3px}
 #iss-scope button,#iss-templates button{border:1px solid transparent;border-radius:8px;background:transparent;font:inherit;font-size:14px;font-weight:650;white-space:nowrap;color:#44566c;min-height:34px;padding:3px 12px;cursor:pointer}
 #iss-scope [aria-pressed=true],#iss-templates [aria-pressed=true]{background:#fff;color:#045e9e;box-shadow:0 1px 4px #17365d16;border-color:#ccdae8}
+#iss-store-n{display:inline-block;margin-left:4px;min-width:17px;padding:0 4px;border-radius:9px;background:#b4232a;color:#fff;font-size:11px;font-style:normal;font-weight:700;line-height:17px;text-align:center}
+#fu-else{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+#iss-store-n[hidden],#fu-else[hidden]{display:none}
 #iss-viewtoggle button{height:36px;font-size:13px}
 #view-issues .iss-search-top{margin:0;padding:6px 0}
 #iss-options{min-height:40px}
