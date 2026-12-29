@@ -18,6 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest?v=20261215-6">
 <meta name="apple-mobile-web-app-title" content="YES CORE">
 <link rel="stylesheet" href="style.css?v=20261229-11">
+<link rel="stylesheet" href="customers.css?v=20261229-1">
 <!-- 2026-12-19 최적화: 스크립트 CDN·게시판 DB 서버와 미리 연결해 둔다 (월간 스크립트는 월간 열 때만 받음) -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://mveldownctofvhwcgnzz.supabase.co" crossorigin>
@@ -147,6 +148,9 @@
         </div>
         <button type="button" class="btn btn-primary btn-sm sub-add" id="btn-line-new">+ 등록</button>
       </div>
+
+      <!-- 고객관리(#/customers) 2026-12-29 #634: 그리드 아래 한 줄에 고객 조회 · 판매수익 · 거래처별정산 (customers.js 가 그린다) -->
+      <div class="pp-navrow sub-row cu-row" id="nav-cust-row" hidden></div>
 
       <!-- 2026-12-07: 그리드 말머리 화면(#/c/{말머리})의 소제목 탭 줄 — 설정이 있는 말머리에만 나온다 -->
       <div class="pp-navrow sub-row" id="nav-subcat-row" hidden>
@@ -323,6 +327,11 @@
         <div class="ln-empty" id="arch-history-empty" hidden>조건에 맞는 매장업무 완료가 없어요.</div>
         <p class="ln-foot" id="arch-history-foot"></p>
       </div>
+    </div>
+
+    <!-- 고객관리 (#/customers) — 2026-12-29 #634 테스트 모드 (가짜 샘플만, DB 연결 없음) -->
+    <div id="view-customers" hidden>
+      <div class="cu-body" id="cust-body"></div>
     </div>
 
     <!-- 회선 관리 (#/lines) — 2026-11-28 러버블 yescom-game-hq /lines 통합 (lines·line_addons) -->
@@ -927,7 +936,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="yes-motion.js?v=20261229-11"></script>
 <script src="reservations.js?v=20261229-11"></script>
-<script src="app.js?v=20261229-13"></script>
+<script src="customers.js?v=20261229-1"></script>
+<script src="app.js?v=20261229-14"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')

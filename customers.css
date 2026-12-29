@@ -1,0 +1,108 @@
+/* 고객관리 (#/customers) — 2026-12-29 #634 테스트 모드. 흰 카드 · 회색 선 · 검정 숫자 (월간 카드 기준과 같은 톤) */
+.cu-row{display:flex;align-items:center;gap:10px}
+.cu-row .cu-tabs{flex:1 1 auto;min-width:0}
+.cu-test{flex:none;font-size:12px;font-weight:700;color:#b45309;border:1px solid #f3c58f;background:#fff;border-radius:999px;padding:2px 10px;white-space:nowrap}
+
+.cu-body{padding:4px 0 28px}
+.cu-banner{margin:0 0 10px;font-size:13px;color:var(--muted)}
+.cu-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
+.cu-search{display:flex;align-items:center;gap:8px;flex:1 1 320px;min-width:0;height:48px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:#fff;transition:border-color .12s,box-shadow .12s}
+.cu-search:focus-within{border-color:#a6d0eb;box-shadow:0 0 0 3px rgba(0,123,199,.14)}
+.cu-search .ln-search-ic{flex:none;font-size:17px;color:#8d94a6;line-height:1}
+.cu-search input{flex:1 1 auto;min-width:0;height:44px;border:0;background:none;padding:0;font-family:inherit;font-size:16px;color:var(--ink);outline:none}
+.cu-tools .ln-filter{height:44px}
+.cu-tools .ln-sel{height:40px;padding:0 6px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#454b5c;font-family:inherit;font-size:13.5px;font-weight:700;cursor:pointer;max-width:150px}
+.cu-count{margin:0 0 8px;font-size:13px;color:var(--ink-2)}
+.cu-empty{margin:24px 0;text-align:center;color:var(--muted)}
+
+.cu-tablewrap{background:#fff;border:1px solid #e4e8ed;border-radius:12px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.cu-table{width:100%;border-collapse:collapse;font-size:14px}
+.cu-table th{position:sticky;top:0;background:#f7f8fb;color:var(--ink-2);font-weight:600;font-size:12.5px;text-align:left;padding:9px 10px;border-bottom:1px solid #e4e8ed;white-space:nowrap}
+.cu-table td{padding:9px 10px;border-bottom:1px solid #eef1f5;vertical-align:middle;color:var(--ink)}
+.cu-table tbody tr:last-child td{border-bottom:0}
+.cu-table tbody tr[data-cu-open]{cursor:pointer}
+.cu-table tbody tr[data-cu-open]:hover td{background:#f5f9fd}
+.cu-table tbody tr:focus-visible{outline:2px solid #0086db;outline-offset:-2px}
+.cu-table tfoot td{position:sticky;bottom:0;background:#f7f8fb;font-weight:700;border-top:1px solid #e4e8ed;padding:9px 10px}
+.cu-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cu-table th:nth-child(n+8){text-align:right}
+.cu-settle th:nth-child(n+3){text-align:right}
+.cu-net{font-weight:700}
+.cu-net.is-loss{color:#E5484D}
+.cu-settle .cu-name{white-space:nowrap}
+.cu-sub{display:block;font-size:12px;color:var(--muted);line-height:1.35}
+.cu-name b{font-weight:700}
+.cu-tel,.cu-day,.cu-no{white-space:nowrap;font-variant-numeric:tabular-nums}
+.cu-k{white-space:nowrap;color:var(--ink-2)}
+.cu-go{text-align:right}
+.cu-dd{display:block;font-size:12px;font-weight:700;color:#c2410c}
+.cu-st{display:inline-block;margin-left:6px;font-size:11.5px;font-weight:700;border-radius:999px;padding:0 7px;line-height:18px;vertical-align:1px}
+.cu-st.is-cancel{color:#b91c1c;border:1px solid #f3b4b4}
+.cu-st.is-back{color:#92400e;border:1px solid #f1cf9b}
+.cu-table tr.is-off td{color:var(--muted)}
+
+.cu-month{display:flex;align-items:center;gap:6px}
+.cu-month b{font-size:16px;min-width:96px;text-align:center}
+.cu-mbtn{width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:22px;line-height:1;color:var(--ink);cursor:pointer}
+.cu-mbtn:hover{border-color:#c9d3e8;color:#007bc7}
+.cu-seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.cu-seg button{border:0;background:#fff;padding:0 14px;height:40px;font-size:14px;color:var(--ink-2);cursor:pointer}
+.cu-seg button.on{background:#01113c;color:#fff;font-weight:700}
+
+.cu-sum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 10px}
+.cu-sum div{background:#fff;border:1px solid #e4e8ed;border-radius:12px;padding:10px 12px;margin:0}
+.cu-sum dt{font-size:12.5px;color:var(--muted)}
+.cu-sum dd{margin:2px 0 0;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;color:#111}
+.cu-sum .is-net dd{color:#15803d}
+
+/* 상세 — 화면 가운데 시트(폰은 아래에서 올라오는 전체 시트) */
+body.cu-lock{overflow:hidden}
+.cu-modal{position:fixed;inset:0;z-index:80;background:rgba(17,24,39,.45);display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto}
+.cu-sheet{width:100%;max-width:860px;background:#fff;border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,.18);padding:16px 18px 22px}
+.cu-sheet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0 0 10px}
+.cu-sheet-name{font-size:19px}
+.cu-sheet-head .cu-sub{display:inline}
+.cu-x{flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:16px;cursor:pointer}
+.cu-sec,.cu-calc{margin:12px 0 0;border-top:1px solid #eef1f5;padding-top:10px}
+.cu-sec h3,.cu-calc h3{margin:0 0 6px;font-size:14px;color:#01113c}
+.cu-note{font-weight:400;font-size:12px;color:var(--muted);margin-left:4px}
+.cu-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 14px;margin:0}
+.cu-f{margin:0;padding:4px 0;min-width:0}
+.cu-f dt{font-size:12px;color:var(--muted)}
+.cu-f dd{margin:0;font-size:14.5px;font-variant-numeric:tabular-nums;word-break:break-word}
+.cu-f.is-wide{grid-column:1/-1}
+.cu-f.is-sum dd{font-weight:700}
+.cu-f.is-soon dd{color:#c2410c;font-weight:700}
+.cu-calc{background:#f8fafc;border:1px solid #e4e8ed;border-radius:12px;padding:10px 12px}
+.cu-others{margin:0;padding:0;list-style:none}
+.cu-link{border:0;background:none;padding:6px 0;color:#007bc7;font-size:14px;text-align:left;cursor:pointer}
+
+@media (max-width:720px){
+  .cu-sum{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cu-sum .is-net{grid-column:1/-1}
+  .cu-row{flex-wrap:nowrap}
+  .cu-test{font-size:11px;padding:1px 8px}
+  /* 고객 조회 표 → 한 줄 카드 (가로 스크롤 없이) */
+  .cu-find thead{display:none}
+  .cu-find tbody tr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 12px;border-bottom:1px solid #eef1f5}
+  .cu-find tbody tr:last-child{border-bottom:0}
+  .cu-find td{padding:0;border:0}
+  .cu-find .cu-k,.cu-find .cu-go{display:none}
+  .cu-find .cu-name{grid-column:1}
+  .cu-find .cu-tel{grid-column:2;grid-row:1;text-align:right}
+  .cu-find td:nth-child(4){grid-column:2;grid-row:2;text-align:right;font-size:12.5px;color:var(--ink-2)}
+  .cu-find .cu-dev{grid-column:1;grid-row:2}
+  .cu-find .cu-day{grid-column:1/-1;font-size:12.5px;color:var(--ink-2)}
+  .cu-find .cu-dd{display:inline;margin-left:6px}
+  .cu-sales,.cu-settle{font-size:13px}
+  .cu-sales td:first-child,.cu-sales th:first-child,.cu-settle td:first-child,.cu-settle th:first-child{position:sticky;left:0;background:#fff;z-index:1}
+  .cu-sales th:first-child,.cu-settle th:first-child{background:#f7f8fb;z-index:2}
+  .cu-settle tfoot td:first-child{background:#f7f8fb}
+  .cu-modal{padding:0;align-items:stretch}
+  .cu-sheet{border-radius:0;min-height:100%;max-width:none;padding:12px 14px 28px}
+  .cu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:720px){
+  .cu-find .cu-name .cu-sub,.cu-find .cu-dev .cu-sub{display:inline;margin-left:6px}
+  .cu-find .cu-dev{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+}

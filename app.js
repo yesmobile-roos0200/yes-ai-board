@@ -1269,6 +1269,7 @@
     }
     if (state.view === 'archive') return '자료실';
     if (state.view === 'lines') return '회선';
+    if (state.view === 'customers') return '고객관리';
     if (state.view === 'issues') return '후속관리';
     if (state.view === 'monthly') return '월간';
     if (state.view === 'org') return '조직도';
@@ -1309,7 +1310,7 @@
     /* 2026-12-06: 전체 글 목록에서도 네이버식 탭 줄을 펼쳐 둔다(말머리 탭이 바로 보이게)
        2026-12-07: 월간도 상단 기본틀(5×2 그리드 + 소제목 탭)을 펼쳐 둔다 */
     setNav(state.view === 'dashboard' || state.view === 'list' || state.view === 'monthly' ||
-      state.view === 'archive' || state.view === 'lines' || state.view === 'issues');
+      state.view === 'archive' || state.view === 'lines' || state.view === 'issues' || state.view === 'customers');
   }
 
   /* 월간 화면 전용 상단 바 조각 — 연월 선택기(`‹ 2026-12 ›`) 자리만 보이거나 숨긴다.
@@ -1345,6 +1346,9 @@
     $('#view-archive').hidden = v !== 'archive';
     const linesView = $('#view-lines');
     if (linesView) linesView.hidden = v !== 'lines';
+    const custView = $('#view-customers');
+    if (custView) custView.hidden = v !== 'customers';
+    if (v !== 'customers' && cust) cust.close();
     const issView = $('#view-issues');
     if (issView) issView.hidden = v !== 'issues';
     const monView = $('#view-monthly');
@@ -1458,6 +1462,8 @@
     calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3.2v3.6M16 3.2v3.6"/><path d="m9 14 2 2 4-4"/>',
     chart: '<path d="M3 3v17h18M7 16v-5m5 5V5m5 11V8" stroke-width="2.1"/>',
     briefcase: '<rect x="3" y="7.5" width="18" height="12" rx="2"/><path d="M8.5 7.5V5.5h7v2M3 12.5h18"/>',
+    /* 2026-12-29 고객관리 — 사람 둘(고객 명부) */
+    users: '<circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5a6.2 6.2 0 0 1 12.4 0"/><path d="M15.6 4.9a3.3 3.3 0 0 1 0 6.3M17.6 13.6a6 6 0 0 1 3.6 5.9"/>',
     user: '<circle cx="9" cy="7.5" r="3.6"/><path d="M2 20a7 7 0 0 1 9-6.7"/><circle cx="17.3" cy="16.3" r="5.1"/><path d="M17.3 13.6v3l1.8 1"/>',
     receipt: '<rect x="4" y="4.5" width="16" height="17" rx="2.5"/><rect x="8" y="2" width="8" height="5" rx="1.6" fill="white"/><path d="m8 13 3 3 5-5"/>',
     doc: '<path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4M9.5 12h5M9.5 15.5h5"/>',
@@ -1474,7 +1480,8 @@
        윗줄 `자료실 · 회선 · 고객예약 · 후속관리 · 월간` / 아랫줄 `업무 · 뉴스 · 일일보고 · 블로그 · 리포트`. */
   const PP_GRID = [
     { key: 'archive', label: '자료실', icon: 'archive' },
-    { key: 'lines', label: '회선', icon: 'signal' },
+    /* 2026-12-29 종훈 님: 회선은 홈 탭 줄(전체·방문·최근·결정 옆)로 옮기고, 비는 자리에 `고객관리`(제로노트 백업 조회 — 지금은 테스트 모드) */
+    { key: 'customers', label: '고객관리', icon: 'users' },
     { key: '고객예약', label: '고객예약', icon: 'user' },
     { key: 'issues', label: '후속관리', icon: 'calendar' },
     { key: 'monthly', label: '월간', icon: 'chart' },
@@ -1497,19 +1504,22 @@
     { key: 'all', label: '전체' },
     { key: 'visit', label: '방문' },
     { key: 'new', label: '최근' },
-    { key: 'decide', label: '결정' }
+    { key: 'decide', label: '결정' },
+    /* 2026-12-29 종훈 님: 그리드에서 뺀 `회선`을 홈 탭 옆에 — 글 거르기가 아니라 회선 화면(#/lines)을 연다 */
+    { key: 'lines', label: '회선', go: true }
   ];
-  const HOME_TABS = PP_TABS.map((t) => t.key);
+  const HOME_TABS = PP_TABS.filter((t) => !t.go).map((t) => t.key);
   const HOME_ROW_MAX = 60;   /* 결정 요청 본문 미리보기 상한 */
 
   /* 그리드 타일의 지금 자리 — `전체 글` 타일은 없어졌고, 목록의 `전체` 탭이 그 자리를 알린다 */
   function ppOn(key) {
-    if (key === 'archive' || key === 'lines' || key === 'issues' || key === 'monthly') return state.view === key;
+    if (key === 'archive' || key === 'lines' || key === 'issues' || key === 'monthly' || key === 'customers') return state.view === key;
     return state.view === 'list' && state.category === key;
   }
 
   /* 5탭 중 지금 자리 — 홈에서는 홈 탭, 목록(#/list)에서는 기존 상태·정렬과 맞춘다. */
   function ppTabOn(key) {
+    if (key === 'lines') return state.view === 'lines';
     if (state.view === 'dashboard') return (HOME_TABS.includes(state.homeTab) ? state.homeTab : 'all') === key;
     if (state.view === 'list') {
       if (key === 'decide') return state.listFilter === '결정필요' && state.listSort !== 'new';
@@ -1758,17 +1768,18 @@
     const linesOn = state.view === 'lines';
     const issOn = state.view === 'issues';
     const monOn = state.view === 'monthly';
+    const custOn = state.view === 'customers';
     /* 2026-12-07 (2) 종훈 님 지시: 자료실·회선·일정도 월간과 같은 상단 기본틀을 쓴다 —
        그리드를 그대로 두고, 그 아래 소제목 줄에 그 화면의 탭·필터를 놓는다. */
     const ppList = state.view === 'dashboard' || state.view === 'list';
-    const pp = ppList || monOn || archOn || linesOn || issOn;
+    const pp = ppList || monOn || archOn || linesOn || issOn || custOn;
     /* 2026-12-07: 모든 화면이 같은 상단 기본틀(5×2 그리드)을 쓰고, 그 아래 줄에 화면별 소제목·필터를 놓는다.
        대시보드·전체 글 = 3탭(전체·결정필요·최근활동) / 월간 = 종합·중고·손익·+입력·관리 /
        자료실·회선·일정 = 그 화면의 탭·필터. 옛 칩 메뉴판(#tabs-main·#tabs-cats)은 이제 쓰지 않는다. */
     const nav = $('#tabs');
     if (nav) {
       nav.classList.toggle('is-pp', pp);
-      nav.classList.toggle('has-subrow', archOn || linesOn || issOn);
+      nav.classList.toggle('has-subrow', archOn || linesOn || issOn || custOn);
     }
     const gridEl = $('#nav-grid');
     const tabEl = $('#pp-tabs');
@@ -1783,11 +1794,13 @@
     if (aRow) aRow.hidden = !archOn;
     const lRow = $('#nav-lines-row');
     if (lRow) lRow.hidden = !linesOn;
+    const cRow = $('#nav-cust-row');
+    if (cRow) cRow.hidden = !custOn;
     /* 2026-12-18: `+ 후속관리`는 그리드 아래 줄에서 요약 카드 머리로 옮겼다(PC에서 혼자 떠 보이던 것) —
        그래서 여기서 숨길 줄이 없다. */
     /* 2026-12-07: 그리드 말머리 화면(#/c/{말머리})의 소제목 탭 줄 — 설정이 있는 말머리에만 나온다 */
     const subDefs = (state.view === 'list' && state.category !== ALL && !(state.category==='고객예약' && !classic && window.createReservations)) ? subTabDefs(state.category) : null;
-    if (nav) nav.classList.toggle('has-subrow', archOn || linesOn || issOn || !!subDefs);
+    if (nav) nav.classList.toggle('has-subrow', archOn || linesOn || issOn || custOn || !!subDefs);
     const sRow = $('#nav-subcat-row');
     if (sRow) sRow.hidden = !subDefs;
     if (subDefs) renderSubcatRow(subDefs);
@@ -1800,6 +1813,7 @@
       { key: 'all', label: '전체 글', on: listOn },
       { key: 'archive', label: '자료실', on: archOn },
       { key: 'lines', label: '회선', on: linesOn },
+      { key: 'customers', label: '고객관리', on: custOn },
       { key: 'issues', label: '후속관리', on: issOn },
       { key: 'monthly', label: '월간', on: monOn }
     ].map((d) => `<button type="button" class="chip chip-main${d.on ? ' on' : ''}" data-nav="${d.key}" aria-pressed="${d.on}">${d.label}</button>`);
@@ -3587,6 +3601,18 @@
     if (!error) return '알 수 없는 오류';
     if (error.code === '42501' || error.code === 'PGRST301') return '회선 데이터에 접근할 권한이 없습니다. (Supabase RLS)';
     return error.message || String(error);
+  }
+
+  /* ---------- 고객관리 (#/customers) — 2026-12-29 #634 테스트 모드 ----------
+     화면·계산은 customers.js 가 맡는다. DB·드라이브 연결 없음(가짜 샘플만). */
+  var cust = null;
+  function loadCustomers(tab) {
+    showView('customers');
+    if (!cust && window.createCustomers) {
+      cust = window.createCustomers({ host: $('#cust-body'), row: $('#nav-cust-row'), esc, today: todayKstYmd });
+    }
+    if (cust) cust.show(tab || '');
+    else $('#cust-body').innerHTML = '<p class="cu-empty">고객관리 화면을 불러오지 못했어요. 새로고침해 주세요.</p>';
   }
 
   async function loadLines(force) {
@@ -6664,6 +6690,12 @@
       return;
     }
 
+    /* #/customers = 고객관리 (2026-12-29 #634) — 지금은 테스트 모드: customers.js 의 가짜 샘플만 보여 준다 */
+    if (path === '/customers' || path === '/customers/') {
+      loadCustomers(params.get('tab'));
+      return;
+    }
+
     /* #/lines = 회선 관리 — 러버블 yescom-game-hq /lines 의 lines·line_addons 를 그대로 쓴다 */
     if (path === '/lines' || path === '/lines/') {
       await loadLines();
@@ -6892,6 +6924,12 @@
         if (state.view === 'lines') { loadLines(true); return; }
         location.hash = '#/lines';
         if (location.hash === before) loadLines();
+        return;
+      }
+      if (nav === 'customers') {
+        if (cust) cust.reset();
+        if (location.hash !== '#/customers') { location.hash = '#/customers'; return; }
+        loadCustomers();
         return;
       }
       if (nav === 'issues') {
