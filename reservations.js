@@ -1,19 +1,21 @@
 // Customer reservations. Board posts and comments remain the source documents.
 window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, today, day, local, iso, ledger, toast, toastUndo, preOpen, buildVisitItems, postContact, issueContact, onSchedule}) {
   const $ = s => root.querySelector(s);
-  const stages=['상담중','견적안내','재연락','방문확정','입고대기','판매완료','보류','장기보류','종료'];
+  const stages=['상담중','견적안내','재연락','방문확정','입고대기','판매완료','보류','장기보류','진행보류','종료'];
   const table='board_reservations';
   const drafts=new Map(); // 상담별로 현재 화면에서만 임시 보관
   const wide=matchMedia('(min-width:960px)');
-  let rows=[], pre=[], sample=[], loadedAt='', selected='', mode='진행 중', query='', stage='', month=today().slice(0,7), request=0, saving=false;
+  let rows=[], pre=[], sample=[], loadedAt='', selected='', mode='진행중', query='', stage='', month=today().slice(0,7), request=0, saving=false;
   // 사용자에게는 '개통 완료'·'상담중'·'처리 끝'으로 보여 주고 DB 값(stage '판매완료'·'보류'·'종료')은 그대로 둔다 — 기존 기록·전환율 유지.
-  const label=s=>s==='판매완료'?'개통 완료':s==='보류'?'상담중':s==='장기보류'?'조건대기':s==='종료'?'처리 끝':s;
+  const label=s=>s==='판매완료'?'개통 완료':s==='보류'?'상담중':s==='장기보류'?'조건대기':s==='진행보류'?'보류':s==='종료'?'처리 끝':s;
+  // 2026-12-29 종훈 '개통완료 옆에 보류': DB '보류'는 이미 상담중이라 새 값 '진행보류'를 쓴다. 조건대기처럼 진행중에서 빠지고, 직접 정한 재연락 날짜만 알린다.
+  const parked=r=>r.stage==='장기보류'||r.stage==='진행보류';
   const modeName={'판매':'개통','상담 모수':'상담','전환':'개통 완료','오늘 추천':'추천'};
   const money=n=>n==null?'금액 미입력':Number(n).toLocaleString('ko-KR')+'원';
   const date=s=>s?String(s).slice(5).replace('-','/'):'';
   const days=s=>s?Math.round((Date.parse(today())-Date.parse(s))/86400000):0;
   const link=(url,label)=>`<a href="${e(url)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
-  const open=r=>r.stage && !['판매완료','종료','장기보류'].includes(r.stage);
+  const open=r=>r.stage && !['판매완료','종료','장기보류','진행보류'].includes(r.stage);
   const quote=r=>r.quoted || r.price!=null || r.terms || r.post?.category==='견적서'||/견적/.test(r.post?.title||'')||r.hasSheet;
   const visit=r=>r.visit?.ymd===today();
   const upcoming=r=>r.visit?.ymd>today();
@@ -28,11 +30,11 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
   // 기존 보류는 상담중이다. 게시글 자체의 완료 표시는 개통 실적으로 간주하지 않는다.
   const legacy=r=>!r.report&&!r.stage&&r.post?.status==='완료';
   const inbox=r=>!r.report&&!r.stage&&!legacy(r);
-  // 2026-12-24 #504: 아직 상태를 안 정한 새 건은 '대기'. 개통 완료 전(대기·상담중·상담·견적 등)은 '진행 중' 탭에 계속 남는다.
+  // 2026-12-24 #504: 아직 상태를 안 정한 새 건은 '대기'. 개통 완료 전(대기·상담중·상담·견적 등)은 '진행중' 탭에 계속 남는다.
   const badge=r=>legacy(r)?'기존 완료':label(r.stage)||(inbox(r)?'대기':r.type);
   const going=r=>inbox(r)||open(r);
-  const tone=r=>r.stage==='장기보류'?'condition':r.sold?'sold':reminders(r).length?'alert':inbox(r)?'wait':r.stage?'active':'';
-  const reviewable=r=>open(r)||r.stage==='판매완료'||r.stage==='장기보류';
+  const tone=r=>parked(r)?'condition':r.sold?'sold':reminders(r).length?'alert':inbox(r)?'wait':r.stage?'active':'';
+  const reviewable=r=>open(r)||r.stage==='판매완료'||parked(r);
   // 다시 볼 날: 직접 정한 날 우선, 없으면 상담중 3일·개통완료 30일 뒤(다시 보기 규칙과 같음)
   const plus=(s,n)=>{if(!s)return '';const d=new Date(String(s).slice(0,10)+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};
   const nextLook=r=>contact(r)||(!reviewable(r)?'':r.callback||(r.stage==='보류'?plus(r.touched,3):r.stage==='판매완료'?plus(r.touched||r.sold,30):''));
@@ -173,7 +175,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     return r=>valid && byModel(r) && (missing?r.price==null:!range||(r.price!=null&&r.price>=min&&r.price<=max));
   }
   const checks={
-    '진행 중':going,'상담중':open,'조건대기':r=>r.stage==='장기보류','개통완료':r=>r.stage==='판매완료',
+    '진행중':going,'상담중':open,'조건대기':r=>r.stage==='장기보류','개통완료':r=>r.stage==='판매완료','보류':r=>r.stage==='진행보류',
     '다시 보기':r=>reminders(r).length>0,'기존 완료':legacy,
     // 2026-12-28 종훈: 거의 안 쓰는 '다시 보기' 자리에 중요도(1순위·2순위) 찍힌 건 전부. 순위 순, 같은 순위는 기존 정렬.
     '재연락 기한':contactDue,
@@ -184,11 +186,11 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     '재연락':r=>!!contact(r),'오늘 방문':visit,'방문 예정':visitSoon,'재확인':r=>reminders(r).length,'견적 대기':r=>r.stage==='견적안내',
     '입고 대기':r=>r.stage==='입고대기','판매':sale,'상담 모수':cohort,'전환':r=>cohort(r)&&r.stage==='판매완료'
   };
-  const preMatches=(i,k)=>['진행 중','전체','고객'].includes(k) ||
+  const preMatches=(i,k)=>['진행중','전체','고객'].includes(k) ||
     (k==='재연락 기한' && contactDue(i)) || (k==='방문 예정' && visitSoon(i)) || (k==='오늘 방문' && visit(i)) || (k==='재연락' && !!i.callback);
   const count=k=>rows.filter(checks[k]).length+pre.filter(i=>preMatches(i,k)).length;
   const tab=(k,label=k)=>`<button class="${count(k)?'':'rc-zero'}" data-mode="${k}" aria-pressed="${!query.trim()&&k===mode}">${label} <b>${count(k)}</b></button>`;
-  const mainModes=['진행 중','조건대기','개통완료'];
+  const mainModes=['진행중','조건대기','개통완료','보류'];
   // 제목 앞 [개통·상담] 같은 분류 말머리는 목록에서만 숨겨 고객 이름부터 보이게 한다. 원래 제목은 상세에 그대로.
   const headless=t=>t.replace(/^(?:\s*\[(?:고객|예약|개통|상담|방문|견적서?|문의|중고|기변|신규|번호이동|수리|A\/S|AS|[·\/\s])+\])+\s*/,'')||t;
   const groupOf=r=>r.visit||contact(r)?0:prio(r)?1:2;
@@ -207,7 +209,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     rest.hidden=!!q||mode!=='오늘 추천'||!more;
     rest.textContent=showRest?'추천만 보기':'나머지 '+more+'건 더 보기';
     rest.setAttribute('aria-expanded',String(showRest));
-    // 2026-12-29 종훈 '더 심플하게, 컨텐츠가 주': 탭 셋만 두고 상담중·중요·추천 등은 ⋯ 안으로. 진행 중 목록은 구분 제목으로 나눈다.
+    // 2026-12-29 종훈 '더 심플하게, 컨텐츠가 주': 탭 셋만 두고 상담중·중요·추천 등은 ⋯ 안으로. 진행중 목록은 구분 제목으로 나눈다.
     $('#rc-modes').innerHTML=mainModes.map(k=>tab(k)).join('');
     // 2026-12-28 종훈: '오늘 추천' 버튼을 '중요' 바로 옆으로 옮기고 이름을 '추천'으로.
     $('#rc-review').innerHTML=tab('상담중')+tab('중요')+
@@ -246,7 +248,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       if(rank(a)===4) return dueOrder(a).localeCompare(dueOrder(b))||recent(b).localeCompare(recent(a));
       return recent(b).localeCompare(recent(a));
     };
-    const grouped=!q&&!stage&&mode==='진행 중';
+    const grouped=!q&&!stage&&mode==='진행중';
     const list=rows.filter(r=>q?!r.report&&match(r):checks[mode](r)&&accepts(r)&&(mode!=='견적서'||!$('#rc-expired').checked||open(r)&&expired(r))&&(!stage||(stage==='미분류'?inbox(r):r.stage===stage)))
       .sort((a,b)=>!q&&mode==='오늘 추천'? Number(picks.has(b.key))-Number(picks.has(a.key))||autoDate(a).localeCompare(autoDate(b))||a.touched.localeCompare(b.touched):
         ['재연락','재연락 기한','다시 보기'].includes(mode)? dueOrder(a).localeCompare(dueOrder(b))||recent(b).localeCompare(recent(a)) : mode==='중요'? prio(a)-prio(b)||order(a,b) :
@@ -259,7 +261,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     const sortText=q?'':mode==='오늘 추천'?(showRest?'추천과 나머지 확인 대상':'확인할 날이 오래된 상담부터 · 하루 최대 3건'):mode==='재연락 기한'?'직접 지정 · 기한이 지난 연락과 오늘 연락':mode==='재연락'?'연락 날짜가 있는 상담':mode==='다시 보기'?'다시 볼 날 오래된 순':mode==='중요'?'1순위 → 2순위 순':'';
     $('#rc-sort').textContent=sortText;
     $('#rc-sort').hidden=!sortText;
-    $('#rc-reset').hidden=!q&&!stage&&mode==='진행 중';
+    $('#rc-reset').hidden=!q&&!stage&&mode==='진행중';
     // 탭 이름과 건수를 되풀이하지 않는다. 검색하거나 ⋯에서 고른 필터가 걸렸을 때만 무엇을 보는지 알려 준다.
     const conditioned=filtering&&(['#rc-model','#rc-low','#rc-high'].some(s=>$(s).value.trim())||$('#rc-no-price').checked);
     $('.rc-controls').hidden=!q&&!stage&&mainModes.includes(mode)&&!conditioned;
@@ -292,7 +294,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
         ${!due&&r.stage!=='판매완료'&&look&&look>today()?'<span class="rc-look">자동 확인 '+e(date(look))+'</span>':''}
       </button>${directCheck?`<button type="button" data-check="${r.key}" aria-label="${e(title)} 확인했음">확인했음</button>`:''}${!wide.matches&&selected===r.key?detail(r):''}</article>`;
     };
-    // 진행 중: 방문·재연락(날짜순) → 중요(1·2순위) → 그 외. 한 고객은 맨 앞 구분에 한 번만 나온다.
+    // 진행중: 방문·재연락(날짜순) → 중요(1·2순위) → 그 외. 한 고객은 맨 앞 구분에 한 번만 나온다.
     const cards=grouped?['방문·재연락','중요','그 외 상담'].map((name,g)=>{
       const items=list.filter(r=>groupOf(r)===g).map(r=>({day:groupDay(r)||'',html:card(r)}));
       if(g===0){
@@ -302,7 +304,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       if(g===2) preList.filter(i=>!i.at).forEach(i=>items.unshift({day:'',html:preCard(i)}));
       return items.length?`<h3 class="list-group">${name} <b>${items.length}</b></h3>${items.map(x=>x.html).join('')}`:'';
     }).join(''):list.map(card).join('');
-    $('#rc-list').innerHTML=preBox+cards||'<p class="rc-empty">'+(!q&&!stage&&mode==='진행 중'?'<b>진행 중 0건</b>':'조건에 맞는 기록이 없어요.')+'</p>';
+    $('#rc-list').innerHTML=preBox+cards||'<p class="rc-empty">'+(!q&&!stage&&mode==='진행중'?'<b>진행중 0건</b>':'조건에 맞는 기록이 없어요.')+'</p>';
     if(!q && mode==='오늘 추천'&&!list.length) $('#rc-list').innerHTML='<p class="rc-empty">추천한 상담을 모두 확인했어요.</p>';
     $('#rc-side').innerHTML=wide.matches&&selected?detail(list.find(r=>r.key===selected)):'';
     $('#rc-side').scrollTop=0;
@@ -421,11 +423,11 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       ${r.links.map(i=>'<a class="rc-linked" href="#/issues?open='+encodeURIComponent(i.id)+'">'+e([i.task_type || '개통 전 일정',i.title,i.scheduled_at?local(i.scheduled_at).replace('T',' '):i.due_date,i.next_action].filter(Boolean).join(' · '))+' ›</a>').join('')}
       ${r.notion_id?link('https://www.notion.so/'+r.notion_id,'노션 고객 원본'):''}
       ${reminders(r).length?'<p class="rc-alert">'+e(reminders(r).join(' · '))+'</p>':''}
-      <button type="button" class="rc-more" data-edit="${r.key}">${r.report?'분류 변경':r.stage==='장기보류'?'세부 수정 (기종·안내 금액·재연락) ›':'세부 수정 (방문·재연락·견적·노션) ›'}</button>
+      <button type="button" class="rc-more" data-edit="${r.key}">${r.report?'분류 변경':parked(r)?'세부 수정 (기종·안내 금액·재연락) ›':'세부 수정 (방문·재연락·견적·노션) ›'}</button>
       ${r.report?'':actions(r)}
     </section>`;
   }
-  const quick=r=>r.stage==='판매완료'?'완료':r.stage==='장기보류'?'조건대기':r.stage==='보류'?'상담중':'';
+  const quick=r=>r.stage==='판매완료'?'완료':r.stage==='장기보류'?'조건대기':r.stage==='진행보류'?'보류':r.stage==='보류'?'상담중':'';
   function actions(r) {
     const draft=drafts.get(r.key)||'';
     const btn=(k,cls)=>`<button type="button" class="${cls}" data-quick="${k}" data-key="${r.key}" aria-pressed="${quick(r)===k}">${quick(r)===k?'✓ ':''}${k==='완료'?'개통완료':k}</button>`;
@@ -437,7 +439,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       ${r.stage?'<button>메모 저장</button>':''}
       <small class="rc-unsaved" role="status" ${draft?'':'hidden'}>● 미저장 (화면 내 임시 보관) · ${r.stage?'메모 저장이나 ':''}아래 상태 버튼을 누르면 저장돼</small>
     </form>
-      <div class="rc-quick">${btn('상담중','q-hold')}${btn('조건대기','q-check')}${btn('완료','q-done')}</div>`;
+      <div class="rc-quick">${btn('상담중','q-hold')}${btn('조건대기','q-check')}${btn('보류','q-park')}${btn('완료','q-done')}</div>`;
   }
   function after(n) {
     const d=new Date(today()+'T00:00:00Z');
@@ -503,7 +505,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
   function setQuick(r,k,note){
     if(!r)return;
     if(quick(r)===k)return saveNote(r,note);
-    const stage=({'완료':'판매완료','상담중':'보류','조건대기':'장기보류'})[k];
+    const stage=({'완료':'판매완료','상담중':'보류','조건대기':'장기보류','보류':'진행보류'})[k];
     const memo=withNote(r,note,label(stage));
     if(!stage||memo===null)return;
     save(r,{stage,memo,touched:today(),sold:k==='완료'?today():null,callback:r.callback||null},label(stage)+' 상태로 저장했어요.',true);
@@ -560,7 +562,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
           <div class="rc-grid">${field('안내 금액 (원)','price','number',r.price??'','min="0" max="999999999"')}${field('안내일','quoted','date',r.quoted||'','max="'+now+'"')}${field('유효기간 종료일','expires','date')}</div>
           <label>당시 정책 · 요금제 · 유지 조건<textarea name="terms" maxlength="1000" rows="2">${e(r.terms)}</textarea></label>
         </details>
-        <small>상태 변경 시 최근 확인일을 오늘로 맞춰. 다시 볼 날짜는 재연락일로 지정해. 조건대기는 날짜를 지정한 경우만, 처리 끝은 알림이 없어.</small>
+        <small>상태 변경 시 최근 확인일을 오늘로 맞춰. 다시 볼 날짜는 재연락일로 지정해. 조건대기·보류는 날짜를 지정한 경우만, 처리 끝은 알림이 없어.</small>
       </fieldset>
       <div role="alert" class="rc-alert"></div>
       <footer><button type="button" id="rc-cancel">취소</button><button class="rc-primary">저장</button></footer></form>`;
@@ -620,7 +622,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
         dlg.close();
         selected=r.post?'p'+r.post.id:'r'+saved.id;
         if(mode!=='조건대기'||rec.stage!=='장기보류')reset();
-        mode=report?'보고서':rec.stage==='장기보류'?'조건대기':rec.stage==='판매완료'?'개통완료':rec.stage==='종료'?'고객':'진행 중';
+        mode=report?'보고서':rec.stage==='장기보류'?'조건대기':rec.stage==='진행보류'?'보류':rec.stage==='판매완료'?'개통완료':rec.stage==='종료'?'고객':'진행중';
         await refresh();
         root.querySelector('[aria-expanded=true].rc-card')?.scrollIntoView({block:'nearest'});
         toast(demo?'체험 화면에만 반영했어요.':'저장했어요.');
@@ -644,7 +646,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     back=null;
     if(!pos) {
       reset();selected='';$('#rc-details').open=false;
-      sub=({'조율중':'상담중','보류':'조건대기'})[sub]||sub;
+      sub=({'조율중':'상담중'})[sub]||sub;
       if(sub&&sub!=='전체'&&checks[sub])mode=sub;
     }
     render();
@@ -657,7 +659,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     }
   }
   function reset() {
-    mode='진행 중';query='';stage='';showRest=false;
+    mode='진행중';query='';stage='';showRest=false;
     $('#rc-conditions').reset();
     $('#rc-expired').checked=false;$('#rc-q').value='';$('#rc-stage').value='';
   }
@@ -680,7 +682,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       <div class="rc-line rc-more-actions">${demo?'':link(ledger,'고객장부')}<button id="rc-new">+ 노션 연결</button><button id="rc-refresh">새로고침</button><button id="rc-classic">기존 목록</button></div>
     </details>
     <div class="rc-quote-tools"><label><input type="checkbox" id="rc-expired"> 유효기간 지난 진행 견적만 보기</label></div>
-    <div class="rc-line rc-controls" hidden><b id="rc-count" aria-live="polite"></b><button id="rc-reset" hidden>진행 중으로</button></div>
+    <div class="rc-line rc-controls" hidden><b id="rc-count" aria-live="polite"></b><button id="rc-reset" hidden>진행중으로</button></div>
     <p id="rc-sort" class="rc-sort"></p>
     <div class="rc-work"><div class="rc-results"><div id="rc-list"></div><button type="button" id="rc-rest" hidden></button></div><aside id="rc-side"></aside></div><dialog aria-label="상담 정보 관리"></dialog>`;
   const measure=()=>root.style.setProperty('--rc-top',document.querySelector('.topbar').offsetHeight+'px');
