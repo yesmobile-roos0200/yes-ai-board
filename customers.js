@@ -200,21 +200,50 @@
     }
 
     /* --- 고객 조회 --- */
+    /* 2026-12-29 검색 고침: 띄어쓰기로 나눈 낱말이 모두 맞아야 나오고(순서 상관없음), 띄어쓰기·하이픈은 무시한다.
+       숫자 3자리 이상은 연락처·주민번호(앞)도 본다 — '1074'·'0000-1074'·'01000001074' 다 같은 번호. */
+    const squash = (t) => String(t || '').toLowerCase().replace(/[\s\-_.()·]/g, '');
+    function rowMatches(r, tokens) {
+      const text = squash([r.고객명, r.구분, r.통신사, r.개통모델, r.모델명, r.요금제, r.변경요금제, r.거래처, r.판매자, r.가입유형, r.상태].join(' '));
+      const tel = digits(r.연락처), birth = r['주민번호(앞)'];
+      return tokens.every((tk) => {
+        if (text.includes(squash(tk))) return true;
+        const d = digits(tk);
+        return d.length >= 3 && d.length === tk.replace(/[\s\-]/g, '').length && (tel.includes(d) || birth.startsWith(d));
+      });
+    }
     function findRows() {
-      const q = st.q.trim().toLowerCase();
-      const qd = digits(q);
+      const tokens = st.q.trim().split(/\s+/).filter(Boolean);
       let list = DATA.slice();
-      if (q) {
-        list = list.filter((r) => {
-          const text = [r.고객명, r.통신사, r.개통모델, r.모델명, r.요금제, r.변경요금제, r.거래처].join(' ').toLowerCase();
-          if (text.includes(q)) return true;
-          return qd.length >= 3 && (digits(r.연락처).includes(qd) || r['주민번호(앞)'].startsWith(qd));
-        });
+      if (tokens.length) {
+        const whole = squash(st.q);
+        list = list.filter((r) => rowMatches(r, tokens) || (tokens.length > 1 && rowMatches(r, [whole])));
       }
       if (st.soon) list = list.filter((r) => { const c = contract(r, today); return c.left >= 0 && c.left <= 60; });
       return list.sort((a, b) => (a.개통일 < b.개통일 ? 1 : a.개통일 > b.개통일 ? -1 : 0));
     }
+    /* 검색칸은 한 번만 만들고 결과 부분만 다시 그린다.
+       (예전엔 글자 칠 때마다 검색칸까지 새로 만들어서, 폰 한글 자판에서 조합 중인 글자가 끊기고 검색이 안 됐다) */
     function renderFind() {
+      if (!host.querySelector('#cu-q')) {
+        host.innerHTML = `${banner()}
+        <div class="cu-tools">
+          <label class="ln-search cu-search">
+            <span class="ln-search-ic" aria-hidden="true">⌕</span>
+            <input type="search" id="cu-q" placeholder="이름 · 번호 뒷자리 · 모델 · 요금제" aria-label="고객 검색" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+          </label>
+          <button type="button" class="ln-filter" data-cu-soon aria-pressed="false">약정 만료 60일 안</button>
+        </div>
+        <div id="cu-results"></div>`;
+        host.querySelector('#cu-q').value = st.q;
+      }
+      const soon = host.querySelector('[data-cu-soon]');
+      if (soon) { soon.classList.toggle('active', st.soon); soon.setAttribute('aria-pressed', String(st.soon)); }
+      paintFind();
+    }
+    function paintFind() {
+      const box = host.querySelector('#cu-results');
+      if (!box) return;
       const list = findRows();
       const body = list.map((r) => {
         const c = contract(r, today);
@@ -230,18 +259,10 @@
           <td class="cu-go"><button type="button" class="ln-btn" data-cu-open="${esc(r.id)}">선택</button></td>
         </tr>`;
       }).join('');
-      host.innerHTML = `${banner()}
-        <div class="cu-tools">
-          <label class="ln-search cu-search">
-            <span class="ln-search-ic" aria-hidden="true">⌕</span>
-            <input type="search" id="cu-q" placeholder="이름 · 번호 뒷자리 · 모델 · 요금제" aria-label="고객 검색" autocomplete="off" spellcheck="false" value="${esc(st.q)}">
-          </label>
-          <button type="button" class="ln-filter${st.soon ? ' active' : ''}" data-cu-soon aria-pressed="${st.soon}">약정 만료 60일 안</button>
-        </div>
-        <p class="cu-count">${list.length}건 · 최신 개통일 순</p>
+      box.innerHTML = `<p class="cu-count">${list.length}건${st.q.trim() ? ` · '${esc(st.q.trim())}' 검색` : ''} · 최신 개통일 순</p>
         ${list.length ? `<div class="cu-tablewrap"><table class="cu-table cu-find">
           <thead><tr><th>구분</th><th>고객명</th><th>연락처</th><th>통신사</th><th>단말(요금제)</th><th>개통일</th><th></th></tr></thead>
-          <tbody>${body}</tbody></table></div>` : '<p class="cu-empty">맞는 고객이 없어요.</p>'}`;
+          <tbody>${body}</tbody></table></div>` : '<p class="cu-empty">맞는 고객이 없어요. 이름 한 글자나 번호 뒷자리로도 찾아져요.</p>'}`;
     }
 
     function field(k, v, cls) {
@@ -392,6 +413,7 @@
 
     function render() {
       paintRow();
+      if (st.tab !== 'find') host.innerHTML = '';
       if (st.tab === 'sales') renderSales();
       else if (st.tab === 'settle') renderSettle();
       else renderFind();
@@ -404,14 +426,16 @@
       st.tab = b.dataset.cuTab;
       render();
     });
-    host.addEventListener('input', (e) => {
-      if (e.target.id !== 'cu-q') return;
+    /* 입력칸은 그대로 두고 결과만 바꾼다 — 한글 조합 중에도(input) 바로 거르고, 조합이 끝나면(compositionend) 한 번 더 */
+    const onQuery = (e) => {
+      if (!e.target || e.target.id !== 'cu-q') return;
+      if (st.q === e.target.value) return;
       st.q = e.target.value;
-      const pos = e.target.selectionStart;
-      renderFind();
-      const q = host.querySelector('#cu-q');
-      if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (_) {} }
-    });
+      paintFind();
+    };
+    host.addEventListener('input', onQuery);
+    host.addEventListener('compositionend', onQuery);
+    host.addEventListener('search', onQuery);
     host.addEventListener('change', (e) => {
       const s = e.target.closest('[data-cu-sel]');
       if (!s) return;
@@ -452,7 +476,7 @@
         if (tab) st.tab = ['find', 'sales', 'settle'].includes(tab) ? tab : 'find';
         render();
       },
-      reset() { st.tab = 'find'; st.q = ''; st.soon = false; closeDetail(); },
+      reset() { st.tab = 'find'; st.q = ''; st.soon = false; closeDetail(); host.innerHTML = ''; },
       close: closeDetail
     };
   }
