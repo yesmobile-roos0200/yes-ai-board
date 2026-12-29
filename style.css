@@ -1376,10 +1376,8 @@ body.modal-open{overflow:hidden}
 .iss-dayhead{display:flex;align-items:center;gap:8px;margin:0 0 6px;min-height:26px;font-variant-numeric:tabular-nums;letter-spacing:-.25px;line-height:1.35}
 .iss-daydate{font-size:16px;font-weight:800;color:#182842}
 .iss-daydate small{font-size:14px;color:#50607a;font-weight:700}
-.im-relative,.im-time{font-size:12px;font-weight:800;color:#0069ae}
-.im-relative{padding:3px 7px;border-radius:6px;background:#e8f4ff}
-[data-day=today] .im-relative{background:#006fb5;color:#fff}
-[data-day=late] .im-relative{background:#fff0ee;color:#ac362a}
+.im-relative,.im-time{font-size:12px;font-weight:800;color:#526078}
+.im-relative{padding:3px 7px;border-radius:6px;background:#eef1f6}
 .iss-dayhead:after{content:"";flex:1;height:1px;background:#e1e7ef}
 .iss-dayn{order:1;font-size:13px;font-weight:700;color:#526078}
 .iss-daygroup .ln-list{border-radius:12px}
@@ -1396,7 +1394,6 @@ body.modal-open{overflow:hidden}
   .iss-mgrid{scrollbar-width:none}
   .iss-mbtn{flex-basis:72px}
   #fu-work #iss-mlist .iss-task{max-width:118px;padding:3px 5px}
-  #fu-work #iss-mlist .iss-imp{padding:3px 5px;flex-shrink:0}
 }
 @media(max-width:560px){
   .iss-latebar-t{display:none}
@@ -1407,7 +1404,7 @@ body.modal-open{overflow:hidden}
   #iss-mnav-label{min-width:87px;font-size:16px}
   #iss-mnav-today{padding:0 4px;font-size:11px;white-space:normal;line-height:1.45;word-break:keep-all}
   #fu-work #iss-mlist .iss-chips{gap:3px}
-  #fu-work #iss-mlist .iss-task,#fu-work #iss-mlist .iss-imp{font-size:11px;padding:3px 4px}
+  #fu-work #iss-mlist .iss-task{font-size:11px;padding:3px 4px}
   .im-status button{padding:0 6px;font-size:12px}
   .im-status b{font-size:13px}
   .im-progress{flex:1;min-width:0}
@@ -1415,10 +1412,8 @@ body.modal-open{overflow:hidden}
 .iss-cust{font-size:11px;font-weight:800;padding:3px 7px;border-radius:6px;background:#e7f5fd;color:#007bc7;white-space:nowrap;line-height:1.3}
 .iss-task{font-size:11px;font-weight:700;padding:3px 7px;border-radius:6px;background:#f2f5fb;color:#5a6377;white-space:nowrap;line-height:1.3}
 .iss-imp{font-size:11px;font-weight:800;padding:3px 7px;border-radius:6px;white-space:nowrap;line-height:1.3}
-.iss-imp.is-must{background:#fdeceb;color:#b03a2e}
 .iss-imp.is-ref{background:#f1f4fa;color:#868d9e}
 .iss-late{font-size:11px;font-weight:800;padding:3px 7px;border-radius:6px;background:#b03a2e;color:#ffffff;white-space:nowrap;line-height:1.3}
-.ln-item.is-late{border-left:3px solid #b03a2e}
 
 /* 일정 폼 — 분류 7개는 4열 그리드(글자 잘림·두 줄 바꿈 방지) */
 #iss-f-cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
@@ -3371,10 +3366,7 @@ summary.arch-month:hover{color:var(--ink)}
 /* 후속관리 위 안내 한 줄: 개통 전 건은 고객예약에서 */
 #view-issues .iss-preopen{display:block;margin:8px 0;padding:10px 12px;border-radius:10px;background:#f4f8fc;border:1px solid #dfe8f2;color:#2b5f8c;font-size:13px;font-weight:650;text-decoration:none;min-height:40px;box-sizing:border-box}
 #view-issues .iss-preopen[hidden]{display:none}
-/* 후속관리 기본 색상. 월별 목록의 필수 배지는 따로 강조한다. */
-#view-issues [data-tone=near] .ln-dday{color:#01113c;background:#eef1f6}
-#view-issues .ln-dday.is-soon{background:#eef1f6;border-color:#dde3ec;color:#374151}
-#view-issues .iss-imp.is-must{background:#eef1f6;color:#01113c}
+/* 후속관리 기본 색상 */
 #view-issues .ic-chip.ic-reserve,#arch-pane-history .ic-chip.ic-reserve{background:#e8f3fc;color:#0a6aa8}
 #view-issues .iss-st.is-check,#view-issues .iss-pr.is-high{background:#eef1f6;color:#01113c}
 
@@ -3629,7 +3621,18 @@ body:not(.is-monthly-view):has(#view-issues:not([hidden])) #tabs.is-pp.has-subro
 #fu-work .ln-list>.list-group{padding:7px 15px 5px;background:#f7f9fc;border-bottom:1px solid #e6ecf3}
 #fu-work .ln-item+.list-group{border-top:1px solid #e6ecf3}
 #fu-work .iss-when[hidden]{display:none}
-#view-issues [data-hot] .ln-dday{color:#bd2639;background:#fff1f2;border-color:#f3cbd0}
+/* 기한 글자와 왼쪽 선을 함께 표시해 오늘과 기한 초과를 구분한다. */
+#view-issues :is([data-tone=late],[data-day=late]){--fu-ink:#b42332;--fu-bg:#fff1f2;--fu-line:#efbec4;--fu-edge:#d53443}
+#view-issues :is([data-tone=today],[data-day=today]){--fu-ink:#a34405;--fu-bg:#fff2e2;--fu-line:#f7c895;--fu-edge:#ef801f}
+#view-issues .ln-item:is([data-tone=late],[data-tone=today]){border-left:3px solid var(--fu-edge)}
+#view-issues .ln-item[data-tone=upcoming] .ln-dday{color:#526078;background:#eef1f6}
+#view-issues :is([data-tone=late],[data-tone=today]) .ln-dday,
+#view-issues :is([data-day=late],[data-day=today]) .im-relative{
+  color:var(--fu-ink);background:var(--fu-bg);border:1px solid var(--fu-line)
+}
+#view-issues .list-group:is([data-tone=late],[data-tone=today]),
+#view-issues .list-group:is([data-tone=late],[data-tone=today]) b,
+#view-issues :is([data-day=late],[data-day=today]) :is(.iss-daydate,.iss-daydate small,.im-time){color:var(--fu-ink)}
 #fu-caption .ln-btn{margin-left:8px}
 #reservations .rc-tools{padding:6px 0}
 #reservations .rc-tools>*{height:42px}
@@ -3766,7 +3769,6 @@ body:not(.is-monthly-view):has(#view-issues:not([hidden])) #tabs.is-pp.has-subro
 #view-issues:not(.is-listview) #iss-scope b{color:#4b5b72}
 #view-issues:not(.is-listview) #fu-work .fu-summary{color:#35465f}
 #view-issues:not(.is-listview) #fu-work .iss-task{color:#203e60;background:#e9eff6}
-#view-issues:not(.is-listview) .iss-imp.is-must{background:#ffead1;color:#963b00;font-weight:800;box-shadow:inset 0 0 0 1px #ffc58a}
 #view-issues:not(.is-listview) :is(.iss-st:not(.is-done,.is-doing,.is-check),.iss-pr:not(.is-high),.iss-imp.is-ref){color:#46566f}
 #view-issues:not(.is-listview) .iss-cust{color:#005e99}
 #view-issues:not(.is-listview) .iss-toggle{color:#53667f}

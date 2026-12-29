@@ -4867,6 +4867,13 @@
     return {items:completed?done:open,total};
   }
 
+  // 후속관리 목록과 월별에서 같은 기한 기준을 사용한다. 완료된 건에는 경고를 표시하지 않는다.
+  function issueDueTone(days, done) {
+    if (done) return 'done';
+    if (days == null) return 'none';
+    return days < 0 ? 'late' : days === 0 ? 'today' : 'upcoming';
+  }
+
   function issueMonthListHtml(items,completed) {
     const byDay = new Map();
     items.forEach((i) => {
@@ -4874,13 +4881,12 @@
       if (!byDay.has(w)) byDay.set(w, []);
       byDay.get(w).push(i);
     });
-    const today = todayKstYmd();
     const timeOf=i=>i.scheduled_at?Date.parse(i.scheduled_at):Number.MAX_SAFE_INTEGER;
     return Array.from(byDay.keys()).sort().map(ymd=>{
       const rows=byDay.get(ymd);
       rows.sort((a,b)=>timeOf(a)-timeOf(b)||issuePriorityIdx(a)-issuePriorityIdx(b)||Date.parse(a.created_at)-Date.parse(b.created_at));
       const diff=issueDaysLeft(rows[0]);
-      const tone=completed?'done':ymd===today?'today':diff<0?'late':'upcoming';
+      const tone=issueDueTone(diff, completed);
       const date=`${Number(ymd.slice(5,7))}월 ${Number(ymd.slice(8))}일`;
       return `<section class="iss-daygroup" data-day="${tone}" id="iss-day-${esc(ymd)}">
         <h3 class="iss-dayhead">
@@ -4965,7 +4971,7 @@
     });
   }
 
-  /* 2026-12-18 종훈 님 확정 — 목록 카드는 `제목(필수내용) + D-day + 핵심 배지 2개 + [상세][수정][완료]`만.
+  /* 후속관리 목록은 업무 유형과 기한을 표시한다.
      고객명·말머리·상태·우선순위·예약일시·금액과 ` / `로 이어 쓴 긴 메모는 기본으로 접어 두고
      [상세]를 누를 때 펼친다 — 카드 높이가 얇고 균일해진다. */
   const wideIssues = matchMedia('(min-width: 960px)');
@@ -5056,12 +5062,9 @@
 
   function issueItemHtml(i,byDay=false) {
     const n = issueDaysLeft(i);
-    const cls = n == null ? '' : ddayClass(n);
     const catCls = ISSUE_CAT_CLASS[i.category] || 'ic-etc';
     const stCls = i.status === '진행중' ? 'is-doing' : i.status === '확인필요' ? 'is-check' : i.status === ISSUE_DONE ? 'is-done' : '';
     const prCls = i.priority === '높음' ? 'is-high' : i.priority === '낮음' ? 'is-low' : '';
-    /* 2026-12-10 #214: 지연은 저장하지 않고 화면에서 그때그때 계산 — 기한 지난 미완료 건 */
-    const late = !issueIsDone(i) && n != null && n < 0;
     const imp = ISSUE_IMPORTANCES.includes(i.importance) ? i.importance : '참고';
     const cust = String(i.customer || '').trim();
     const task = String(i.task_type || '').trim();
@@ -5072,12 +5075,11 @@
     /* 완료 건은 '완료 12.29' 하나로 — 날짜가 목표일인지 완료일인지 헷갈리지 않게. 올해가 아니면 연도까지. */
     const doneDay = done && i.completed_at ? kstYmd(i.completed_at) : '';
     const badge = done ? `<span class="ln-dday is-done">완료${doneDay ? ' ' + (doneDay.slice(0, 4) === todayKstYmd().slice(0, 4) ? '' : doneDay.slice(2, 4) + '.') + fmtMd(doneDay) : ''}</span>` :
-      (n == null ? '' : `<span class="ln-dday ${ddayClass(n)}">${esc(ddayText(n))}</span>`);
-    /* 카드에 남기는 핵심 배지 2개 — 업무 종류(없으면 말머리) + `필수`만 */
+      (n == null ? '' : `<span class="ln-dday">${esc(ddayText(n))}</span>`);
+    /* 중요도는 등록·수정 값으로 유지하고 목록에는 업무 유형만 표시한다. */
     const keyTask = task
       ? `<span class="iss-task">${esc(task)}</span>`
       : `<span class="ic-chip ${catCls}">${esc(issueCatLabel(i.category))}</span>`;
-    const keyImp = imp === '필수' ? '<span class="iss-imp is-must">필수</span>' : '';
     const did = `iss-detail-${esc(i.id)}`;
     const titleRest=cust && (i.title || '').replace(cust,'').replace(task,'').trim().replace(/^[ ·:–-]+|[ ·:–-]+$/g,'');
     // 제목에서 이름과 업무를 빼면 '안내'만 남는 경우, 월별은 실제 할 일을 우선 보여 준다.
@@ -5108,10 +5110,10 @@
           ${done ? '' : '<button class="ln-btn ok" data-iss-done="'+esc(i.id)+'">완료</button>'}
         </div>
       </div>`;
-    return `<li class="ln-item ${cls}${late ? ' is-late' : ''}" data-iss-card="${esc(i.id)}" data-tone="${done?'done':late?'late':n!=null && n<=3?'near':n==null?'none':'normal'}"${!done && n!=null && n<=0?' data-hot':''}>
+    return `<li class="ln-item" data-iss-card="${esc(i.id)}" data-tone="${issueDueTone(n, done)}">
       <div class="ln-item-head">
         <h3 class="iss-title">${esc(cust || i.title || '(제목 없음)')}</h3>
-        <span class="iss-chips">${keyTask}${keyImp}</span>
+        <span class="iss-chips">${keyTask}</span>
         <span class="iss-head-side">
           ${!byDay||done?badge:i.scheduled_at?'<span class="im-time">'+esc(fmtKstTime(i.scheduled_at))+'</span>':''}
           <button type="button" class="iss-toggle" data-iss-more="${esc(i.id)}" aria-expanded="false" aria-controls="${did}" aria-label="상세 펼치기">
@@ -5204,7 +5206,7 @@
     const groups = new Map();
     list.forEach((i) => { const k = nameOf(i); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(i); });
     return Array.from(groups, ([k, items]) =>
-      `<li class="list-group${k === '기한 지남' || k === '오늘' ? ' is-hot' : ''}" role="heading" aria-level="3">${esc(k)} <b>${items.length}</b></li>` + items.map(i=>issueItemHtml(i)).join('')).join('');
+      `<li class="list-group" data-tone="${issueDueTone(issueDaysLeft(items[0]), false)}" role="heading" aria-level="3">${esc(k)} <b>${items.length}</b></li>` + items.map(i=>issueItemHtml(i)).join('')).join('');
   }
 
   function renderIssues() {
