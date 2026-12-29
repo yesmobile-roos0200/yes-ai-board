@@ -2889,16 +2889,6 @@ body:not(.is-monthly-view) #tabs.is-pp.has-subrow{background:#ffffff;border-bott
 .flag-status.st-done{background:#e8f4ee;border-color:#c6e6d6;color:#17694a}
 
 /* 후속관리 — 요약과 작업 영역 */
-.fu-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:10px}
-.fu-stats>*{min-width:0;text-align:center;background:#f5f8fc;color:#526079;font-size:13px;font-weight:600;line-height:1.5;border:1px solid transparent;border-radius:10px;padding:9px 0;cursor:pointer}
-.fu-stats b{display:block;font-size:24px;font-variant-numeric:tabular-nums;color:#01113c}
-.fu-stats [data-fu=over] b,[data-tone=late] .ln-dday{color:#bd2639;background:#fff1f2}
-.fu-stats [data-fu=today] b,[data-tone=near] .ln-dday{color:#aa4a00;background:#fff4e6}
-.fu-stats [data-fu=soon] b,[data-tone=normal] .ln-dday{color:#0067ad;background:#eaf5ff}
-.fu-stats a b,[data-tone=done] .ln-dday{color:#087757;background:#ecfbf5}
-.fu-stats>* b{background:none!important}
-.fu-stats .zero b{color:#818c9e}
-.fu-stats>*:hover,.fu-stats [aria-pressed=true]{border-color:#0086db;background:#edf7ff}
 #view-issues .iss-search-top{position:sticky;top:var(--bar);background:#f7f9fc;padding:7px 0;z-index:12;display:flex;gap:6px;margin:0 0 8px}
 #iss-q{min-width:0;flex:1;height:42px;font-size:16px}
 #iss-q::placeholder{font-size:14px}
@@ -2933,11 +2923,6 @@ body:not(.is-monthly-view) #tabs.is-pp.has-subrow{background:#ffffff;border-bott
 #fu-work .ln-list{margin:0;border-radius:12px;border:1px solid #dce5ef}
 #fu-work .iss-dayhead{padding:0}
 @media(max-width:600px){
-.fu-stats{padding:7px;gap:4px;grid-template-columns:repeat(4,1fr)}
-.fu-stats>*{font-size:12px;padding:6px 0}
-.fu-stats b{font-size:20px}
-.fu-stats a{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:6px;padding:3px;background:white}
-.fu-stats a b{font-size:14px}
 #fu-work .ln-item{padding:9px}
 #fu-work .iss-task{max-width:86px}
 #fu-work .ln-item-head{gap:4px}
@@ -2959,13 +2944,7 @@ body:not(.is-monthly-view) #tabs.is-pp.has-subrow{background:#ffffff;border-bott
 #reservations a{color:var(--blue);font-weight:650}
 .rc-line,.rc-tools,#rc-rate,#rc-tabs,#reservations footer{display:flex;align-items:center;gap:8px}
 .rc-line{justify-content:space-between;flex-wrap:wrap}
-.rc-head{margin:12px 0}
-.rc-head h2{font-size:21px;margin:0}
-.rc-head a{margin-right:8px}
 #reservations .rc-primary{color:white;background:#011b46;border-color:#011b46}
-#rc-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
-#rc-stats button{font-size:13px;color:#51627d}
-#rc-stats b{display:block;font-size:24px;color:var(--ink);font-variant-numeric:tabular-nums}
 #rc-stats button:nth-child(2) b,.rc-alert,#rc-warn{color:#ae410d}
 #rc-stats button:last-child b,#rc-rate strong{color:#08715b}
 #reservations button[aria-pressed=true]{border-color:#1783cd;background:#eaf6ff;color:#005b99}
@@ -3059,9 +3038,6 @@ body:not(.is-monthly-view) #tabs.is-pp.has-subrow{background:#ffffff;border-bott
 .rc-detail{padding:14px;margin:4px 0 12px}
 }
 @media(max-width:600px){
-#rc-stats{gap:3px}
-#rc-stats button{font-size:11px;padding:8px 0;letter-spacing:-.5px}
-#rc-stats b{font-size:20px}
 .rc-analysis{padding:7px}
 #rc-rate{gap:5px;font-size:12px}
 #rc-rate button,#reservations .rc-controls button{font-size:12px;padding:7px 6px}
@@ -3071,13 +3047,10 @@ body:not(.is-monthly-view) #tabs.is-pp.has-subrow{background:#ffffff;border-bott
 #reservations form{padding:5px 12px 0}
 #reservations label:has(input[type=datetime-local]){grid-column:1/-1}
 .rc-controls{gap:4px}
-.rc-head{font-size:12px}
-.rc-head h2{font-size:18px}
 }
 @media(max-width:380px){.rc-grid{grid-template-columns:1fr}}
 #rc-tabs button{flex:none}
 #rc-tabs{scrollbar-width:thin}
-#rc-stats .rc-zero b{color:#738197}
 #rc-onboard{background:#eff8ff;border-radius:9px;padding:10px 12px;margin:8px 0;font-size:13px;color:#275377}
 #reservations input[type=month]{font-size:14px}
 #reservations .rc-preview{line-height:1.6}
@@ -3220,9 +3193,6 @@ summary.arch-month:hover{color:var(--ink)}
 }
 
 /* 고객예약 · 미처리함과 상태별 조회 */
-#rc-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
-#reservations #rc-stats button{font-size:14px;padding:9px 2px;border-radius:12px}
-#rc-stats button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #1783cd}
 #rc-review button{height:44px;font-size:14px;white-space:nowrap}
 #rc-review b{color:#a24100;margin-left:3px}
 #rc-details{scroll-margin-top:calc(var(--rc-top) + 62px);color:#526782}
@@ -3240,7 +3210,6 @@ summary.arch-month:hover{color:var(--ink)}
 @media(max-width:600px){
   #reservations .rc-done{padding:0}
   #reservations .rc-quick button{font-size:14px}
-  #reservations #rc-stats button{font-size:13px}
   #reservations .rc-done input{font-size:16px}
   #reservations .rc-done input::placeholder{font-size:12px}
   #rc-review button{padding:6px 9px}
@@ -3361,8 +3330,6 @@ summary.arch-month:hover{color:var(--ink)}
 /* 2026-12-24 #503·#504 + 종훈 "주황 너무 빡세, 일반적인 색으로" (2차) —
    고객관리(고객예약) 안 주황을 걷어내고 게시판 기본 톤: 흰 바탕·회색 선·네이비 글자, 포인트는 로고 파랑.
    상태 배지만 옅게 구분: 대기(새 건)=옅은 파랑, 조율중=옅은 회색, 개통 완료=옅은 초록. */
-#rc-stats button b,#rc-stats button:nth-child(2) b,#rc-stats button:last-child b{color:#01113c}
-#rc-stats .rc-zero b{color:#9aa4b2}
 #rc-review b{color:#0086db}
 #rc-rate strong{color:#01113c}
 .rc-alert{color:#0a6aa8}
@@ -3394,7 +3361,6 @@ summary.arch-month:hover{color:var(--ink)}
 #view-issues .iss-preopen{display:block;margin:8px 0;padding:10px 12px;border-radius:10px;background:#f4f8fc;border:1px solid #dfe8f2;color:#2b5f8c;font-size:13px;font-weight:650;text-decoration:none;min-height:40px;box-sizing:border-box}
 #view-issues .iss-preopen[hidden]{display:none}
 /* 고객 후속(후속관리) 안 주황도 걷어냄 — 오늘·임박은 네이비 톤, 기한 지남만 옅은 빨강 유지 */
-#view-issues .fu-stats [data-fu=today] b{color:#01113c}
 #view-issues [data-tone=near] .ln-dday{color:#01113c;background:#eef1f6}
 #view-issues .ln-dday.is-soon{background:#eef1f6;border-color:#dde3ec;color:#374151}
 #view-issues .iss-imp.is-must{background:#eef1f6;color:#01113c}
@@ -3626,34 +3592,64 @@ article.post.is-missing .post-meta,article.post.is-missing #btn-copy-link,articl
 @media(max-width:820px){#rc-conditions{grid-template-columns:minmax(0,1fr);gap:6px;padding:9px}}
 
 /* 후속관리 — 고객지원과 매장업무, 목록과 월별 */
-#view-issues .iss-summary{margin-bottom:8px}
-#view-issues .ln-sum-head{padding:7px 10px;gap:8px}
-#view-issues .ln-sum-title{white-space:nowrap}
+#fu-else[hidden]{display:none}
+/* 2026-12-29 종훈 '더 심플하게, 컨텐츠가 주': 고객예약·후속관리 윗부분 = 밑줄 탭 한 줄 + 검색·⋯ 한 줄 (업무·뉴스 소제목 탭과 같은 모양) */
+body:not(.is-monthly-view):has(#view-issues:not([hidden])) #tabs.is-pp.has-subrow{border-bottom-color:transparent}
+.tabline{display:flex;align-items:center;gap:8px;margin:-20px 0 0;border-bottom:1px solid #e9ebef;min-width:0}
+.tabline>div{display:flex;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
+.tabline>div::-webkit-scrollbar{display:none}
+.tabline>div>button,#reservations .tabline>div>button{position:relative;flex:none;height:46px;padding:0 15px;border:0;border-radius:0;background:none;box-shadow:none;font:inherit;font-size:15px;font-weight:600;color:#5f6673;white-space:nowrap;cursor:pointer}
+.tabline>div>button+button::before{content:"";position:absolute;left:0;top:16px;bottom:16px;width:1px;background:#e2e5ea}
+.tabline>div>button:hover{color:#2b2f38}
+.tabline>div>button b{margin-left:2px;font-size:12px;font-weight:700;color:#737b89;font-variant-numeric:tabular-nums}
+.tabline>div>button[aria-pressed=true],#reservations .tabline>div>button[aria-pressed=true]{color:#111318;font-weight:800}
+.tabline>div>button[aria-pressed=true]::after{content:"";position:absolute;left:11px;right:11px;bottom:0;height:2.5px;background:#111318}
+.tabline #btn-issue-new{flex:none;min-height:32px;height:32px;padding:0 11px;font-size:13px}
+#iss-store-n{display:inline-block;width:7px;height:7px;margin:0 0 7px 3px;border-radius:50%;background:#bd2639}
+#iss-store-n[hidden]{display:none}
+.dots-btn,#reservations .dots-btn{flex:none;width:44px;height:42px;padding:0;border:1px solid #dce5ef;border-radius:9px;background:#fff;color:#33465f;font-size:20px;font-weight:800;line-height:1;cursor:pointer}
+.dots-btn[hidden]{display:none}
+.dots-btn[aria-expanded=true],.dots-btn.is-on,#reservations .dots-btn[aria-expanded=true],#reservations .dots-btn.is-on{border-color:#0086db;background:#eaf5ff;color:#0067ad}
+.list-group{list-style:none;margin:0;padding:12px 2px 6px;font-size:13px;font-weight:700;line-height:1.5;color:#4b5a70}
+.list-group b{margin-left:2px;color:#737b89;font-variant-numeric:tabular-nums}
+.list-group.is-hot,.list-group.is-hot b{color:#bd2639}
+#rc-list>.list-group:first-child{padding-top:4px}
+#fu-work .ln-list>.list-group{padding:7px 15px 5px;background:#f7f9fc;border-bottom:1px solid #e6ecf3}
+#fu-work .ln-item+.list-group{border-top:1px solid #e6ecf3}
+#view-issues [data-hot] .ln-dday{color:#bd2639;background:#fff1f2;border-color:#f3cbd0}
+#fu-caption .ln-btn{margin-left:8px}
+#reservations .rc-tools{padding:6px 0}
+#reservations .rc-tools>*{height:42px}
+#rc-details>*{margin:0}
+#rc-details>*+*{margin-top:8px}
+#rc-details[open]{margin:2px 0 8px;padding:10px;border:1px solid #dbe4ed;border-radius:10px;background:#fff}
+.rc-pick{display:flex;flex-wrap:wrap;gap:6px}
+#reservations .rc-pick #rc-today{margin:0}
+#reservations .rc-more-actions{flex-wrap:wrap}
+#reservations .rc-controls{margin:2px 0 8px}
+#reservations .rc-controls[hidden]{display:none}
+#iss-viewtoggle{display:inline-flex;margin-bottom:8px}
+@media(max-width:720px){
+ .tabline{margin-top:-12px;gap:4px}
+ .tabline.fu-tabs>div>button{padding:0 8px;font-size:13px}
+ .tabline #btn-issue-new{min-height:30px;height:30px;padding:0 8px;font-size:12px}
+ .tabline>div>button,#reservations .tabline>div>button{height:44px;padding:0 10px;font-size:14px}
+ .tabline>div>button b{font-size:11.5px}
+ .tabline>div>button[aria-pressed=true]::after{left:8px;right:8px}
+ #fu-work .ln-list>.list-group{padding:6px 11px 5px}
+}
+@media(max-width:385px){
+ .tabline>div>button,#reservations .tabline>div>button{padding:0 7px;font-size:13px}
+ .tabline.fu-tabs>div>button{padding:0 5px;font-size:12.5px}
+}
 #view-issues #btn-issue-new{margin:0 0 0 auto;min-height:34px;white-space:nowrap}
-#view-issues .fu-stats{grid-template-columns:repeat(4,minmax(0,1fr));padding:6px;gap:5px}
-#view-issues .fu-stats button{display:flex;gap:7px;align-items:center;justify-content:center;min-height:45px;padding:5px 0;font-size:14px}
-#view-issues .fu-stats b{font-size:19px}
-.fu-switch,#iss-scope,#iss-templates{display:flex;gap:4px;align-items:center}
-.fu-switch{justify-content:space-between}
-#iss-scope,#iss-templates{background:#e9eef5;border-radius:10px;padding:3px}
-#iss-scope button,#iss-templates button{border:1px solid transparent;border-radius:8px;background:transparent;font:inherit;font-size:14px;font-weight:650;white-space:nowrap;color:#44566c;min-height:34px;padding:3px 12px;cursor:pointer}
-#iss-scope [aria-pressed=true],#iss-templates [aria-pressed=true]{background:#fff;color:#045e9e;box-shadow:0 1px 4px #17365d16;border-color:#ccdae8}
-#iss-store-n{display:inline-block;margin-left:4px;min-width:17px;padding:0 4px;border-radius:9px;background:#0067ad;color:#fff;font-size:11px;font-style:normal;font-weight:700;line-height:17px;text-align:center}
+#iss-templates{display:flex;gap:4px;align-items:center}
+#iss-templates{background:#e9eef5;border-radius:10px;padding:3px}
+#iss-templates button{border:1px solid transparent;border-radius:8px;background:transparent;font:inherit;font-size:14px;font-weight:650;white-space:nowrap;color:#44566c;min-height:34px;padding:3px 12px;cursor:pointer}
+#iss-templates [aria-pressed=true]{background:#fff;color:#045e9e;box-shadow:0 1px 4px #17365d16;border-color:#ccdae8}
 #fu-else{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
-#iss-store-n.is-hot{background:#bd2639}
-#iss-store-near{display:flex;align-items:center;gap:4px;width:100%;min-height:36px;margin:6px 0 0;padding:4px 10px;border:1px solid #cfe3f4;border-radius:9px;background:#eaf5ff;color:#44566c;font:inherit;font-size:13px;font-weight:600;text-align:left;white-space:nowrap;cursor:pointer}
-#iss-store-near b{color:#0067ad}
-#iss-store-near span{min-width:0;overflow:hidden;text-overflow:ellipsis;color:#01113c}
-#iss-store-near em{flex:none;font-style:normal}
-#iss-store-near i{flex:none;margin-left:auto;font-style:normal}
-#iss-store-near.is-hot{background:#fff1f2;border-color:#f3cbd0}
-#iss-store-near.is-hot b{color:#bd2639}
-#view-issues [data-store-near=soon] .ln-dday{color:#0067ad;background:#eaf5ff;border-color:#cfe3f4}
-#view-issues [data-store-near=hot] .ln-dday{color:#bd2639;background:#fff1f2;border-color:#f3cbd0}
-#iss-store-n[hidden],#fu-else[hidden],#iss-store-near[hidden]{display:none}
 #iss-viewtoggle button{height:36px;font-size:13px}
 #view-issues .iss-search-top{margin:0;padding:6px 0}
-#iss-options{min-height:40px}
 #view-issues #iss-tools{margin:2px 0 8px;padding:8px;border:1px solid #dbe4ed;border-radius:10px;background:#fff}
 #view-issues #iss-tools .ln-filters,#view-issues #iss-tools .iss-quick{flex-wrap:wrap}
 #view-issues #iss-tools .iss-quick button{flex:none;padding:0 9px}
@@ -3670,20 +3666,17 @@ article.post.is-missing .post-meta,article.post.is-missing #btn-copy-link,articl
 #iss-fast input,#iss-fast select{height:43px;min-width:0;width:100%}
 #fast-preview{background:#edf6ff;color:#124f7e;padding:10px 12px;border-radius:8px;font-size:14px;overflow-wrap:anywhere;line-height:1.55;font-weight:650}
 @media(max-width:600px){
- #view-issues .fu-stats button{flex-direction:column;gap:0;line-height:1.3;font-size:12px}
- #iss-scope button,#iss-viewtoggle button{font-size:13px;padding:3px 8px}
- #iss-scope button{padding:3px 5px}
+ #iss-viewtoggle button{font-size:13px;padding:3px 8px}
 }
 @media(max-width:385px){
- #iss-scope button,#iss-viewtoggle button{padding:3px 4px}
+ #iss-viewtoggle button{padding:3px 4px}
 }
 @media(max-width:600px){
  #iss-templates button{font-size:13px}
  #rc-conditions .rc-line{gap:4px}
 }
 @media(max-width:370px){
- #iss-scope button,#iss-viewtoggle button{padding:3px 5px;font-size:12px}
- #view-issues .ln-sum-head{padding:6px;gap:5px}
+ #iss-viewtoggle button{padding:3px 5px;font-size:12px}
  #view-issues #btn-issue-new{padding:0 7px}
  #iss-fast .ln-two{grid-template-columns:minmax(0,1fr)}
  #iss-templates button{font-size:12px}
