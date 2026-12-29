@@ -4962,8 +4962,12 @@
      일정 메모도 여러 줄로 쓰는 칸이 됐으니 카드에서도 입력한 그대로 보여 준다.
      먼저 esc()로 전부 글자로 막고, 그다음 `**굵게**`만 <strong>으로 바꾼다 — 태그를 넣어도 글자로 보인다.
      줄바꿈·연속 띄어쓰기는 .iss-next·.iss-result 의 white-space:pre-wrap 이 그대로 살린다. */
+  /* 2026-12-29: 예전 글에 글자로 남은 <b>·<code> 같은 태그는 화면에서만 뺀다(실행하지 않고 지움, DB 값은 그대로) */
+  function noTagText(s) {
+    return String(s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/?(?:b|strong|i|em|u|s|code|pre|mark|small|span|p|div)(?:\s[^<>]*)?>/gi, '');
+  }
   function issueRichText(s) {
-    return esc(s).replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    return esc(noTagText(s)).replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
   }
 
   /* 2026-12-18 — ` / `로 이어 쓴 긴 메모를 [상세]에서 항목별로 한 줄씩 끊어 준다.
@@ -4972,7 +4976,7 @@
   /* 2026-12-27 종훈 '후속관리도 고객예약처럼': 상세 본문은 고객예약과 같은 renderBody(줄바꿈·굵게·{red}·{형광}·목록·구분줄)로 그린다.
      ` / `로 이어 쓴 메모는 지금처럼 항목마다 한 줄씩 끊은 뒤 넘긴다. DB 값은 그대로. */
   function issueMemoText(s) {
-    const parts = String(s || '')
+    const parts = noTagText(s)
       .split(/\s+\/\s*|\s*\/\s+/)
       .map((p) => p.trim())
       .filter((p) => p.length > 0);
@@ -5093,7 +5097,9 @@
       ? `예약 ${fmtKstDateTime(i.scheduled_at)}`
       : issueDueYmd(i) ? `목표 ${fmtMd(issueDueYmd(i))}` : '날짜 없음';
     const done = issueIsDone(i);
-    const badge = done ? '<span class="ln-dday is-done">완료</span>' :
+    /* 완료 건은 '완료 12.29' 하나로 — 날짜가 목표일인지 완료일인지 헷갈리지 않게. 올해가 아니면 연도까지. */
+    const doneDay = done && i.completed_at ? kstYmd(i.completed_at) : '';
+    const badge = done ? `<span class="ln-dday is-done">완료${doneDay ? ' ' + (doneDay.slice(0, 4) === todayKstYmd().slice(0, 4) ? '' : doneDay.slice(2, 4) + '.') + fmtMd(doneDay) : ''}</span>` :
       (n == null ? '' : `<span class="ln-dday ${ddayClass(n)}">${esc(ddayText(n))}</span>`);
     /* 카드에 남기는 핵심 배지 2개 — 업무 종류(없으면 말머리) + `필수`만 */
     const keyTask = task
@@ -5115,7 +5121,7 @@
           ${i.amount != null ? `<span class="iss-amount iss-detail-amt">${esc(won(i.amount))}</span>` : ''}
         </div>
         ${i.next_action ? `<h4 class="iss-sec">할 일 · 메모</h4><div class="post-body iss-body">${renderBody(issueMemoText(i.next_action))}</div>` : ''}
-        ${i.result_note ? '<h4 class="iss-sec">'+(done?'처리 결과':'진행 메모')+'</h4><div class="post-body iss-body iss-record">'+renderBody(i.result_note)+'</div>' : ''}
+        ${i.result_note ? '<h4 class="iss-sec">'+(done?'처리 결과':'진행 메모')+'</h4><div class="post-body iss-body iss-record">'+renderBody(noTagText(i.result_note))+'</div>' : ''}
         <div class="fu-memo">
           <textarea rows="2" maxlength="800" data-fu-memo-text="${esc(i.id)}" aria-label="메모 추가" placeholder="메모 추가 · 예) 전화 안 받음, 내일 다시"></textarea>
           <button type="button" class="ln-btn" data-fu-memo-save="${esc(i.id)}">메모 저장</button>
@@ -5138,8 +5144,8 @@
         </span>
       </div>
       <div class="ln-item-meta">
-        <span class="fu-summary">${esc((cust && i.title.replace(cust,'').replace(task,'').trim().replace(/^[ ·:–-]+|[ ·:–-]+$/g,'')) || i.next_action || i.result_note || i.status)}</span>
-        <span class="iss-when"><span class="iss-due">${esc(done && i.completed_at ? kstYmd(i.completed_at) : state.issuesQ.trim() && !i.scheduled_at ? i.due_date || '날짜 없음' : when)}</span></span>
+        <span class="fu-summary">${esc((cust && i.title.replace(cust,'').replace(task,'').trim().replace(/^[ ·:–-]+|[ ·:–-]+$/g,'')) || noTagText(i.next_action || i.result_note) || i.status)}</span>
+        <span class="iss-when"${doneDay ? ' hidden' : ''}><span class="iss-due">${esc(state.issuesQ.trim() && !i.scheduled_at ? i.due_date || '날짜 없음' : when)}</span></span>
       </div>
       ${detail}
     </li>`;
@@ -5445,6 +5451,19 @@
     }
     syncPane();
     renderIssueHistory();
+  }
+
+  /* 2026-12-29 종훈 '기본을 고객지원으로': 타일로 들어오면 늘 고객지원 첫 화면부터. 상세를 보고 뒤로 올 때는 보던 탭 그대로. */
+  function resetIssuesHome() {
+    state.issuesScope = '고객지원'; state.issuesFilter = '전체'; state.issuesMonth = '전체'; state.issuesLate = false;
+    state.issuesQ = ''; $('#iss-q').value = ''; $('#iss-month-pick').value = '';
+    $('#iss-options').setAttribute('aria-expanded', 'false');
+    selectedIssue = ''; savedSearch = null;
+  }
+  /* 홈 타일 숫자(오늘 건)가 매장업무뿐인 날에만 매장업무로 연다 */
+  function issueTileScope() {
+    const today = issueStore().list.filter((i) => !issueIsDone(i) && issueDaysLeft(i) === 0);
+    return today.length && today.every((i) => issueHomeScope(i) === '매장업무') ? '매장업무' : '고객지원';
   }
 
   async function loadIssues(force, keepView) {
@@ -6714,15 +6733,13 @@
       /* 2026-12-24 #503: 방문 예약은 개통 전 = 고객예약. 옛 링크(?filter=visits)는 고객예약으로 보낸다 */
       if (params.get('filter') === 'visits') { location.replace('#/c/' + encodeURIComponent('고객예약')); return; }
       const fromTile = state.issuesFromTile; state.issuesFromTile = false;
+      if (fromTile) resetIssuesHome();
       await loadIssues();
       /* 링크가 가리키는 건이 있는 메뉴를 연다. 첫 화면 숫자(오늘 건수)가 매장업무뿐이면 매장업무로. */
       const target = issueById(params.get('open'));
       let scope = state.issuesScope;
       if (target) scope = issueIsDone(target) && target.category==='고객예약' ? ISSUE_DONE_SCOPE : issueHomeScope(target);
-      else if (fromTile) {
-        const today = issueStore().list.filter((i) => !issueIsDone(i) && issueDaysLeft(i) === 0);
-        if (today.length && today.every((i) => issueHomeScope(i)==='매장업무')) scope = '매장업무';
-      }
+      else if (fromTile) scope = issueTileScope();
       if (scope !== state.issuesScope) { state.issuesScope = scope; selectedIssue = ''; renderIssues(); }
       /* 고객예약 '진행 중'의 개통 전 일정에서 누르면 그 건의 수정 창을 바로 연다 */
       const openId = params.get('open');
@@ -6936,7 +6953,7 @@
         return;
       }
       if (nav === 'issues') {
-        if (state.view === 'issues') { loadIssues(true); return; }
+        if (state.view === 'issues' && location.hash === '#/issues') { resetIssuesHome(); if (state.issues) state.issuesScope = issueTileScope(); loadIssues(true); return; }
         state.issuesFromTile = true;
         location.hash = '#/issues';
         if (location.hash === before) loadIssues();
@@ -6960,6 +6977,11 @@
         state.dirty = true;
         location.hash = target;
         return;
+      }
+      /* 고객예약 타일도 늘 '진행 중' 첫 화면부터 (상세에서 뒤로 가기만 보던 자리로) */
+      if (nav === '고객예약') {
+        booking?.home();
+        if (state.view === 'list' && state.category === nav && !classic && booking && (!state.subcat || state.subcat === '전체')) { booking.show(); return; }
       }
       if (nav === state.category && state.view === 'list') {
         /* 같은 말머리 타일을 다시 누르면 소제목을 `전체`로 돌린다 */
