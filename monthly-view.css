@@ -2262,24 +2262,31 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
 .yn-cell{position:relative;display:block;line-height:inherit}
 .yn-cell[data-from]::before{position:absolute;inset:auto 0 100%;content:attr(data-from);white-space:nowrap}
 .yn-cell.yn-down[data-from]::before{inset:100% 0 auto}
-.ym-goal{grid-column:1/-1;min-width:0;font-variant-numeric:tabular-nums}
-.ym-goal button,.ym-goal input{font:inherit;letter-spacing:-.02em}
-.ym-goal button{min-height:42px;cursor:pointer;line-height:1.35}
-.ym-goal .ym-edit{display:flex;align-items:center;flex-wrap:wrap;gap:10px;background:#f3f7fc;color:#245485;font-size:13px;font-weight:700;padding:8px 12px;width:100%;border:0;border-radius:12px;text-align:left}
-.ym-edit svg{flex:none}
+.hero-label .ym-toggle{position:relative;margin-left:6px;padding:0 6px;min-width:22px;height:22px;border:0;border-radius:11px;background:#eef3f9;color:#4b6280;font:inherit;font-size:12.5px;font-weight:800;line-height:22px;vertical-align:1px;cursor:pointer;font-variant-numeric:tabular-nums}
+.hero-label .ym-toggle::after{content:'';position:absolute;top:50%;left:50%;width:max(100%,44px);height:44px;transform:translate(-50%,-50%)}
+.hero-label .ym-toggle.is-set{color:#0067ad;background:#e6f2fb}
+.hero-label .ym-toggle.is-done{color:#08664f;background:#e1f5ee}
+.hero-label .ym-toggle[hidden]{display:none}
+.ym-goal{grid-column:1/-1;min-width:0;padding:10px 12px;border-radius:12px;background:#f3f7fc;color:#1a3655;font-size:13px;font-variant-numeric:tabular-nums}
+.ym-info,.ym-goal form,.ym-goal label,.ym-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.ym-info svg{flex:none}
+.ym-info .ym-actions{margin-left:auto}
 .ym-rate{font-size:20px;font-weight:800}
-.ym-lines{display:grid;color:#50617b;gap:2px;font-size:12px;overflow-wrap:anywhere}
+.ym-lines{display:grid;gap:2px;color:#50617b;font-size:12px;overflow-wrap:anywhere}
 .ym-lines b{color:#182c47;font-size:14px}
-.ym-change{margin-left:auto}
-.ym-goal form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:#1a3655}
-.ym-goal label,.ym-actions{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-weight:700}
-.ym-goal input,.ym-actions button{background:#fff;color:#183957;border:1px solid #c5d3e4;border-radius:8px;padding:8px 10px}
-.ym-goal input{font-size:16px;width:146px;max-width:100%;text-align:right}
-.ym-actions button[type=submit]{background:#0067ad;color:#fff;border-color:#0067ad}
-.ym-goal small{display:block;flex-basis:100%;color:#52617b;font-size:12px}
+.ym-goal label{gap:5px;font-weight:700}
+.ym-goal input,.ym-goal button{font:inherit;min-height:40px;padding:0 12px;border:1px solid #c5d3e4;border-radius:8px;background:#fff;color:#183957}
+.ym-goal input{width:146px;max-width:100%;font-size:16px;text-align:right}
+.ym-goal button{font-weight:700;cursor:pointer}
+.ym-goal button[type=submit]{background:#0067ad;border-color:#0067ad;color:#fff}
+.ym-goal :disabled{opacity:.55;cursor:default}
+.ym-goal small{flex-basis:100%;color:#a1401b;font-size:12px}
+.ym-goal small:empty{display:none}
 @media(max-width:430px){
- .ym-edit svg{width:36px;height:36px}
- .ym-goal .ym-edit{gap:7px;padding:7px}
+ .ym-info{gap:7px}
+ .ym-info svg{width:36px;height:36px}
  .ym-rate{font-size:16px}
  .ym-lines b{font-size:13px}
+ .ym-info .ym-actions{gap:5px}
+ .ym-info .ym-actions button{padding:0 9px}
 }
