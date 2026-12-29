@@ -37,6 +37,22 @@
     }
     return Math.round(value);
   }
+  // 개통일 기준 추정. 월말은 원래 개통일을 기준으로 보정해 다음 달에 다시 맞춘다.
+  function accruedByCycle(start, used, monthly) {
+    const asOf = plus(start,used);
+    const full = cycles(start,asOf,60);
+    const anchor = anniversary(start,full);
+    const length = diff(anchor,anniversary(start,full+1));
+    return Math.round(monthly*(full+diff(anchor,asOf)/length));
+  }
+  // 선납금과 수수료는 양수·음수 백업 모두 차감으로 한 번만 적용한다.
+  function settlement({rebate,prepaid,port},gr=0,received=null) {
+    if (![rebate,prepaid,port,gr].every(Number.isSafeInteger) ||
+        (received !== null && (!Number.isSafeInteger(received) || received<0))) return null;
+    const expected = rebate-Math.abs(prepaid)-Math.abs(port)+gr;
+    if (!Number.isSafeInteger(expected)) return null;
+    return {expected,delta:received===null ? null : received-expected};
+  }
   function loan(amountWon, count, rate, paid) {
     if (!amount(amountWon) || !Number.isInteger(count) || count < 0 || count > 60 ||
         (!count && amountWon) || !Number.isInteger(paid) || paid < 0 || paid > count ||
@@ -62,7 +78,7 @@
     if (!installment) return null;
     const ratio = hold => Math.max(0,Math.min(1,t.left/(t.days-hold)));
     const isPlan = p.type === '선택약정';
-    const accrued = isPlan ? (actual.accrued ?? earned(p.start,Math.min(t.used,t.days),p.monthly)) : 0;
+    const accrued = isPlan ? (actual.accrued ?? (p.method==='cycle' ? accruedByCycle : earned)(p.start,Math.min(t.used,t.days),p.monthly)) : 0;
     const refund = Math.round(accrued * ratio(t.hold));
     const carrier = isPlan ? 0 : Math.round(p.carrier * ratio(180));
     // Only agreed refundable distributor support, never the store's full customer discount.
@@ -70,7 +86,7 @@
     const total = installment.balance + carrier + refund + (p.includeNetwork ? network : 0);
     return {...t,installment,accrued,refund,carrier,network,total};
   }
-  const api = {plus,term,anniversary,calculate,loan,cycles,earned};
+  const api = {plus,term,anniversary,calculate,loan,cycles,earned,accruedByCycle,settlement};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.YesCustomerBalance = api;
 })();

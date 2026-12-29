@@ -59,3 +59,29 @@ test('누락, 잘못된 계약 조건은 0원으로 오인하지 않음',()=>{
   assert.equal(on(0,{}, {paid:37}),null);
   assert.equal(on(-1),null);
 });
+
+const {accruedByCycle,settlement}=require('../customer-balance.js');
+test('개통일 월 경계 · 달력 월 방식 비교와 실누계 우선',()=>{
+  const a={...p,start:'2026-11-21',monthly:27500,type:'선택약정',principal:0,count:0,network:100000,includeNetwork:false,method:'cycle'};
+  assert.equal(calculate(a,'2026-12-29').total,34597);
+  assert.equal(calculate({...a,method:'calendar'},'2026-12-29').total,34005);
+  assert.equal(calculate({...a,includeNetwork:true},'2026-12-29').total,134597);
+  assert.equal(calculate(a,'2026-12-29',{accrued:0}).total,0);
+  assert.equal(calculate({...a,months:0},'2026-12-29'),null);
+  assert.equal(accruedByCycle('2024-01-31',29,20000),20000);
+  assert.equal(accruedByCycle('2024-01-31',60,20000),40000);
+  assert.equal(accruedByCycle('2026-12-22',7,20000),Math.round(20000*7/31));
+});
+test('거래처 입금액 · 양수 및 음수 차감, 미입력, 0원, 부족, 초과, GR',()=>{
+  for (const sign of [-1,1]) {
+    const g={rebate:500000,prepaid:sign*100000,port:sign*8000};
+    assert.deepEqual(settlement(g),{expected:392000,delta:null});
+    assert.equal(settlement(g,0,0).delta,-392000);
+    assert.equal(settlement(g,10000,402000).delta,0);
+    assert.equal(settlement(g,-5000,388000).delta,1000);
+    assert.equal(settlement(g,0,391999).delta,-1);
+    assert.equal(settlement(g,0,-1),null);
+    assert.equal(settlement(g,NaN,200),null);
+    assert.equal(settlement({...g,prepaid:undefined}),null);
+  }
+});
