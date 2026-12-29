@@ -384,6 +384,91 @@
     }
     /* 검색칸은 한 번만 만들고 결과 부분만 다시 그린다.
        (예전엔 글자 칠 때마다 검색칸까지 새로 만들어서, 폰 한글 자판에서 조합 중인 글자가 끊기고 검색이 안 됐다) */
+    /* 개통 기록별로 선택한다. 동명이인, 같은 번호의 이전 개통, 고객번호 누락 모두 구별. */
+    const desktop = window.matchMedia?.('(min-width: 901px)');
+    let selectedId = '', tableView = false;
+    desktop?.addEventListener('change', () => {
+      if (st.tab === 'find' && host.querySelector('#cu-q')) renderFind();
+    });
+
+    function statusTag(r) {
+      return r.상태 === '정상' ? '' :
+        `<span class="cu-st is-${r.상태 === '취소' ? 'cancel' : 'back'}">${esc(r.상태)}</span>`;
+    }
+    function unavailable(r) {
+      if (!eligible(r)) return '계산 제외';
+      if (![12,24].includes(r.약정기간)) return '약정기간 확인 필요';
+      return r.개통일 > filters.date ? '개통 전' : '조건 확인';
+    }
+    function previewRecord(r, a) {
+      const c = contract(r, filters.date);
+      const expiry = c.end ? c.end + (c.left > 0 ? ' · D-' + c.left : ' · 만료') : '—';
+      const installments = !r.할부원금 ? '할부 없음' : !r.할부개월 ? '기간 확인' :
+        r.할부개월 + '개월' + (a ? ' · 잔여 ' + a.remaining + '회' : '');
+      const pair = (key, value) => `<div><dt>${key}</dt><dd>${esc(value || '—')}</dd></div>`;
+      const memo = [['상담 메모',r.상담메모],['판매 메모',r.판매메모]].filter(([,v])=>v);
+      const penalty = r.할인유형 === '선택약정' ? '선택약정 반환금' : '예상 위약금';
+      return `<div class="cu-profile">
+        <div><h3>${esc(r.고객명)}${statusTag(r)} <span class="cu-carrier">${esc(r.통신사)}</span></h3>
+          <div class="cu-phone">${esc(r.연락처 || '연락처 없음')}<span>고객번호 <b>${esc(r.고객번호 || '—')}</b></span></div>
+        </div>
+        <div class="cu-model"><b>${esc(r.모델명)}</b><span class="cu-sub">${esc(r.개통모델)}</span></div>
+      </div>
+      <dl class="cu-facts">
+        ${pair('개통일',r.개통일)}${pair('가입유형',r.구분+' · '+ r.가입유형)}
+        ${pair('요금제',r.요금제)}${pair('월정액',won(r.월정액))}
+        ${pair('할인유형',r.할인유형)}${pair('약정 만료',expiry)}
+        ${pair('할부원금',won(r.할부원금))}${pair('할부기간',installments)}
+      </dl>
+      ${a ? `<dl class="cu-cost">
+        ${pair('잔여 할부금',won(a.principal))}${pair(penalty+(filters.include?' + 유통망':''),won(a.penalty))}
+        ${pair('할부금 + 위약금',won(a.total))}
+      </dl>
+      <p class="cu-sub">${esc(filters.date)} 기준 예상액 · 유통망 반환금 ${filters.include?'포함':'제외'} · 실제 청구액은 통신사 확인 필요</p>` :
+      `<p class="cu-no-calc">${unavailable(r)} · ${!eligible(r)?'정상 상태의 통신 3사 무선 약정만 계산해요.':'상세에서 개통일과 약정 조건을 확인하세요.'}</p>`}
+      <div class="cu-record-notes">${memo.length ? memo.map(([k,v])=>`<p><b>${k}</b>${esc(v)}</p>`).join('') : '<p><b>상담 메모</b>등록된 메모가 없어요.</p>'}</div>
+      <div class="cu-record-actions">
+        ${digits(r.연락처)?`<button type="button" class="ln-btn" data-cu-copy="${esc(r.연락처)}">번호 복사</button>`:''}
+        <button type="button" class="ln-btn" data-cu-open="${esc(r.id)}">${eligible(r)?'상세 · 계산':'상세 보기'}</button>
+      </div>`;
+    }
+
+    function paintSplit(box, list, values, limited) {
+      const picked = list.find(r=>r.id===selectedId) || list[0];
+      selectedId = picked.id;
+      box.innerHTML = `<div class="cu-split">
+        <div class="cu-directory">
+          <div class="cu-listhead"><b>고객 목록 <span>${list.length}건</span></b>${limited?'낮은 금액 순':'최신 개통일 순'}</div>
+          <div class="cu-choices" role="group" aria-label="개통 기록">
+          ${list.map((r,i)=>{
+            const value = values.get(r);
+            return `<button type="button" class="cu-pick" data-pick="${i}" aria-pressed="${r===picked}" aria-controls="cu-record">
+              <span class="cu-pick-line"><span><b>${esc(r.고객명)}</b>${statusTag(r)}</span><span>${esc(r.연락처)}</span></span>
+              <span class="cu-pick-line"><span>${esc(r.통신사)} · ${esc(r.모델명)}</span><span>${esc(r.개통일)}</span></span>
+              <span class="cu-pick-line"><span>${isSoon(r)?`<span class="cu-dd">만료 D-${contract(r,filters.date).left}</span>`:''}</span>
+              <strong>${value?won(value[filters.metric]):unavailable(r)}</strong></span>
+            </button>`;
+          }).join('')}
+          </div>
+        </div>
+        <section class="cu-record" id="cu-record" aria-label="선택한 개통 기록" aria-live="polite">${previewRecord(picked,values.get(picked))}</section>
+      </div>`;
+      const choices = box.querySelector('.cu-choices');
+      let active = choices.querySelector('[aria-pressed="true"]');
+      if (active.offsetTop + active.offsetHeight > choices.clientHeight)
+        choices.scrollTop = active.offsetTop - choices.clientHeight / 2;
+      choices.onclick = e => {
+        const button = e.target.closest('[data-pick]');
+        if (!button || active === button) return;
+        const r = list[Number(button.dataset.pick)];
+        selectedId = r.id;
+        active.setAttribute('aria-pressed','false');
+        active = button;
+        active.setAttribute('aria-pressed','true');
+        box.querySelector('#cu-record').innerHTML = previewRecord(r,values.get(r));
+      };
+    }
+
     function renderFind() {
       if (!host.querySelector('#cu-q')) {
         host.innerHTML = `${banner()}
@@ -396,6 +481,7 @@
         <div class="cu-tools">
           <button type="button" class="ln-filter" data-cu-soon aria-pressed="false">약정 만료 60일 안 <span class="ln-n" data-soon-n></span></button>
           <button type="button" class="ln-filter cu-more" data-cu-more aria-expanded="false" aria-controls="cu-limits">금액 조건 <span aria-hidden="true">▾</span></button>
+          <button type="button" class="ln-filter cu-layout-btn" data-layout aria-controls="cu-results"></button>
         </div></div>
         <div class="cu-limits" id="cu-limits">
           <label>기준일<input type="date" data-cf="date" value="${esc(filters.date)}"></label>
@@ -411,12 +497,14 @@
         const bar = document.querySelector('.topbar');
         if (host.style) host.style.setProperty('--cu-top', (bar ? bar.offsetHeight : 0) + 'px');
       }
+      const layout = host.querySelector('[data-layout]');
+      layout.textContent = tableView ? '분할 보기' : '표로 보기';
       const soon = host.querySelector('[data-cu-soon]');
       if (soon) { soon.classList.toggle('active', st.soon); soon.setAttribute('aria-pressed', String(st.soon)); }
       paintMore();
       paintFind();
     }
-    /* 폰: 금액 조건은 접어 두고, 조건을 걸어 둔 채 접으면 버튼에 표시한다 (PC 는 늘 펼침 — customers.css) */
+    /* 금액 조건을 접어도 적용 여부는 표시한다. */
     function paintMore() {
       const btn = host.querySelector('[data-cu-more]'), panel = host.querySelector('#cu-limits');
       if (!btn || !panel) return;
@@ -448,17 +536,26 @@
       const list = findRows().filter(r=>{
         const c = eligible(r) && calc.calculate({...contractInputs(r),includeNetwork:filters.include,method:filters.method},filters.date);
         if (!c) return !limited;
-        const amounts = {total:c.total,principal:c.installment.balance,penalty:c.total-c.installment.balance};
+        const amounts = {total:c.total,principal:c.installment.balance,penalty:c.total-c.installment.balance,remaining:c.installment.remaining};
         values.set(r,amounts);
         return !limited || amounts[filters.metric]<=limit;
       });
       if (limited) list.sort((a,b)=>values.get(a)[filters.metric]-values.get(b)[filters.metric]);
 
+      if (desktop?.matches && !tableView && list.length) {
+        const summary = document.createElement('p');
+        summary.className = 'cu-count';
+        summary.textContent = metricLabel + ' 예상액 · ' + filters.date + ' 기준 · 유통망 ' +
+          (filters.include?'포함':'제외') + (limited?' · '+won(limit)+' 이하 · 계산 불가 건 제외':'');
+        paintSplit(box, list, values, limited);
+        box.prepend(summary);
+        return;
+      }
       const body = list.map((r) => {
         const c = contract(r, filters.date);
         const estimate = values.get(r);
         const dd = c.used>=0 && c.left >= 0 && c.left <= 60 ? `<span class="cu-dd">만료 D-${c.left}</span>` : '';
-        const tag = r.상태 !== '정상' ? `<span class="cu-st is-${r.상태 === '취소' ? 'cancel' : 'back'}">${esc(r.상태)}</span>` : '';
+        const tag = statusTag(r);
         return `<tr data-cu-open="${esc(r.id)}" tabindex="0">
           <td class="cu-k">${esc(r.구분)}</td>
           <td class="cu-name"><b>${esc(r.고객명)}</b>${tag}<span class="cu-sub">${esc(r['고객번호'] || '—')}</span></td>
@@ -467,7 +564,7 @@
           <td class="cu-dev">${esc(r.모델명)}<span class="cu-sub">${esc(r.요금제)}</span></td>
           <td class="cu-day">${esc(r.개통일)}${dd}</td>
           <td class="cu-price cu-num">${estimate ? '<b data-metric="'+metricLabel+'">'+won(estimate[filters.metric])+'</b>' :
-            '<span class="cu-sub">'+(eligible(r)?(![12,24].includes(r.약정기간)?'약정기간 확인 필요':r.개통일>filters.date?'개통 전':'조건 확인'):'계산 제외')+'</span>'}</td>
+            '<span class="cu-sub">'+unavailable(r)+'</span>'}</td>
           <td class="cu-go"><button type="button" class="ln-btn cu-open" data-cu-open="${esc(r.id)}">상세 <span aria-hidden="true">›</span></button></td>
         </tr>`;
       }).join('');
@@ -768,6 +865,9 @@
       updateLedger();
     });
     host.addEventListener('click', e=>{
+      if (e.target.closest('[data-layout]')) { tableView=!tableView; renderFind(); return; }
+      const copy = e.target.closest('[data-cu-copy]');
+      if (copy) { copyText(copy, copy.dataset.cuCopy); return; }
       if (e.target.closest('[data-cu-more]')) { st.more=!st.more; paintMore(); return; }
       if (!e.target.closest('[data-fill]')) return;
       const line=e.target.closest('[data-ledger]');
@@ -833,7 +933,7 @@
         if (tab) st.tab = ['find', 'sales', 'settle'].includes(tab) ? tab : 'find';
         render();
       },
-      reset() { st.tab = 'find'; st.q = ''; st.soon = false; deposits.clear(); st.telco=''; st.vendor=''; st.mine=false;
+      reset() { selectedId=''; tableView=false; st.more=false; st.tab = 'find'; st.q = ''; st.soon = false; deposits.clear(); st.telco=''; st.vendor=''; st.mine=false;
         today=opts.today ? opts.today() : ymd(new Date()); st.month=BACKUP_DAY.slice(0,7);
         Object.assign(filters,{date:today,metric:'total',limit:'',include:false,method:'cycle'}); closeDetail(); host.innerHTML = ''; },
       close: closeDetail
