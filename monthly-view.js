@@ -15,7 +15,7 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261223-3';
+  const VER = '20261229-11';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, todayEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
@@ -1472,6 +1472,88 @@
     return s + '</svg>';
   }
 
+  // 숫자 애니메이션은 같은 사용자의 같은 달 실적이 실제 바뀐 경우에만 실행한다.
+  let lastProfit = null;
+  function profitMotion(value, hero) {
+    if (!value || !S.uid) return;
+    const month = S.month;
+    const text = value.textContent.trim();
+    if (!/^-?[\d,]+원$/.test(text)) return;
+    const amount = n_(text);
+    const prev = lastProfit?.month === month ? lastProfit : null;
+    lastProfit = {month, text, amount};
+    if (prev && prev.amount !== amount) {
+      window.YesMotion?.roll(value, prev.text, amount < prev.amount, true);
+    }
+    if (!hero) return;
+    const key = 'yes.profit.goal.v1.' + S.uid + '.' + month;
+    let target = 0;
+    try { target = Number(localStorage.getItem(key)); } catch (_) {}
+    if (!Number.isSafeInteger(target) || target<=0) target = 0;
+    const box = document.createElement('div');
+    box.className = 'ym-goal';
+    hero.appendChild(box);
+    const percent = (num,goal) => Math.max(0, num/goal * 100);
+    const fill = (num,goal) => Math.min(100,percent(num,goal));
+    function draw(oldFill) {
+      box.innerHTML = '<button type="button" class="ym-edit"></button>';
+      const edit = box.firstElementChild;
+      if (!target) {
+        edit.textContent = '+ 순이익 목표 설정';
+      } else {
+        const left = target - amount;
+        const label = Math.floor(Math.max(0,amount)*1000/target)/10;
+        const color = left>0?'#0075ba':'#08765f';
+        edit.innerHTML = `<svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true">
+          <circle cx="24" cy="24" r="20" fill="none" stroke="#e3eaf3" stroke-width="4"/>
+          <circle class="ym-ring" cx="24" cy="24" r="20" pathLength="100" fill="none" stroke="${color}"
+            stroke-width="4" transform="rotate(-90 24 24)" stroke-dasharray="100 100" stroke-dashoffset="${100-fill(amount,target)}"/></svg>
+          <span class="ym-rate" style="color:${color}">${label.toLocaleString('ko-KR')}%</span>
+          <span class="ym-lines"><span>목표 ${formatWon_(target)}</span><b>${left>0 ? formatWon_(left)+' 남음' : left<0 ? formatWon_(-left)+' 초과 달성' : '목표 달성'}</b></span>
+          <span class="ym-change">수정</span>`;
+        if (oldFill != null && oldFill!==fill(amount,target)) {
+          window.YesMotion?.play(edit.querySelector('.ym-ring'), [
+            {strokeDashoffset:String(100-oldFill)}, {strokeDashoffset:String(100-fill(amount,target))}
+          ],410);
+        }
+      }
+      edit.onclick = editor;
+    }
+    function editor() {
+      box.innerHTML = `<form>
+        <label>${monthName_(month)}순이익 목표 <input inputmode="numeric" type="text" maxlength="21" autocomplete="off" placeholder="목표 금액" value="${target?target.toLocaleString('ko-KR'):''}">원</label>
+        <div class="ym-actions"><button type="submit">저장</button><button type="button" class="ym-cancel">취소</button>${target?'<button type="button" class="ym-delete">목표 해제</button>':''}</div>
+        <small role="status">이 브라우저에서만 해당 월에 적용돼요.</small>
+      </form>`;
+      const form = box.firstElementChild, field = form.querySelector('input');
+      const message = form.querySelector('small');
+      function cancel(){ draw(); box.firstElementChild.focus({preventScroll:true}); }
+      function save(next) {
+        const before = target ? fill(amount,target) : 0;
+        try {
+          if (next) localStorage.setItem(key,String(next)); else localStorage.removeItem(key);
+        } catch (_) { message.textContent='브라우저 저장 공간을 확인해 주세요.'; return; }
+        target = next;
+        draw(before);
+        box.firstElementChild.focus({preventScroll:true});
+      }
+      form.onsubmit = event => {
+        event.preventDefault();
+        const raw = field.value.trim();
+        const n = Number(raw.replace(/,/g,''));
+        if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(raw) || !Number.isSafeInteger(n) || n<1) {
+          message.textContent='목표는 1원 이상 정수로 입력해 주세요.'; field.focus(); return;
+        }
+        save(n);
+      };
+      form.querySelector('.ym-cancel').onclick=cancel;
+      form.querySelector('.ym-delete')?.addEventListener('click',()=>save(0));
+      form.onkeydown = e=>{ if(e.key==='Escape') cancel(); };
+      field.focus({preventScroll:true}); field.select();
+    }
+    draw(prev && target ? fill(prev.amount,target) : null);
+  }
+
   // 종합의 두 카드만 정돈한다. 원본 코어와 대체 화면에서 같은 표시 규칙을 쓴다.
   function refineHome(d) {
     const hero = S.root.querySelector('#content .hero');
@@ -1500,6 +1582,7 @@
         '<div class="us"><span>중고</span><b>' + (100 - pi) + '</b></div></div>';
       split.replaceWith(g);
     }
+    profitMotion(hero.querySelector('.hero-value'),hero);
     summary.classList.add('mv-kpis');
     const count = n_(d.postpaidCount);
     const extras = [count > 0 ? '대당 ' + formatWon_(p / count) : '',
@@ -1547,7 +1630,7 @@
           core.client.renderUsed(tweakUsedData(d, d0, a && a.status === 'success' ? a : null)); afterUsedRender(d, core);
           wireClicks(); paintNav(d0); saveSnap(); return;
         }
-        if (S.tab === 'profit') { core.client.renderProfit(d); try { afterProfitRender(d0); const pl = S.root.querySelector('.pf-profit-label'); if (pl) pl.textContent = monthName_(month) + '순이익'; fixedProfitNote_(d, d0.period); } catch (e) { console.warn('월간 손익 보조', e); } wireClicks(); paintCloseBadge_(); paintNav(d0); saveSnap(); return; }
+        if (S.tab === 'profit') { core.client.renderProfit(d); try { afterProfitRender(d0); profitMotion(S.root.querySelector('.pf-profit-value')); const pl = S.root.querySelector('.pf-profit-label'); if (pl) pl.textContent = monthName_(month) + '순이익'; fixedProfitNote_(d, d0.period); } catch (e) { console.warn('월간 손익 보조', e); } wireClicks(); paintCloseBadge_(); paintNav(d0); saveSnap(); return; }
         core.client.render(d);
         if (d0.isCur) {
           let a = null; try { a = core.server.analysis(month); } catch (e) { console.warn('월간 분석', e); }
@@ -1620,7 +1703,12 @@
     return cssLoading;
   }
   function saveSnap(){
-    try { const main = S.root.querySelector('.app'); if (main) localStorage.setItem(SNAP_KEY, JSON.stringify({ v: VER, day: kstYmd(new Date()), month: S.month, tab: S.tab, html: main.outerHTML })); } catch (_) {}
+    try { const main = S.root.querySelector('.app'); if (!main) return;
+      // 저장하는 첫 화면에는 이전 금액이나 기기별 목표 입력란을 남기지 않는다.
+      const snapshot=main.cloneNode(true);
+      snapshot.querySelectorAll('.ym-goal').forEach(el=>el.remove());
+      snapshot.querySelectorAll('.yn-clip').forEach(el=>el.replaceWith(el.textContent));
+      localStorage.setItem(SNAP_KEY, JSON.stringify({ v: VER, day: kstYmd(new Date()), month: S.month, tab: S.tab, html: snapshot.outerHTML })); } catch (_) {}
   }
   function showSnapOrSkeleton(){
     let snap = null;
@@ -1675,6 +1763,8 @@
   }
 
   function show(db, host, force, nav){
+    if (S.uid !== nav?.uid) lastProfit = null;
+    S.uid = nav?.uid;
     S.db = db;
     if (!S.root || S.host !== host) { S.host = host; S.root = host.shadowRoot || host.attachShadow({ mode: 'open' }); }
     if (nav) {

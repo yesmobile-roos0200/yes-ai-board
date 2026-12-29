@@ -2256,3 +2256,30 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
 #summary.mv-kpis .more-btn{position:relative}
 #summary.mv-kpis .more-btn::before{content:'';position:absolute;top:-8px;bottom:-8px;left:-6px;right:-10px}
 #content .mv-flow-sub .mv-nw{white-space:nowrap}
+
+/* 월간 순이익: 이전 금액은 시각 전환에만 사용하고 확정된 금액만 읽히게 한다. */
+.yn-clip{display:inline-block;vertical-align:bottom;overflow:hidden;line-height:inherit}
+.yn-cell{position:relative;display:block;line-height:inherit}
+.yn-cell[data-from]::before{position:absolute;inset:auto 0 100%;content:attr(data-from);white-space:nowrap}
+.yn-cell.yn-down[data-from]::before{inset:100% 0 auto}
+.ym-goal{grid-column:1/-1;min-width:0;font-variant-numeric:tabular-nums}
+.ym-goal button,.ym-goal input{font:inherit;letter-spacing:-.02em}
+.ym-goal button{min-height:42px;cursor:pointer;line-height:1.35}
+.ym-goal .ym-edit{display:flex;align-items:center;flex-wrap:wrap;gap:10px;background:#f3f7fc;color:#245485;font-size:13px;font-weight:700;padding:8px 12px;width:100%;border:0;border-radius:12px;text-align:left}
+.ym-edit svg{flex:none}
+.ym-rate{font-size:20px;font-weight:800}
+.ym-lines{display:grid;color:#50617b;gap:2px;font-size:12px;overflow-wrap:anywhere}
+.ym-lines b{color:#182c47;font-size:14px}
+.ym-change{margin-left:auto}
+.ym-goal form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:#1a3655}
+.ym-goal label,.ym-actions{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-weight:700}
+.ym-goal input,.ym-actions button{background:#fff;color:#183957;border:1px solid #c5d3e4;border-radius:8px;padding:8px 10px}
+.ym-goal input{font-size:16px;width:146px;max-width:100%;text-align:right}
+.ym-actions button[type=submit]{background:#0067ad;color:#fff;border-color:#0067ad}
+.ym-goal small{display:block;flex-basis:100%;color:#52617b;font-size:12px}
+@media(max-width:430px){
+ .ym-edit svg{width:36px;height:36px}
+ .ym-goal .ym-edit{gap:7px;padding:7px}
+ .ym-rate{font-size:16px}
+ .ym-lines b{font-size:13px}
+}

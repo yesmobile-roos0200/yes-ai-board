@@ -4500,7 +4500,7 @@
     });
   }
 
-  const MONTHLY_VIEW_VER = '20261223-3';
+  const MONTHLY_VIEW_VER = '20261229-11';
   /* ---------- 월간 (#/monthly) ----------
      2026-12-04 사장님 요청: 일정 옆 '월간' 탭. 읽기 전용 · 화면과 계산은 monthly-view.js 에 따로 둔다. */
   let monthlyScript = null;
@@ -4531,7 +4531,7 @@
       host.innerHTML = '<p class="muted" style="padding:16px">' + (DEMO ? '체험 모드에서는 월간 화면을 볼 수 없습니다.' : '월간 화면을 불러오지 못했습니다. 새로고침해 주세요.') + '</p>';
       return;
     }
-    await window.YesMonthly.show(db, host, !!force, { monthEl: $('#nav-month'), tabsEl: $('#nav-month-tabs'), todayEl: $('#nav-month-today') });
+    await window.YesMonthly.show(db, host, !!force, { uid:state.session?.user?.id, monthEl: $('#nav-month'), tabsEl: $('#nav-month-tabs'), todayEl: $('#nav-month-today') });
   }
 
   /* ---------- 조직도 (#/org) ----------
@@ -4842,6 +4842,7 @@
     meter.value=pct;
     meter.setAttribute('aria-valuetext',total?`전체 ${total}건 중 ${done.length}건 완료`:'등록된 업무 없음');
     $('#iss-month-percent').textContent=total?pct+'%':'—';
+    window.YesMotion?.follow($('#iss-monthhead'), ym, open.length, done.length, pct);
     const cal=$('#iss-cal');
     const months=issueMonthGridMonths(ym,buckets);
     const buttons=months.map((m,idx)=>{

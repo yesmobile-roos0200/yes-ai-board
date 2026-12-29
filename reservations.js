@@ -75,6 +75,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       if(data.length<500)return out;
     }
   }
+  let knownCards=null;
   async function refresh() {
     const ticket=++request;
     if(!rows.length) $('#rc-list').textContent='고객예약을 불러오는 중…';
@@ -122,7 +123,18 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       onSchedule(visits);
       ready=true;
       $('#rc-warn').hidden=true;
+      const added = knownCards ? rows.filter(r=>!r.report && going(r) && !knownCards.has(r.key)).length : 0;
+      knownCards=new Set(rows.map(r=>r.key));
       render();
+      if (added) {
+        const countEl=$('#rc-modes [data-mode="진행중"] b');
+        if (countEl) {
+          countEl.classList.add('rc-arrived');
+          countEl.title='새 상담 '+added+'건';
+          window.YesMotion?.pop(countEl);
+          setTimeout(()=>{ countEl.classList.remove('rc-arrived');countEl.removeAttribute('title'); },2500);
+        }
+      }
     } catch(err) {
       if(ticket!==request)return;
       $('#rc-warn').hidden=false;
@@ -393,6 +405,15 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     }).join('');
     return `${sumHtml}<div class="rc-tl">${tlHtml}</div>`;
   }
+  function priceDrop(r,sheet) {
+    if (expired(r)) return '';
+    const amounts=window.YesMotion?.prices([sheet,r.terms].filter(Boolean).join('\n'));
+    if (!amounts) return '';
+    const {list,final,financed}=amounts;
+    return `<div class="rc-prices"><span>출고가 <s>${money(list)}</s></span>
+      <strong><small>${financed?'할부원금':'구매가'}</small> <b>${money(final)}</b></strong>
+      ${financed?'':'<em>'+money(list-final)+' 할인</em>'}</div>`;
+  }
   function detail(r) {
     const post=r.post, {sheet,body}=splitDetail(r);
     const showQuote=!r.report&&(sheet||r.price!=null||r.terms||r.quoted||r.expires);
@@ -405,8 +426,8 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       ${r.model?'<p>'+e(r.model)+'</p>':''}
       ${r.report?'':`<div class="rc-prio-pick" role="group" aria-label="중요도"><span>중요도</span>${[[1,'1순위'],[2,'2순위'],[0,'일반']].map(([n,t])=>`<button type="button" data-prio="${n}" data-key="${r.key}" aria-pressed="${prio(r)===n}">${t}</button>`).join('')}</div>`}
       ${showQuote?`<section class="rc-sheet">
-        <div class="rc-line"><b>고객 견적서</b>${r.price!=null?'<strong>'+e(money(r.price))+'</strong>':''}</div>
-        ${dates?'<p>'+e(dates)+'</p>':''}
+        <div class="rc-line"><b>고객 견적서</b>${r.price!=null?'<strong><small>안내 </small>'+e(money(r.price))+'</strong>':''}</div>
+        ${priceDrop(r,sheet)}\n        ${dates?'<p>'+e(dates)+'</p>':''}
         ${expired(r)?'<strong class="rc-alert">유효기간 경과 · 정책 재확인</strong>':''}
         ${r.terms?'<div class="rc-note">'+e(r.terms)+'</div>':''}
         ${sheet?'<div class="post-body">'+renderBody(sheet)+'</div>':''}
@@ -727,8 +748,14 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     if(d.prio)setPrio(rows.find(r=>r.key===d.key),Number(d.prio));
     if(d.again)saveAgain(rows.find(r=>r.key===d.key),d.again,b.closest('form')?.elements.note.value.trim()||'');
     if(d.card){
+      const changed = selected!==d.card;
       selected=selected===d.card&&!wide.matches?'':d.card;
       render();
+      const price = $('.rc-prices');
+      if (changed && price) {
+        window.YesMotion?.roll(price.querySelector('b'),price.querySelector('s').textContent,true,true);
+        window.YesMotion?.pop(price.querySelector('em'));
+      }
       const active=$('[aria-expanded=true].rc-card');
       if(active&&!wide.matches) active.scrollIntoView({block:'start'});
       if(active) active.focus({preventScroll:true});

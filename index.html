@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="assets/yes-icon-180.png?v=20261215-6">
 <link rel="manifest" href="manifest.webmanifest?v=20261215-6">
 <meta name="apple-mobile-web-app-title" content="YES CORE">
-<link rel="stylesheet" href="style.css?v=20261229-10">
+<link rel="stylesheet" href="style.css?v=20261229-11">
 <!-- 2026-12-19 최적화: 스크립트 CDN·게시판 DB 서버와 미리 연결해 둔다 (월간 스크립트는 월간 열 때만 받음) -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://mveldownctofvhwcgnzz.supabase.co" crossorigin>
@@ -432,7 +432,7 @@
               <button type="button" data-im-status="open" aria-pressed="true">남은 <b id="iss-month-left"></b>건</button>
               <button type="button" data-im-status="done" aria-pressed="false">완료 <b id="iss-month-done"></b>건</button>
             </div>
-            <div class="im-progress"><progress id="iss-month-meter" aria-label="선택한 달의 완료율" value="0" max="100"></progress><span id="iss-month-percent"></span></div>
+            <div class="im-progress"><span class="im-track"><progress id="iss-month-meter" aria-label="선택한 달의 완료율" value="0" max="100"></progress><i class="im-fill" aria-hidden="true"></i></span><span id="iss-month-percent"></span></div>
           </div>
         </div>
         <div id="iss-cal"></div>
@@ -925,8 +925,9 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="reservations.js?v=20261229-3"></script>
-<script src="app.js?v=20261229-10"></script>
+<script src="yes-motion.js?v=20261229-11"></script>
+<script src="reservations.js?v=20261229-11"></script>
+<script src="app.js?v=20261229-11"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')
