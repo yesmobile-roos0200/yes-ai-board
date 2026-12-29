@@ -3616,6 +3616,7 @@ body:not(.is-monthly-view):has(#view-issues:not([hidden])) #tabs.is-pp.has-subro
 #rc-list>.list-group:first-child{padding-top:4px}
 #fu-work .ln-list>.list-group{padding:7px 15px 5px;background:#f7f9fc;border-bottom:1px solid #e6ecf3}
 #fu-work .ln-item+.list-group{border-top:1px solid #e6ecf3}
+#fu-work .iss-when[hidden]{display:none}
 #view-issues [data-hot] .ln-dday{color:#bd2639;background:#fff1f2;border-color:#f3cbd0}
 #fu-caption .ln-btn{margin-left:8px}
 #reservations .rc-tools{padding:6px 0}
