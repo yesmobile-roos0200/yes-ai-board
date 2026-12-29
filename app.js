@@ -489,6 +489,7 @@
     issuesFilter: '전체',
     issuesMonth: '전체',   // 2026-12-10 #214 월별 필터 — 전체 · 이번 달 · 다음 달 · YYYY-MM
     issuesQ: '',          // 2026-12-10 #214 키워드 검색(고객·할 일·메모)
+    issuesMonthDone: false,
     issuesNavMonth: '',    // 2026-12-13 월별 보기에서 보고 있는 달(YYYY-MM, 기본 이번 달)
     issuesLate: false,     // 2026-12-13 지연 배너 `먼저 보기` — 지연 건만 모아 보는 중
     issueQuick: null,     // 2026-12-10 빠른 한 줄 입력 미리보기 { due, customer, taskType, title, importance, dup }
@@ -4774,47 +4775,27 @@
     }
     return state.issuesNavMonth;
   }
-  /* 그 달(날짜 없는 건은 따로) 미완료 후속관리 수 — 검색·분류 필터와 무관한 달 전체 건수 */
-  function issueMonthCount(ym) {
-    return scopedIssues().filter((i) => !issueIsDone(i) && issueMonthOf(i) === ym).length;
-  }
-  /* 그 달 전체 건수(완료 포함) — 화면에 `남은 N / 전체 M`으로 함께 보여 준다 (2026-12-18) */
-  function issueMonthTotal(ym) {
-    return scopedIssues().filter((i) => issueMonthOf(i) === ym).length;
-  }
-
-  /* 연도별 월 버튼 그리드 — 한 달 날짜 달력(1~31일) 대신 (2026-12-13 종훈 님 고객일정 화면 캡처 기준)
-     `‹ 2026년 12월 ›` 아래에 `2026 | 12월 9 · 1월 11 …` 4열 버튼을 연도별로 묶어 놓고,
-     이번 달은 작은 점, 지금 보는 달은 네이비로 채운다. 버튼을 누르면 그 달로 바로 간다. */
-  const ISS_MGRID_MAX = 36;   /* 한 번에 그리는 달 상한 — 아주 오래된 미완료 건이 있어도 화면이 수십 년치로 늘지 않게 */
-  function issueMonthCounts() {
-    const map = new Map();
-    scopedIssues().forEach((i) => {
-      if (issueIsDone(i)) return;
-      const m = issueMonthOf(i);
-      if (!/^\d{4}-\d{2}$/.test(m)) return;
-      map.set(m, (map.get(m) || 0) + 1);
-    });
-    return map;
-  }
-  /* 달별 전체 건수(완료 포함) — 월 버튼의 `남은 N / 전체 M`에 쓴다 */
-  function issueMonthTotals() {
-    const map = new Map();
-    scopedIssues().forEach((i) => {
-      const m = issueMonthOf(i);
-      if (!/^\d{4}-\d{2}$/.test(m)) return;
-      map.set(m, (map.get(m) || 0) + 1);
-    });
-    return map;
+  // 월 선택, 완료율, 날짜별 목록이 모두 같은 예정일과 고객 범위를 사용한다.
+  const ISS_MGRID_MAX = 36;
+  function issueMonthBuckets(scoped) {
+    const buckets=new Map();
+    for (const i of scoped) {
+      const m=issueMonthOf(i);
+      if(!/^\d{4}-\d{2}$/.test(m)) continue;
+      if(!buckets.has(m)) buckets.set(m,{open:[],done:[]});
+      buckets.get(m)[issueIsDone(i)?'done':'open'].push(i);
+    }
+    return buckets;
   }
   /* 보여 줄 달 목록 — 이번 달(미완료 일정이 있는 더 이른 과거 달이 있으면 그 달부터)부터
      미완료 일정이 있는 마지막 달까지 연속으로. 중간에 0건인 달도 그대로 보여 준다.
      지금 보고 있는 달은 범위 밖이어도 항상 포함한다(‹ ›로 넘어간 달). */
-  function issueMonthGridMonths(ym) {
+  function issueMonthGridMonths(ym,buckets) {
     const thisYm = (todayKstYmd() || '').slice(0, 7);
     let first = thisYm;
     let last = thisYm;
-    issueMonthCounts().forEach((n, m) => {
+    buckets.forEach(({open},m)=>{
+      if(!open.length)return;
       if (m < first) first = m;
       if (m > last) last = m;
     });
@@ -4824,52 +4805,69 @@
     }
     const minLast = monthShift(first, 5);   /* 최소 6개월은 채워 그리드가 한 칸만 남지 않게 */
     if (minLast > last) last = minLast;
-    const list = [];
-    let cur = first;
-    for (let guard = 0; cur && cur <= last && guard < 600; guard += 1) {
-      list.push(cur);
-      cur = monthShift(cur, 1);
+    // 넓은 기간에서도 선택 월과 인접한 달을 한 번에 볼 수 있게 한다.
+    if (monthShift(first,ISS_MGRID_MAX-1) < last) {
+      const endStart=monthShift(last,1-ISS_MGRID_MAX);
+      const near=monthShift(ym,-5);
+      first=near<first ? first : near>endStart ? endStart : near;
     }
-    if (list.length > ISS_MGRID_MAX) {
-      let start = list.length - ISS_MGRID_MAX;
-      const at = list.indexOf(ym);
-      if (at >= 0 && at < start) start = at;   /* 보고 있는 달이 잘리지 않게 */
-      return list.slice(start);
-    }
-    return list;
+    const months=[];
+    for(let m=first;m<=last&&months.length<ISS_MGRID_MAX;m=monthShift(m,1)) months.push(m);
+    return months;
   }
-  /* 2026-12-18 종훈 님 확정(2) — 월별 달력은 `2026·2027 4열 그리드 박스` 대신 **가로 한 줄 스트립**으로.
-     당월은 위 `‹ 2026년 12월 ›` 바에서 크게 보고, 나머지 달은 그 달에 처리할 **남은 건수**만
-     슬림한 칩으로 죽 이어 보여 준다(연도가 바뀌는 칩에만 `27.`을 붙인다). 누르면 그 달로 이동. */
-  function issueMonthGridHtml(ym) {
-    const months = issueMonthGridMonths(ym);
-    const counts = issueMonthCounts();
-    const totals = issueMonthTotals();
-    const thisYm = (todayKstYmd() || '').slice(0, 7);
-    const btn = (m, idx) => {
-      const y = m.slice(0, 4);
-      const mo = Number(m.slice(5, 7));
-      const n = counts.get(m) || 0;
-      const all = totals.get(m) || 0;
-      const newYear = idx === 0 || months[idx - 1].slice(0, 4) !== y;
-      const cls = ['iss-mbtn'];
-      if (n === 0) cls.push('is-zero');
-      if (m === thisYm) cls.push('is-cur');
-      if (m === ym) cls.push('is-on');
-      const label = `${y}년 ${mo}월 남은 ${n}건 / 전체 ${all}건${m === ym ? ' · 지금 보는 달' : ''}`;
-      return `<button type="button" class="${cls.join(' ')}" data-iss-mgoto="${m}" aria-pressed="${m === ym}" aria-label="${esc(label)}" title="${esc(label)}">
-        <span class="iss-mbtn-k">${newYear ? `${y.slice(2)}.` : ''}${mo}월</span>
-        <span class="iss-mbtn-n"><b>${!n && all ? '✓' : n}</b></span>
-        ${m === thisYm ? '<i class="iss-mbtn-cur" aria-hidden="true"></i>' : ''}
+  // 남은 건이 없는 달을 선택하면 완료 내역을 바로 연다.
+  function selectIssueMonth(ym) {
+    state.issuesNavMonth=ym;
+    const entries=issueMonthBuckets(scopedIssues()).get(ym);
+    state.issuesMonthDone=!!entries && !entries.open.length;
+  }
+  function renderMonthChooser(ym,buckets) {
+    const thisMonth=todayKstYmd().slice(0,7);
+    const todayButton=$('#iss-mnav-today');
+    const here=buckets.get(thisMonth)?.open.length||0;
+    todayButton.hidden=ym===thisMonth;
+    todayButton.textContent=`이번 달 · 남은 ${here}건`;
+    todayButton.title=`${issueMonthLabel(thisMonth)} 보기`;
+    $('#iss-mnav-label').textContent=issueMonthLabel(ym);
+    const {open,done}=buckets.get(ym)||{open:[],done:[]};
+    const total=open.length+done.length;
+    const completed=state.issuesMonthDone;
+    $('#iss-month-left').textContent=open.length;
+    $('#iss-month-done').textContent=done.length;
+    for(const b of $$('#iss-monthhead [data-im-status]')) {
+      b.setAttribute('aria-pressed', String((b.dataset.imStatus==='done')===completed));
+    }
+    const pct=total?Math.round(done.length*100/total):0;
+    const meter=$('#iss-month-meter');
+    meter.value=pct;
+    meter.setAttribute('aria-valuetext',total?`전체 ${total}건 중 ${done.length}건 완료`:'등록된 업무 없음');
+    $('#iss-month-percent').textContent=total?pct+'%':'—';
+    const cal=$('#iss-cal');
+    const months=issueMonthGridMonths(ym,buckets);
+    const buttons=months.map((m,idx)=>{
+      const month=buckets.get(m);
+      const left=month?.open.length||0, finished=month?.done.length||0;
+      const year=m.slice(0,4), number=Number(m.slice(5));
+      const boundary=idx===0||number===1;
+      const current=m===thisMonth, on=m===ym;
+      const cls=['iss-mbtn',!month?'is-empty':!left?'is-finished':'',current?'is-cur':'',on?'is-on':'',number===1&&idx?'new-year':''].filter(Boolean).join(' ');
+      const label=`${issueMonthLabel(m)}${current?' 이번 달':''} · 남은 ${left}건 · 완료 ${finished}건`;
+      return `<button type="button" data-iss-mgoto="${m}" class="${cls}" aria-pressed="${on}" aria-label="${esc(label)}" title="${esc(label)}">
+        <span class="iss-mbtn-k">${boundary?'<small>'+year.slice(2)+'년</small> ':''}${number}월</span>
+        <b class="iss-mbtn-n">${left?(on && completed?'남은 ':'')+left+'건':finished?'✓ 완료':'–'}</b>
       </button>`;
-    };
-    return `<div class="iss-mgrid" role="group" aria-label="월별 남은 건수">${months.map(btn).join('')}</div>`;
+    }).join('');
+    const hadFocus=cal.contains(document.activeElement);
+    cal.innerHTML=`<div class="iss-mgrid" role="group" aria-label="월별 남은 업무">${buttons}</div>`;
+    const strip=cal.firstElementChild, chosen=strip.querySelector('.is-on');
+    if(chosen) {
+      strip.scrollLeft=chosen.offsetLeft-(strip.clientWidth-chosen.offsetWidth)/2;
+      if(hadFocus)chosen.focus({preventScroll:true});
+    }
+    return {items:completed?done:open,total};
   }
 
-  /* 월별 목록 — 그 달을 날짜별로 묶어서 보여 준다(날짜 없음은 맨 아래) */
-  function issueMonthListHtml(ym) {
-    const items = scopedIssues().filter((i) => !issueIsDone(i)
-      && issueMonthOf(i) === ym && issuesQMatch(i) && issuesFilterMatch(i));
+  function issueMonthListHtml(items,completed) {
     const byDay = new Map();
     items.forEach((i) => {
       const w = issueWhen(i) || '';
@@ -4877,40 +4875,22 @@
       byDay.get(w).push(i);
     });
     const today = todayKstYmd();
-    const timeOf = (i) => (i.scheduled_at ? new Date(i.scheduled_at).getTime() : 0);
-    const sortDay = (a, b) => {
-      const ta = timeOf(a);
-      const tb = timeOf(b);
-      if (ta !== tb) return ta - tb;
-      if (issuePriorityIdx(a) !== issuePriorityIdx(b)) return issuePriorityIdx(a) - issuePriorityIdx(b);
-      return new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
-    };
-    const keys = Array.from(byDay.keys()).filter(Boolean).sort();
-    let shown = 0;
-    const blocks = keys.map((ymd) => {
-      const rows = [...byDay.get(ymd)].sort(sortDay);
-      shown += rows.length;
-      const d = ymdDate(ymd);
-      const isToday = ymd === today;
-      const lateN = rows.filter(issueIsLate).length;
-      return `<section class="iss-daygroup${isToday ? ' is-today' : ''}" id="iss-day-${esc(ymd)}">
+    const timeOf=i=>i.scheduled_at?Date.parse(i.scheduled_at):Number.MAX_SAFE_INTEGER;
+    return Array.from(byDay.keys()).sort().map(ymd=>{
+      const rows=byDay.get(ymd);
+      rows.sort((a,b)=>timeOf(a)-timeOf(b)||issuePriorityIdx(a)-issuePriorityIdx(b)||Date.parse(a.created_at)-Date.parse(b.created_at));
+      const diff=issueDaysLeft(rows[0]);
+      const tone=completed?'done':ymd===today?'today':diff<0?'late':'upcoming';
+      const date=`${Number(ymd.slice(5,7))}월 ${Number(ymd.slice(8))}일`;
+      return `<section class="iss-daygroup" data-day="${tone}" id="iss-day-${esc(ymd)}">
         <h3 class="iss-dayhead">
-          <span class="iss-daydate">${d ? `${d.getMonth() + 1}.${pad(d.getDate())}` : ymd}</span>
-          <span class="iss-daywd">${esc(issueWeekday(ymd))}</span>
-          ${isToday ? '<span class="iss-daytoday">오늘</span>' : ''}
-          ${lateN ? `<span class="iss-daylate">지연 ${lateN}</span>` : ''}
+          <span class="iss-daydate">${completed?'예정일 ':''}${esc(date)} <small>(${esc(issueWeekday(ymd))})</small></span>
+          ${completed?'':`<span class="im-relative">${esc(ddayText(diff))}</span>`}
           <span class="iss-dayn">${rows.length}건</span>
         </h3>
-        <ul class="ln-list">${rows.map(issueItemHtml).join('')}</ul>
+        <ul class="ln-list">${rows.map(i=>issueItemHtml(i,true)).join('')}</ul>
       </section>`;
     }).join('');
-    const noDate = (byDay.get('') || []).sort(sortDay);
-    shown += noDate.length;
-    const noDateHtml = noDate.length ? `<section class="iss-daygroup is-nodate" id="iss-day-none">
-        <h3 class="iss-dayhead"><span class="iss-daydate">날짜 없음</span><span class="iss-dayn">${noDate.length}건</span></h3>
-        <ul class="ln-list">${noDate.map(issueItemHtml).join('')}</ul>
-      </section>` : '';
-    return { html: blocks + noDateHtml, shown, dated: shown - noDate.length, noDate: noDate.length };
   }
   function issuesMonthMatch(i) {
     const f = state.issuesMonth || '전체';
@@ -5074,7 +5054,7 @@
     }
   }
 
-  function issueItemHtml(i) {
+  function issueItemHtml(i,byDay=false) {
     const n = issueDaysLeft(i);
     const cls = n == null ? '' : ddayClass(n);
     const catCls = ISSUE_CAT_CLASS[i.category] || 'ic-etc';
@@ -5099,6 +5079,10 @@
       : `<span class="ic-chip ${catCls}">${esc(issueCatLabel(i.category))}</span>`;
     const keyImp = imp === '필수' ? '<span class="iss-imp is-must">필수</span>' : '';
     const did = `iss-detail-${esc(i.id)}`;
+    const titleRest=cust && (i.title || '').replace(cust,'').replace(task,'').trim().replace(/^[ ·:–-]+|[ ·:–-]+$/g,'');
+    // 제목에서 이름과 업무를 빼면 '안내'만 남는 경우, 월별은 실제 할 일을 우선 보여 준다.
+    const useMemo=byDay && /^(?:고객)?님?\s*(?:안내|확인|예정)?$/.test(titleRest);
+    const summary=(!useMemo && titleRest) || noTagText(i.next_action || i.result_note) || titleRest || i.status;
     /* 2026-12-18 종훈 님 추가 지시 — `[수정]·[완료]`를 상세와 같은 줄에 두면 보려다 잘못 눌린다.
        카드(제목·본문)를 누르면 상세가 열리고, `[수정]·[완료]`는 **펼친 상세 맨 아래**에만 둔다. */
     const detail = `<div class="iss-detail" id="${did}" hidden>
@@ -5129,15 +5113,15 @@
         <h3 class="iss-title">${esc(cust || i.title || '(제목 없음)')}</h3>
         <span class="iss-chips">${keyTask}${keyImp}</span>
         <span class="iss-head-side">
-          ${badge}
+          ${!byDay||done?badge:i.scheduled_at?'<span class="im-time">'+esc(fmtKstTime(i.scheduled_at))+'</span>':''}
           <button type="button" class="iss-toggle" data-iss-more="${esc(i.id)}" aria-expanded="false" aria-controls="${did}" aria-label="상세 펼치기">
             <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>
           </button>
         </span>
       </div>
       <div class="ln-item-meta">
-        <span class="fu-summary">${esc((cust && i.title.replace(cust,'').replace(task,'').trim().replace(/^[ ·:–-]+|[ ·:–-]+$/g,'')) || noTagText(i.next_action || i.result_note) || i.status)}</span>
-        <span class="iss-when"${doneDay ? ' hidden' : ''}><span class="iss-due">${esc(state.issuesQ.trim() && !i.scheduled_at ? i.due_date || '날짜 없음' : when)}</span></span>
+        <span class="fu-summary">${esc(summary)}</span>
+        <span class="iss-when"${doneDay||byDay ? ' hidden' : ''}><span class="iss-due">${esc(state.issuesQ.trim() && !i.scheduled_at ? i.due_date || '날짜 없음' : when)}</span></span>
       </div>
       ${detail}
     </li>`;
@@ -5220,7 +5204,7 @@
     const groups = new Map();
     list.forEach((i) => { const k = nameOf(i); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(i); });
     return Array.from(groups, ([k, items]) =>
-      `<li class="list-group${k === '기한 지남' || k === '오늘' ? ' is-hot' : ''}" role="heading" aria-level="3">${esc(k)} <b>${items.length}</b></li>` + items.map(issueItemHtml).join('')).join('');
+      `<li class="list-group${k === '기한 지남' || k === '오늘' ? ' is-hot' : ''}" role="heading" aria-level="3">${esc(k)} <b>${items.length}</b></li>` + items.map(i=>issueItemHtml(i)).join('')).join('');
   }
 
   function renderIssues() {
@@ -5350,7 +5334,7 @@
         (issueIsDone(a)?String(b.completed_at).localeCompare(String(a.completed_at)):(issueWhen(a)||'9999').localeCompare(issueWhen(b)||'9999')));
       const done=results.filter(issueIsDone).length;
       caption.textContent=doneView?`완료고객 · 전체 기간  ·  ${done}건`:`${monthView?'고객지원':state.issuesScope} · 전체 기간  ·  진행 ${results.length-done}건  ·  완료 ${done}건`;
-      ul.innerHTML=results.map(issueItemHtml).join('');
+      ul.innerHTML=results.map(i=>issueItemHtml(i)).join('');
       ul.hidden=!results.length;
       empty.hidden=!!results.length;
       empty.textContent=elsewhere.hidden?'일치하는 기록이 없어요. 이름이나 번호 뒷자리를 확인해 주세요.':`${monthView?'고객지원':state.issuesScope}에는 없어요. 위 버튼을 눌러 보세요.`;
@@ -5359,55 +5343,27 @@
       ml.replaceChildren();
       const at=(i)=>new Date(i.completed_at||i.updated_at||i.created_at||0).getTime();
       const list=[...scoped].sort((a,b)=>at(b)-at(a));
-      ul.innerHTML=list.map(issueItemHtml).join('');
+      ul.innerHTML=list.map(i=>issueItemHtml(i)).join('');
       ul.hidden=!list.length;
       empty.hidden=!!list.length;
       empty.textContent='완료한 고객 건이 아직 없어요.';
       foot.textContent=stamp?`기준 ${stamp}`:'';
-    } else if (view === '월별') {
-
-
-      /* 월별 — 이번 달(또는 마지막으로 보던 달)을 날짜별로 묶어 맨 위에 보여 주고,
-         `‹ ›`로 옮길 때마다 그 달 남은(미완료)/전체 건수를 다시 센다. 목록 전용 필터 칩은 숨긴다. */
-      const ym = issueNavMonth();
-      if (monRow) monRow.hidden = true;
-      if (pick) pick.hidden = true;
-      if (navRow) navRow.hidden = false;
-      const remaining = issueMonthCount(ym);
-      const totalAll = issueMonthTotal(ym);
-      const lab = $('#iss-mnav-label');
-      if (lab) lab.textContent = issueMonthLabel(ym);
-      const nEl = $('#iss-mnav-n');
-      if (nEl) nEl.textContent = `남은 ${remaining} / 전체 ${totalAll}`;
-      const tBtn = $('#iss-mnav-today');
-      if (tBtn) tBtn.hidden = ym === (todayKstYmd() || '').slice(0, 7);
-      if (cal) { cal.hidden = false; cal.innerHTML = issueMonthGridHtml(ym); }
-      if (mhead) {
-        mhead.hidden = false;
-        const mhLab = $('#iss-monthhead-label');
-        if (mhLab) mhLab.textContent = issueMonthLabel(ym);
-        const mhN = $('#iss-monthhead-n');
-        const pct = totalAll ? Math.round(100*(totalAll-remaining)/totalAll) : 0;
-        mhLab.textContent = '남은 '+remaining+'건';
-        mhN.textContent = (totalAll-remaining)+' / '+totalAll+'건 완료 · '+pct+'%';
-        mhead.style.setProperty('--pct',pct+'%');
+    } else if (monthView) {
+      const ym=issueNavMonth();
+      navRow.hidden=cal.hidden=mhead.hidden=false;
+      monRow.hidden=pick.hidden=true;
+      const {items,total}=renderMonthChooser(ym,issueMonthBuckets(scoped));
+      ml.innerHTML=issueMonthListHtml(items,state.issuesMonthDone);
+      ml.hidden=!items.length;
+      ul.replaceChildren();
+      ul.hidden=empty.hidden=true;
+      mempty.hidden=!!items.length;
+      if(!items.length) {
+        const message=!total?'이 달에 예정된 고객지원이 없어요.':state.issuesMonthDone?'아직 완료한 업무가 없어요.':'이 달의 고객지원을 모두 완료했어요.';
+        const action=total?`<button type="button" class="ln-btn" data-im-status="${state.issuesMonthDone?'open':'done'}">${state.issuesMonthDone?'남은 업무 보기':'완료 내역 보기'}</button>`:'';
+        mempty.innerHTML=`<span>${message}</span>${action}`;
       }
-      const strip=cal.querySelector('.iss-mgrid');
-      const chosen=strip?.querySelector('.is-on');
-      if (chosen) strip.scrollLeft=chosen.offsetLeft-strip.offsetLeft-(strip.clientWidth-chosen.offsetWidth)/2;
-      const res = issueMonthListHtml(ym);
-      if (ml) { ml.innerHTML = res.html; ml.hidden = res.shown === 0; }
-      if (ul) { ul.innerHTML = ''; ul.hidden = true; }
-      if (empty) empty.hidden = true;
-      if (mempty) {
-        mempty.hidden = res.shown > 0;
-        mempty.textContent = remaining ? '선택한 필터에 맞는 항목이 없어요.' : totalAll ? '이달의 후속관리를 모두 완료했어요.' : '이달에 등록된 후속관리가 없어요.';
-      }
-      if (foot) {
-        foot.textContent = stamp
-          ? `기준 ${stamp} · ${issueMonthLabel(ym)} · 보임 ${res.shown}건${res.noDate ? ` (날짜 없음 ${res.noDate}건 포함)` : ''}${q ? ` · ‘${q}’ 검색` : ''} · 진행 ${s.active}건 · 완료 ${s.done}건`
-          : '';
-      }
+      foot.textContent=stamp?'기준 '+stamp:'';
     } else {
       if (monRow) monRow.hidden = false;
       if (pick) pick.hidden = false;
@@ -5441,7 +5397,7 @@
 
   /* 2026-12-29 종훈 '기본을 고객지원으로': 타일로 들어오면 늘 고객지원 첫 화면부터. 상세를 보고 뒤로 올 때는 보던 탭 그대로. */
   function resetIssuesHome() {
-    state.issuesScope = '고객지원'; state.issuesFilter = '전체'; state.issuesMonth = '전체'; state.issuesLate = false; state.issuesNavMonth = '';
+    state.issuesScope = '고객지원'; state.issuesFilter = '전체'; state.issuesMonth = '전체'; state.issuesLate = false; state.issuesNavMonth = ''; state.issuesMonthDone=false;
     state.issuesQ = ''; $('#iss-q').value = ''; $('#iss-month-pick').value = '';
     $('#iss-options').setAttribute('aria-expanded', 'false');
     selectedIssue = ''; savedSearch = null;
@@ -5670,7 +5626,10 @@
       state.issueFormId = null;
       /* 월별로 보고 있었으면 저장한 일정의 달로 이동 — 저장했는데 안 보이는 일을 막는다 (2026-12-13) */
       const jumpYmd = payload.scheduled_at ? kstYmd(payload.scheduled_at) : payload.due_date;
-      if (issViewGet() === '월별' && jumpYmd) state.issuesNavMonth = jumpYmd.slice(0, 7);
+      if (issViewGet() === '월별' && jumpYmd) {
+        state.issuesNavMonth=jumpYmd.slice(0,7);
+        state.issuesMonthDone=issueIsDone(payload);
+      }
       state.issuesDirty = true; state.dashDirty = true; refreshTileCounts(true);
       await loadIssues(true, true);
       if (booking?.fromAgenda()) history.back();
@@ -5775,6 +5734,7 @@
           state.issuesScope=scope.dataset.scope;
           if(ISSUE_CATEGORIES.includes(state.issuesFilter)) state.issuesFilter='전체';
           if(state.issuesScope===ISSUE_MONTH_SCOPE) {
+            selectIssueMonth(issueNavMonth());
             /* 월별은 달 전체를 보는 화면이라 검색과 필터를 풀고 연다 */
             state.issuesFilter='전체'; state.issuesMonth='전체'; state.issuesLate=false;
             state.issuesQ=$('#iss-q').value=''; $('#iss-month-pick').value='';
@@ -5816,24 +5776,23 @@
           return;
         }
         if (e.target.closest('#btn-issue-new')) { openIssueForm(null,state.issuesScope==='매장업무'?null:'고객예약'); return; }
-        /* 2026-12-13 월별 보기 — `[목록 | 월별]` 전환 · 달 이동 · 달력 날짜 눌러 내려가기 · 지연 `먼저 보기` */
-        const mnav = e.target.closest('[data-iss-mnav]');
-        if (mnav) {
-          state.issuesNavMonth = monthShift(issueNavMonth(), Number(mnav.dataset.issMnav) || 0);
+        const status=e.target.closest('[data-im-status]');
+        if(status) {
+          state.issuesMonthDone=status.dataset.imStatus==='done';
+          selectedIssue='';
           renderIssues();
+          if(!status.isConnected) $('#iss-monthhead [aria-pressed=true]').focus({preventScroll:true});
           return;
         }
-        if (e.target.closest('#iss-mnav-today')) {
-          state.issuesNavMonth = (todayKstYmd() || '').slice(0, 7);
+        const mnav=e.target.closest('[data-iss-mnav]');
+        const today=e.target.closest('#iss-mnav-today');
+        const mgoto=e.target.closest('[data-iss-mgoto]');
+        if(mnav||today||mgoto) {
+          selectIssueMonth(mnav?monthShift(issueNavMonth(),Number(mnav.dataset.issMnav)):
+            today?todayKstYmd().slice(0,7):mgoto.dataset.issMgoto);
+          selectedIssue='';
           renderIssues();
-          return;
-        }
-        /* 2026-12-13 연도별 월 버튼 — 누르면 그 달로 바로 전환(아래 날짜별 묶음·건수 함께 갱신) */
-        const mgoto = e.target.closest('[data-iss-mgoto]');
-        if (mgoto) {
-          state.issuesNavMonth = mgoto.dataset.issMgoto;
-          state.issuesLate = false;
-          renderIssues();
+          if(today) $('#iss-cal .is-on')?.focus({preventScroll:true});
           return;
         }
         const mon = e.target.closest('[data-iss-month]');
