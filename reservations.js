@@ -753,6 +753,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
   document.addEventListener('visibilitychange',refreshDates);
   const timer=setInterval(()=>{if(!root.isConnected)clearInterval(timer);else refreshDates();},60000);
   return {show,refresh,samples:()=>sample,
+    home(){back=null;},
     navigate(hash){ if(back && hash!==back.to && hash!==back.from)back=null; },
     fromAgenda:()=>back?.to===location.hash && location.hash.startsWith('#/issues?open='),
     destroy(){
