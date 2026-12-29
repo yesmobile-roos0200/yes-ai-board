@@ -1,311 +1,286 @@
-/* 고객관리 (#/customers) — 2026-12-29 #634 테스트 모드. 흰 카드 · 회색 선 · 검정 숫자 (월간 카드 기준과 같은 톤) */
+/* 고객관리 (#/customers) — 2026-12-29 디자인 정리. 덧댄 규칙을 하나로 합쳤다.
+   글자 4단계: 13 보조 · 15 본문 · 17 이름·소제목 · 24 핵심 숫자 (입력칸만 16 — 폰에서 누를 때 화면이 확대되지 않게)
+   굵기 2단계: 400 · 700
+   색 뜻: 잉크 = 내용·금액 / 파랑 = 누를 수 있는 것 / 주황 = 챙길 것·테스트 / 빨강 = 손실·부족·취소 / 초록 = 일치
+   누르는 것은 높이 44 이상. 카드 모서리 12, 버튼·입력칸 10.
+   계산식은 customer-balance.js — 여기와 무관 */
+#nav-cust-row,.cu-body,.cu-modal{
+  --t1:13px;--t2:15px;--t3:17px;--t4:24px;
+  --c-ink:#1b1f2c;--c-sub:#555d70;--c-line:#e3e7f0;--c-soft:#f6f7fa;--c-navy:#01113c;
+  --c-link:#0069ad;--c-link-bg:#e8f3fb;--c-bad:#b42318;--c-bad-bg:#fef3f2;--c-warn:#9a3412;--c-warn-bg:#fff7ed;--c-ok:#0f6b4b;--c-ok-bg:#ecf8f2;
+}
+
+/* ---------- 탭 줄 ---------- */
 .cu-row{display:flex;align-items:center;gap:10px}
 .cu-row .cu-tabs{flex:1 1 auto;min-width:0}
-.cu-test{flex:none;font-size:12px;font-weight:700;color:#b45309;border:1px solid #f3c58f;background:#fff;border-radius:999px;padding:2px 10px;white-space:nowrap}
+#tabs .cu-tabs .ln-filter{color:var(--c-sub)}
+#tabs .cu-tabs .ln-filter.active{color:var(--c-ink);font-weight:700}
+#tabs .cu-tabs .ln-n{color:var(--c-sub);font-size:13px;font-weight:400}
+.cu-test{flex:none;display:inline-block;padding:1px 8px;border-radius:999px;background:var(--c-warn-bg);color:var(--c-warn);font-size:var(--t1);font-weight:700;line-height:20px;white-space:nowrap}
 
-.cu-body{padding:4px 0 28px}
-.cu-banner{margin:0 0 10px;font-size:13px;color:var(--muted)}
-.cu-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
-.cu-search{display:flex;align-items:center;gap:8px;flex:1 1 320px;min-width:0;height:48px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:#fff;transition:border-color .12s,box-shadow .12s}
-.cu-search:focus-within{border-color:#a6d0eb;box-shadow:0 0 0 3px rgba(0,123,199,.14)}
-.cu-search .ln-search-ic{flex:none;font-size:17px;color:#8d94a6;line-height:1}
-.cu-search input{flex:1 1 auto;min-width:0;height:44px;border:0;background:none;padding:0;font-family:inherit;font-size:16px;color:var(--ink);outline:none}
-.cu-tools .ln-filter{height:44px}
-.cu-tools .ln-sel{height:40px;padding:0 6px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#454b5c;font-family:inherit;font-size:13.5px;font-weight:700;cursor:pointer;max-width:150px}
-.cu-count{margin:0 0 8px;font-size:13px;color:var(--ink-2)}
-.cu-empty{margin:24px 0;text-align:center;color:var(--muted)}
+/* ---------- 공통 ---------- */
+.cu-body{padding:4px 0 32px;font-size:var(--t2);color:var(--c-ink)}
+.cu-body :is(button,select,input),.cu-modal :is(button,select,input,a.ln-btn){font-family:inherit}
+.cu-body :is(button,a,select,input,summary,tr):focus-visible,.cu-modal :is(button,a,select,input,summary):focus-visible{outline:2px solid var(--c-link);outline-offset:2px}
+.cu-body tr:focus-visible{outline-offset:-2px}
+.cu-banner,.cu-count{margin:0 0 10px;font-size:var(--t1);line-height:1.5;color:var(--c-sub);word-break:keep-all}
+.cu-banner b{margin-right:6px;color:var(--c-warn)}
+.cu-empty{margin:32px 0;text-align:center;color:var(--c-sub);line-height:1.7}
+.cu-empty .ln-btn{margin-top:12px}
+.cu-sub{display:block;font-size:var(--t1);line-height:1.4;color:var(--c-sub)}
+.cu-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cu-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.cu-msub,.cu-mform,.cu-more{display:none}
+.cu-body .ln-btn,.cu-modal .ln-btn{min-height:44px;height:auto;padding:0 14px;border:1px solid var(--c-line);border-radius:10px;background:#fff;color:var(--c-link);font-size:var(--t2);font-weight:700;text-decoration:none}
+.cu-body .ln-btn:hover,.cu-modal .ln-btn:hover{background:var(--c-link-bg);border-color:var(--c-link-bg)}
+.cu-modal .ln-btn.is-main{background:var(--c-navy);border-color:var(--c-navy);color:#fff}
+.cu-st,.cu-dd{display:inline-block;padding:0 7px;border-radius:999px;font-size:var(--t1);font-weight:700;line-height:20px;white-space:nowrap}
+.cu-st{margin-left:6px;vertical-align:1px}
+.cu-st.is-cancel{background:var(--c-bad-bg);color:var(--c-bad)}
+.cu-st.is-back,.cu-dd{background:var(--c-warn-bg);color:var(--c-warn)}
 
-.cu-tablewrap{background:#fff;border:1px solid #e4e8ed;border-radius:12px;overflow-x:auto;-webkit-overflow-scrolling:touch}
-.cu-table{width:100%;border-collapse:collapse;font-size:14px}
-.cu-table th{position:sticky;top:0;background:#f7f8fb;color:var(--ink-2);font-weight:600;font-size:12.5px;text-align:left;padding:9px 10px;border-bottom:1px solid #e4e8ed;white-space:nowrap}
-.cu-table td{padding:9px 10px;border-bottom:1px solid #eef1f5;vertical-align:middle;color:var(--ink)}
+/* ---------- 도구 줄 ---------- */
+.cu-findbar{position:sticky;top:var(--cu-top,57px);z-index:5;display:flex;align-items:center;gap:8px;margin:-8px 0 6px;padding:8px 0;background:#fff}
+.cu-findbar .cu-stick{flex:1 1 auto;min-width:0}
+.cu-findbar .cu-tools{margin:0}
+.cu-search{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;border:1px solid #cfd5e2;border-radius:12px;background:#fff;color:var(--c-sub)}
+.cu-search:focus-within{border-color:var(--c-link);box-shadow:0 0 0 3px rgba(0,105,173,.16)}
+.cu-search svg{flex:none}
+.cu-search input{flex:1 1 auto;min-width:0;height:44px;padding:0;border:0;background:none;color:var(--c-ink);font-size:16px;outline:none!important}
+.cu-search input::placeholder{color:#697084}
+.cu-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
+.cu-body .ln-filter{min-height:44px;padding:0 14px;border-color:#cfd5e2;color:var(--c-ink);font-size:var(--t2);font-weight:400;letter-spacing:0}
+.cu-body .ln-filter .ln-n{font-size:var(--t2);font-weight:700;color:var(--c-link)}
+.cu-body .ln-filter.active{background:var(--c-link-bg);border-color:var(--c-link);color:var(--c-link);font-weight:700}
+.cu-tools .ln-sel{height:44px;padding:0 10px;border:1px solid #cfd5e2;border-radius:10px;background:#fff;color:var(--c-ink);font-size:var(--t2);font-weight:400;cursor:pointer;max-width:170px}
+.cu-month{display:flex;align-items:center;gap:4px}
+.cu-month b{min-width:104px;text-align:center;font-size:var(--t3);white-space:nowrap}
+.cu-mbtn{width:44px;height:44px;border:1px solid var(--c-line);border-radius:10px;background:#fff;color:var(--c-link);font-size:24px;line-height:1;cursor:pointer}
+.cu-seg{display:inline-flex;gap:2px;padding:0 2px;border-radius:10px;background:#e6e9f1}
+.cu-seg button{height:44px;padding:0 16px;border:solid transparent;border-width:2px 0;border-radius:11px;background:none;background-clip:padding-box;color:var(--c-sub);font-size:var(--t2);cursor:pointer;white-space:nowrap}
+.cu-seg button.on{background-color:#fff;color:var(--c-ink);font-weight:700}
+.cu-limits{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:0 0 14px;padding:14px;border:1px solid var(--c-line);border-radius:12px;background:#fff}
+.cu-limits label{flex:1 1 130px;min-width:0;font-size:var(--t1);color:var(--c-sub)}
+.cu-limits :is(input:not([type=checkbox]),select){display:block;width:100%;height:44px;margin-top:4px;padding:0 10px;border:1px solid #cfd5e2;border-radius:10px;background:#fff;color:var(--c-ink);font-size:16px}
+.cu-limits .cu-toggle{display:flex;flex:0 0 auto;align-items:center;gap:8px;height:44px;color:var(--c-ink);font-size:var(--t2);white-space:nowrap;cursor:pointer}
+.cu-toggle input{width:20px;height:20px;margin:0;accent-color:var(--c-link)}
+.cu-limits .ln-filter{justify-content:center;color:var(--c-link)}
+
+/* ---------- 요약: 카드 하나에 핵심 숫자 + 보조 숫자 ---------- */
+.cu-sum{display:grid;grid-template-columns:1.6fr repeat(4,1fr);margin:0 0 12px;padding:16px 4px;border:1px solid var(--c-line);border-radius:12px;background:#fff}
+.cu-sum div{min-width:0;padding:0 16px}
+.cu-sum div+div{border-left:1px solid var(--c-line)}
+.cu-sum dt{font-size:var(--t1);color:var(--c-sub);white-space:nowrap}
+.cu-sum dd{margin:4px 0 0;font-size:var(--t3);font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cu-sum .is-main dd{margin-top:0;font-size:var(--t4)}
+.cu-sum .is-loss dd{color:var(--c-bad)}
+.cu-recon .cu-sum{margin:0;border-bottom:0;border-radius:12px 12px 0 0}
+.cu-prog{height:5px;margin:0 0 12px;border-radius:0 0 12px 12px;background:#e1e5ee;overflow:hidden}
+.cu-prog i{display:block;height:100%;background:var(--c-ok);transition:width .2s}
+.cu-warn{margin:0 0 10px;font-size:var(--t1);color:var(--c-bad)}
+
+/* ---------- 표 (PC) ---------- */
+.cu-tablewrap{border:1px solid var(--c-line);border-radius:12px;background:#fff;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.cu-table{width:100%;border-collapse:collapse;font-size:var(--t2)}
+.cu-table th{padding:10px 12px;border-bottom:1px solid var(--c-line);background:var(--c-soft);color:var(--c-sub);font-size:var(--t1);font-weight:400;text-align:left;white-space:nowrap}
+.cu-table td{padding:10px 12px;border-bottom:1px solid #edf0f5;vertical-align:middle}
 .cu-table tbody tr:last-child td{border-bottom:0}
 .cu-table tbody tr[data-cu-open]{cursor:pointer}
-.cu-table tbody tr[data-cu-open]:hover td{background:#f5f9fd}
-.cu-table tbody tr:focus-visible{outline:2px solid #0086db;outline-offset:-2px}
-.cu-table tfoot td{position:sticky;bottom:0;background:#f7f8fb;font-weight:700;border-top:1px solid #e4e8ed;padding:9px 10px}
-.cu-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.cu-table th:nth-child(n+8){text-align:right}
-.cu-settle th:nth-child(n+3){text-align:right}
-.cu-net{font-weight:700}
-.cu-net.is-loss{color:#E5484D}
-.cu-settle .cu-name{white-space:nowrap}
-.cu-sub{display:block;font-size:12px;color:var(--muted);line-height:1.35}
+.cu-table tbody tr[data-cu-open]:hover td{background:var(--c-soft)}
+.cu-table tfoot td{padding:12px;border-top:1px solid var(--c-line);background:var(--c-soft);font-weight:700}
 .cu-name b{font-weight:700}
 .cu-tel,.cu-day,.cu-no{white-space:nowrap;font-variant-numeric:tabular-nums}
-.cu-k{white-space:nowrap;color:var(--ink-2)}
+.cu-k,.cu-no{white-space:nowrap;color:var(--c-sub)}
+.cu-day .cu-dd{margin-left:8px}
+.cu-find .cu-price{text-align:right}
+.cu-price b,.cu-net{font-weight:700}
 .cu-go{text-align:right}
-.cu-dd{display:block;font-size:12px;font-weight:700;color:#c2410c}
-.cu-st{display:inline-block;margin-left:6px;font-size:11.5px;font-weight:700;border-radius:999px;padding:0 7px;line-height:18px;vertical-align:1px}
-.cu-st.is-cancel{color:#b91c1c;border:1px solid #f3b4b4}
-.cu-st.is-back{color:#92400e;border:1px solid #f1cf9b}
-.cu-table tr.is-off td{color:var(--muted)}
+.cu-open span{margin-left:4px}
+@media(min-width:901px){.cu-body .cu-table .ln-btn{min-height:36px;padding:0 12px}.cu-table .cu-recv .ln-btn,.cu-body .cu-settle input{height:40px;min-height:40px}}
+.cu-sales :is(th,td){padding-inline:8px;white-space:nowrap}
+.cu-sales th:nth-child(n+8):nth-child(-n+11),.cu-settle th:nth-child(n+2){text-align:right}
+.cu-net.is-loss{color:var(--c-bad)}
+.cu-table tr.is-off :is(td,b){color:var(--c-sub)}
+.cu-table tr.is-off .cu-num{text-decoration:line-through}
+.cu-settle :is(th,td){white-space:nowrap}
+.cu-settle input{width:112px;height:44px;margin:0;padding:0 10px;border:1px solid #cfd5e2;border-radius:10px;background:#fff;color:var(--c-ink);font-size:16px;text-align:right;font-variant-numeric:tabular-nums}
+.cu-settle input::placeholder{color:#697084}
+.cu-settle input[aria-invalid=true]{border-color:var(--c-bad);background:var(--c-bad-bg)}
+.cu-recv input,.cu-recv .ln-btn{vertical-align:middle}
+.cu-recv .ln-btn{margin-left:6px;padding:0 10px}
+.cu-recv .ln-btn[hidden]{display:inline-flex!important;visibility:hidden}
+.cu-settle [data-state]{font-weight:700}
+.cu-settle [data-state=bad]{color:var(--c-bad)}
+.cu-settle [data-state=over]{color:var(--c-warn)}
+.cu-settle [data-state=match]{color:var(--c-ok)}
+.cu-settle [data-state=pending]{color:var(--c-sub);font-weight:400}
+.cu-explain{margin-top:12px;font-size:var(--t1);line-height:1.7;color:var(--c-sub);word-break:keep-all}
 
-.cu-month{display:flex;align-items:center;gap:6px}
-.cu-month b{font-size:16px;min-width:96px;text-align:center}
-.cu-mbtn{width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:22px;line-height:1;color:var(--ink);cursor:pointer}
-.cu-mbtn:hover{border-color:#c9d3e8;color:#007bc7}
-.cu-seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
-.cu-seg button{border:0;background:#fff;padding:0 14px;height:40px;font-size:14px;color:var(--ink-2);cursor:pointer}
-.cu-seg button.on{background:#01113c;color:#fff;font-weight:700}
+/* ---------- 접는 줄 (모든 곳 같은 모양) ---------- */
+:is(.cu-explain,.cu-private,.cu-calc details)>summary{display:flex;align-items:center;gap:8px;min-height:48px;color:var(--c-ink);font-size:var(--t2);font-weight:400;cursor:pointer;list-style:none}
+:is(.cu-explain,.cu-private,.cu-calc details)>summary::-webkit-details-marker{display:none}
+:is(.cu-explain,.cu-private,.cu-calc details)>summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 4px 0 auto;border:solid var(--c-sub);border-width:0 1.8px 1.8px 0;transform:rotate(45deg)}
+:is(.cu-explain,.cu-private,.cu-calc details)[open]>summary{font-weight:700}
+:is(.cu-explain,.cu-private,.cu-calc details)[open]>summary::after{margin-top:4px;transform:rotate(225deg)}
 
-.cu-sum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 10px}
-.cu-sum div{background:#fff;border:1px solid #e4e8ed;border-radius:12px;padding:10px 12px;margin:0}
-.cu-sum dt{font-size:12.5px;color:var(--muted)}
-.cu-sum dd{margin:2px 0 0;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;color:#111}
-.cu-sum .is-net dd{color:#15803d}
-
-/* 상세 — 화면 가운데 시트(폰은 아래에서 올라오는 전체 시트) */
+/* ---------- 상세 ---------- */
 body.cu-lock{overflow:hidden}
-.cu-modal{position:fixed;inset:0;z-index:80;background:rgba(17,24,39,.45);display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto}
-.cu-sheet{width:100%;max-width:860px;background:#fff;border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,.18);padding:16px 18px 22px}
-.cu-sheet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0 0 10px}
-.cu-sheet-name{font-size:19px}
-.cu-sheet-head .cu-sub{display:inline}
-.cu-x{flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:16px;cursor:pointer}
-.cu-sec,.cu-calc{margin:12px 0 0;border-top:1px solid #eef1f5;padding-top:10px}
-.cu-sec h3,.cu-calc h3{margin:0 0 6px;font-size:14px;color:#01113c}
-.cu-note{font-weight:400;font-size:12px;color:var(--muted);margin-left:4px}
-.cu-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 14px;margin:0}
-.cu-f{margin:0;padding:4px 0;min-width:0}
-.cu-f dt{font-size:12px;color:var(--muted)}
-.cu-f dd{margin:0;font-size:14.5px;font-variant-numeric:tabular-nums;word-break:break-word}
-.cu-f.is-wide{grid-column:1/-1}
+.cu-modal{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:32px 16px;background:rgba(17,24,39,.5);overflow-y:auto;font-size:var(--t2);color:var(--c-ink)}
+.cu-sheet{width:100%;max-width:720px;min-width:0;padding:0 24px 28px;border-radius:16px;background:#fff;box-shadow:0 20px 50px rgba(0,0,0,.2)}
+.cu-sheet-head{position:sticky;top:-32px;z-index:3;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0 -24px 16px;padding:16px 16px 12px 24px;border-bottom:1px solid var(--c-line);border-radius:16px 16px 0 0;background:#fff}
+.cu-sheet-name{font-size:var(--t4);line-height:1.3;overflow-wrap:anywhere}
+.cu-sheet-head .cu-sub{margin-top:4px}
+.cu-sheet-head .cu-test{margin-right:6px}
+.cu-x{flex:none;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:10px;background:none;color:var(--c-ink);cursor:pointer}
+.cu-x:hover{background:var(--c-soft)}
+.cu-contact{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+.cu-contact>b{font-size:var(--t3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cu-acts{display:flex;gap:8px}
+@media(min-width:901px){.cu-acts .cu-call{display:none}}
+.cu-memo{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:var(--c-soft)}
+.cu-memo p{margin:0;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere}
+.cu-memo p+p{margin-top:8px}
+.cu-memo b{display:block;font-size:var(--t1);font-weight:400;color:var(--c-sub)}
+.cu-sec,.cu-calc{margin:24px 0 0}
+:is(.cu-sec,.cu-calc) h3{margin:0 0 4px;font-size:var(--t3);font-weight:700;color:var(--c-ink)}
+/* 항목은 왼쪽 이름 · 오른쪽 값 — 한 방향으로만 읽는다 */
+.cu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px;margin:0}
+.cu-f{display:flex;align-items:baseline;justify-content:space-between;gap:16px;min-width:0;margin:0;padding:9px 0;border-bottom:1px solid #edf0f5}
+.cu-f dt{flex:none;max-width:60%;font-size:var(--t2);color:var(--c-sub);word-break:keep-all}
+.cu-f dd{margin:0;min-width:0;text-align:right;font-size:var(--t2);font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:anywhere}
 .cu-f.is-sum dd{font-weight:700}
-.cu-f.is-soon dd{color:#c2410c;font-weight:700}
-.cu-calc{background:#f8fafc;border:1px solid #e4e8ed;border-radius:12px;padding:10px 12px}
+.cu-none{margin:8px 0 0;font-size:var(--t1);line-height:1.5;color:var(--c-sub);word-break:keep-all}
 .cu-others{margin:0;padding:0;list-style:none}
-.cu-link{border:0;background:none;padding:6px 0;color:#007bc7;font-size:14px;text-align:left;cursor:pointer}
+.cu-link{width:100%;min-height:44px;padding:6px 0;border:0;border-bottom:1px solid #edf0f5;background:none;color:var(--c-link);font-size:var(--t2);line-height:1.45;text-align:left;cursor:pointer}
+.cu-private{border:solid var(--c-line);border-width:1px 0}
+.cu-private small{font-size:var(--t1);font-weight:400;color:var(--c-sub)}
+.cu-private .cu-none{margin-bottom:12px}
 
-@media (max-width:720px){
-  .cu-sum{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .cu-sum .is-net{grid-column:1/-1}
-  .cu-row{flex-wrap:nowrap}
-  .cu-test{font-size:11px;padding:1px 8px}
-  /* 고객 조회 표 → 한 줄 카드 (가로 스크롤 없이) */
-  .cu-find thead{display:none}
-  .cu-find tbody tr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 12px;border-bottom:1px solid #eef1f5}
-  .cu-find tbody tr:last-child{border-bottom:0}
-  .cu-find td{padding:0;border:0}
-  .cu-find .cu-k,.cu-find .cu-go{display:none}
-  .cu-find .cu-name{grid-column:1}
-  .cu-find .cu-tel{grid-column:2;grid-row:1;text-align:right}
-  .cu-find td:nth-child(4){grid-column:2;grid-row:2;text-align:right;font-size:12.5px;color:var(--ink-2)}
-  .cu-find .cu-dev{grid-column:1;grid-row:2}
-  .cu-find .cu-day{grid-column:1/-1;font-size:12.5px;color:var(--ink-2)}
-  .cu-find .cu-dd{display:inline;margin-left:6px}
-  .cu-sales,.cu-settle{font-size:13px}
-  .cu-sales td:first-child,.cu-sales th:first-child,.cu-settle td:first-child,.cu-settle th:first-child{position:sticky;left:0;background:#fff;z-index:1}
-  .cu-sales th:first-child,.cu-settle th:first-child{background:#f7f8fb;z-index:2}
-  .cu-settle tfoot td:first-child{background:#f7f8fb}
-  .cu-modal{padding:0;align-items:stretch}
-  .cu-sheet{border-radius:0;min-height:100%;max-width:none;padding:12px 14px 28px}
-  .cu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-@media (max-width:720px){
-  .cu-find .cu-name .cu-sub,.cu-find .cu-dev .cu-sub{display:inline;margin-left:6px}
-  .cu-find .cu-dev{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-}
-
-/* 고객 상세 · 약정 및 잔여원금 시뮬레이션 */
-.cu-modal .cu-sheet{box-sizing:border-box;min-width:0}
-.cu-calc *{box-sizing:border-box}
-.cu-calc .cb-head,.cb-bar,.cb-total,.cb-check{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.cb-head,.cb-total{justify-content:space-between}
-.cu-calc .cb-head h3{font-size:16px;margin:0}
-.cb-head span{font-size:12px;font-weight:700;color:#9a4918;background:#ffedd9;padding:4px 8px;border-radius:6px}
-.cb-bar{margin:10px 0}
-.cu-calc label,.cu-calc p,.cu-calc .cu-f dt{font-size:13px;color:#475569}
-.cu-calc p{margin:7px 0;line-height:1.5;word-break:keep-all}
-.cu-calc :is(button,select,input){font:inherit;font-size:14px;min-height:36px;padding:5px 9px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;color:#183457;min-width:0}
-.cu-calc button,.cu-calc summary{cursor:pointer;touch-action:manipulation}
-.cu-calc button:hover{background:#e7eef7}
-.cu-calc .cb-total{padding:10px 12px;border-radius:9px;background:#e3edf9;color:#173864;font-size:14px}
-.cb-total b{font-size:21px;font-variant-numeric:tabular-nums}
-.cu-calc details{border-top:1px solid #dae2ec}
-.cu-calc details[open]{padding-bottom:10px}
-.cu-calc summary{padding:11px 0;font-size:14px;color:#1b385a;font-weight:600}
-.cb-inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.cb-inputs :is(input,select){display:block;margin-top:4px;width:100%;font-size:16px}
+/* 지금 바꾸면 얼마? */
+.cu-calc:not(:has(h3)){padding:12px 14px;border-radius:12px;background:var(--c-soft);color:var(--c-sub);font-size:var(--t1);line-height:1.6}
+.cu-calc p{margin:10px 0;font-size:var(--t1);line-height:1.6;color:var(--c-sub);word-break:keep-all}
+.cb-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px}
+.cb-head span{font-size:var(--t1);color:var(--c-warn)}
+.cb-total{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;padding:8px 0 12px;border-bottom:1px solid var(--c-ink)}
+.cb-total b{font-size:var(--t4);line-height:1.3;font-variant-numeric:tabular-nums}
+.cb-key{grid-template-columns:minmax(0,1fr)}
+.cb-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0 12px}
+.cb-bar label{display:flex;align-items:center;gap:10px;font-size:var(--t1);color:var(--c-sub);white-space:nowrap}
+.cu-calc :is(button,select,input:not([type=checkbox])){min-width:0;height:44px;padding:0 12px;border:1px solid #cfd5e2;border-radius:10px;background:#fff;color:var(--c-ink);font-size:var(--t2)}
+.cu-calc :is(select,input:not([type=checkbox])){font-size:16px}
+.cu-calc button:is([data-jump],[data-reset]){color:var(--c-link);cursor:pointer;touch-action:manipulation}
+.cu-calc button:hover{background:var(--c-link-bg)}
+.cu-calc button[aria-pressed=true]{border-color:var(--c-link);background:var(--c-link-bg);font-weight:700}
+.cu-calc details{border-top:1px solid var(--c-line)}
+.cu-calc>details:last-child{border-bottom:1px solid var(--c-line)}
+.cu-calc details[open]{padding-bottom:12px}
+.cb-inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.cb-inputs label{font-size:var(--t1);color:var(--c-sub)}
 .cb-inputs label[hidden]{display:none}
-.cb-check input[type=checkbox]{appearance:auto;width:17px;min-height:17px;height:17px;margin:8px 0;accent-color:#214771}
-.cb-scroll{overflow:auto;max-height:275px}
-.cb-scroll table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.cb-scroll :is(th,td){padding:4px 6px;border-bottom:1px solid #e1e8f0;text-align:right}
-.cb-scroll th{position:sticky;top:0;background:#e3edf9;color:#163657}
-.cb-scroll button{padding:4px;font-size:13px}
-@media(max-width:720px){
-  .cb-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .cb-bar label{width:100%;display:flex;gap:8px;align-items:center}
-  .cb-bar input{flex:1;font-size:16px}
-  .cb-bar button{flex:1 0 auto;min-height:40px}
-  .cu-calc .cu-f dd{font-size:15px}
-  .cb-scroll :is(th,td){padding:3px;font-size:12px}
-}
+.cu-calc .cb-inputs :is(input,select){display:block;width:100%;margin-top:4px}
+.cb-check{display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer}
+.cb-check input{width:20px;height:20px;margin:0;accent-color:var(--c-link)}
+.cb-scroll{max-height:340px;overflow:auto}
+.cb-scroll table{width:100%;border-collapse:separate;border-spacing:0;font-size:var(--t1);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cb-scroll :is(th,td){padding:0 8px;border-bottom:1px solid #edf0f5;text-align:right}
+.cb-scroll :is(th,td):first-child{padding-left:0;text-align:left}
+.cb-scroll th{position:sticky;top:0;height:36px;background:#fff;color:var(--c-sub);font-weight:400}
+.cu-calc .cb-scroll button[data-jump]{height:44px;padding:0;border:0;background:none;font-size:var(--t1)}
 
-/* 2026-12-29 #636 뮤즈 의견 반영 — 테스트 표시 강하게 · 상세 들어가는 표시 · 글자 진하게 · 회선 탭 구분 */
-.cu-test{color:#9a3412;background:#fff7ed;border-color:#fdba74;font-size:12.5px;font-weight:800}
-.cu-test-in{display:inline-block;margin:0 8px 4px 0;vertical-align:2px}
-.cu-banner{color:#3f4658}
-.cu-banner b{color:#9a3412;margin-right:6px}
-.cu-sub{color:#555d70}
-.cu-table th{color:#2f3747}
-.cu-count{color:#2f3747}
-.cu-search input::placeholder{color:#6b7283}
-.cu-sheet-head .cu-sub{color:#4b5263}
-.cu-open{white-space:nowrap;font-weight:700}
-.cu-open span{font-size:15px;margin-left:2px}
-.cu-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* ---------- 폰 ---------- */
+@media(max-width:900px){
+  .cu-more{display:inline-flex;align-items:center;gap:6px}
+  .cu-findbar{display:contents}
+  .cu-stick{position:sticky;top:var(--cu-top,47px);z-index:5;margin:-8px 0 2px;padding:8px 0;background:#fff}
+  .cu-findbar .cu-tools{margin:0 0 12px}
+  .cu-limits{display:none}
+  .cu-limits.is-open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cu-tools .ln-sel{flex:1 1 40%;max-width:none;min-width:0}
+  .cu-seg{flex:1 1 auto}
+  .cu-seg button{flex:1 1 0;padding:0 8px}
+  .cu-month b{min-width:94px}
+
+  .cu-sum{grid-template-columns:repeat(4,auto);justify-content:space-between;padding:14px 16px}
+  .cu-sum div,.cu-sum div+div{padding:0;border:0}
+  .cu-sum .is-main{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;margin:0 0 12px;padding:0 0 12px;border-bottom:1px solid var(--c-line)}
+  .cu-sum .is-main dt{font-size:var(--t2);color:var(--c-ink)}
+  .cu-sum dd{margin-top:2px;font-size:var(--t2)}
+
+  /* 표 → 카드 */
+  .cu-table,.cu-table tbody,.cu-table tfoot{display:block}
+  .cu-table thead{display:none}
+  .cu-table tbody tr{display:grid;border-bottom:1px solid var(--c-line)}
+  .cu-table tbody tr:last-child{border-bottom:0}
+  .cu-table tbody td{padding:0;border:0}
+
+  /* 고객: 왼쪽 = 누구(이름·번호·단말) / 오른쪽 = 언제·어디·얼마 */
+  .cu-find tbody tr{grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:14px 16px}
+  .cu-find tbody tr:active{background:var(--c-soft)}
+  .cu-find :is(.cu-k,.cu-go){display:none}
+  .cu-find .cu-name{grid-area:1/1;overflow-wrap:anywhere}
+  .cu-find .cu-name b{font-size:var(--t3)}
+  .cu-find .cu-sub{display:inline;margin-left:6px}
+  .cu-find .cu-tel{grid-area:2/1}
+  .cu-find .cu-dev{grid-area:3/1;font-size:var(--t1);line-height:22px;color:var(--c-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cu-find .cu-day{grid-area:1/2;display:flex;flex-direction:row-reverse;align-items:center;gap:6px;font-size:var(--t1);color:var(--c-sub)}
+  .cu-find .cu-day .cu-dd{margin:0}
+  .cu-find td:nth-child(4){grid-area:2/2;font-size:var(--t1);line-height:24px;text-align:right;color:var(--c-sub)}
+  .cu-find .cu-price{grid-area:3/2}
+  .cu-find .cu-price .cu-sub{margin:0}
+
+  /* 판매수익 */
+  .cu-sales tbody tr{grid-template-columns:44px minmax(0,1fr) auto;gap:3px 8px;padding:13px 16px}
+  .cu-sales tbody td{display:none}
+  .cu-sales tbody :is(.cu-day,.cu-name,.cu-net,.cu-msub){display:block}
+  .cu-sales .cu-day{font-size:var(--t1);line-height:24px;color:var(--c-sub)}
+  .cu-sales .cu-msub{grid-column:2/-1;font-size:var(--t1);line-height:1.55;color:var(--c-sub);white-space:normal;word-break:keep-all}
+  .cu-msub span{display:block;font-variant-numeric:tabular-nums}
+
+  /* 거래처별정산 */
+  .cu-settle tbody tr{grid-template-columns:84px minmax(0,1fr) 88px;gap:10px 8px;align-items:end;padding:16px}
+  .cu-settle tbody td{white-space:normal;text-align:left}
+  .cu-settle tbody td:first-child{grid-area:1/1/2/3;align-self:start}
+  .cu-settle tbody td:first-child b{font-size:var(--t3)}
+  .cu-settle .cu-sub{display:inline;margin-left:6px}
+  .cu-settle .cu-mform{display:block;margin-top:2px;font-size:var(--t1);line-height:1.5;color:var(--c-sub);word-break:keep-all;font-variant-numeric:tabular-nums}
+  .cu-settle tbody td:nth-child(n+2):nth-child(-n+4){display:none}
+  .cu-settle tbody td[data-expected]{grid-area:1/3;align-self:start;text-align:right;font-size:var(--t3)}
+  .cu-settle td[data-label]::before,.cu-settle [data-sum]::before{content:attr(data-label);display:block;margin-bottom:3px;font-size:var(--t1);font-weight:400;line-height:1.4;color:var(--c-sub)}
+  .cu-settle input{width:100%}
+  .cu-settle .cu-recv{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:6px}
+  .cu-settle .cu-recv::before{grid-column:1/-1}
+  .cu-recv .ln-btn{margin:0;padding:0 8px}
+  .cu-recv .ln-btn[hidden]{display:none!important}
+  .cu-settle tbody td[data-delta]{display:flex;flex-direction:column;justify-content:center;min-height:44px;text-align:right}
+  .cu-settle td[data-delta]::before{margin:0}
+  .cu-settle tfoot tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;padding:16px;background:var(--c-soft)}
+  .cu-settle tfoot td{padding:0;border:0;background:none;text-align:left}
+  .cu-settle tfoot td:first-child{grid-column:1/-1;font-size:var(--t3)}
+  .cu-settle tfoot td:nth-child(n+2):nth-child(-n+4){display:none}
+  .cu-settle [data-sum=gr]::before{content:"월 GR"}
+  .cu-settle [data-sum=expected]::before{content:"입금 예정"}
+  .cu-settle [data-sum=received]::before{content:"확인한 금액"}
+  .cu-settle [data-sum=delta]::before{content:"차액"}
+
+  /* 상세 = 화면 전체 */
+  .cu-modal{align-items:stretch;padding:0}
+  .cu-sheet{max-width:none;height:fit-content;min-height:100%;padding:0 16px 32px;border-radius:0}
+  .cu-sheet-head{top:0;margin:0 -16px 14px;padding:12px 8px 12px 16px;border-radius:0}
+  .cu-acts{width:100%}
+  .cu-acts .ln-btn{flex:1 1 0;min-height:48px;padding:0 6px}
+  .cu-grid{grid-template-columns:minmax(0,1fr)}
+  .cb-bar label{width:100%}
+  .cb-bar input{flex:1 1 auto}
+  .cb-bar button{flex:1 0 auto}
+  .cb-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cb-scroll :is(th,td){padding:0 5px}
+}
+@media(prefers-reduced-motion:reduce){.cu-prog i{transition:none}}
+
+/* ---------- 고객관리 밖: 그리드 테스트 표시 · 홈의 회선 탭 · 회선 화면 돌아가기 (#636) ---------- */
 .pp-tile-test{position:absolute;left:4px;top:4px;font-size:10px;font-weight:800;line-height:1;color:#9a3412;background:#fff7ed;border:1px solid #fdba74;border-radius:5px;padding:2px 4px;pointer-events:none}
 @media(max-width:470px){.pp-tile-test{left:2px;top:2px;font-size:9px;padding:1px 3px}}
 .pp-tab.is-go{color:#007bc7}
 .pp-tab-go{margin-left:3px;font-size:17px;font-weight:700;line-height:1}
 .ln-home{display:inline-flex;align-items:center;min-height:36px;margin:2px 0 6px;padding:0 2px;color:#2f3747;font-size:14px;font-weight:700}
 .ln-home:hover{color:#007bc7;text-decoration:none}
-@media (max-width:720px){
-  .cu-find tbody tr{position:relative;padding-right:30px}
-  .cu-find tbody tr::after{content:"›";position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:22px;color:#8a93a6;line-height:1}
-}
-
-/* 고객관리 테스트 · 기준일 비교와 거래처별 입금 대조 */
-.cu-limits{display:flex;align-items:end;gap:10px;flex-wrap:wrap;padding:12px;background:#f2f6fb;border:1px solid #dce4ef;border-radius:12px;margin:0 0 12px}
-.cu-limits label{flex:1 1 130px;min-width:0;font-size:13px;font-weight:600;color:#40536c}
-.cu-limits :is(input:not([type=checkbox]),select),.cu-settle input{display:block;width:100%;min-width:0;box-sizing:border-box;height:40px;border:1px solid #cad5e4;border-radius:8px;padding:0 8px;margin-top:4px;font:inherit;font-size:14px;color:#162e50;background:white}
-.cu-limits .cu-toggle{display:flex;align-items:center;justify-content:center;gap:6px;height:40px;flex:0 0 auto;white-space:nowrap}
-.cu-toggle input{width:17px;height:17px;accent-color:#164571}
-.cu-limits .ln-filter{height:40px;justify-content:center}
-.cu-find .cu-price,.cu-settle th:nth-child(2){text-align:right}
-.cu-find .cu-price b,.cu-settle td.cu-net{color:#124679}
-.cu-settle input{width:112px;margin:0 0 0 auto;text-align:right;font-variant-numeric:tabular-nums}
-.cu-settle input[aria-invalid=true]{border-color:#b91c1c;background:#fff5f5}
-.cu-settle [data-state]{font-weight:700}
-.cu-settle [data-state=bad]{color:#a63520;background:#fff4ec}
-.cu-settle [data-state=over]{color:#164e99;background:#f0f7ff}
-.cu-settle [data-state=match]{color:#086b52;background:#edfbf6}
-.cu-settle [data-state=pending]{color:#68778d;font-weight:400}
-.cu-explain{font-size:13px;line-height:1.7;color:#485970;word-break:keep-all;margin-top:12px}
-.cu-recon dd{font-size:clamp(14px,1.4vw,18px);overflow-wrap:anywhere}
-.cu-settle th,.cu-settle td{white-space:nowrap}
-@media(max-width:720px){
- .cu-limits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}
- .cu-limits :is(input:not([type=checkbox]),select),.cu-settle input{font-size:16px;padding:0 3px}
- .cu-find .cu-price{grid-column:1/-1;text-align:left;padding-top:4px}
- .cu-find .cu-price b:before{content:attr(data-metric);font-weight:500;color:#53627a;font-size:12px;margin-right:6px}
- .cu-find tbody tr{grid-template-columns:minmax(0,1fr) auto}
- .cu-find .cu-name{overflow-wrap:anywhere}
- .cu-recon .cu-sum div:last-child{grid-column:1/-1}
- .cu-settle,.cu-settle tbody,.cu-settle tfoot{display:block}
- .cu-settle thead{display:none}
- .cu-settle tbody tr,.cu-settle tfoot tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 12px;gap:6px 10px;border-bottom:1px solid #d9e4f1;align-items:center}
- .cu-settle tbody td,.cu-settle tfoot td{display:block;border:0;padding:4px;text-align:left;position:static;font-size:15px;white-space:normal;overflow-wrap:anywhere}
- .cu-settle tbody td:first-child,.cu-settle tfoot td:first-child{grid-column:1/-1;position:static}
- .cu-settle tbody td:nth-child(2){grid-column:1/-1}
- .cu-settle td[data-label]:before,.cu-settle [data-sum]:before{display:block;content:attr(data-label);font-size:12px;color:#49627b;font-weight:500}
- .cu-settle input{width:100%;margin-top:3px}
- .cu-settle .cu-sub{display:inline;margin-left:8px}
- .cu-settle tfoot tr{background:#f7f8fb}
- .cu-settle tfoot td:nth-child(n+2):nth-child(-n+4){display:none}
- .cu-settle [data-sum=gr]:before{content:"월 GR"}
- .cu-settle [data-sum=expected]:before{content:"입금 예정"}
- .cu-settle [data-sum=received]:before{content:"실제 입금"}
- .cu-settle [data-sum=delta]:before{content:"입력분 차액"}
- .cu-sheet{height:fit-content}
-}
-
-/* 2026-12-29 쓰기 편하게 — 폰은 검색 결과·답부터, 표는 카드로. 계산식은 그대로 */
-.cu-more{display:none}
-.cu-empty .ln-btn{margin-top:10px}
-.cu-msub,.cu-mform{display:none}
-.cu-contact{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;padding:10px 12px;border:1px solid #dce4ef;border-radius:12px}
-.cu-contact>b{font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.cu-acts{display:flex;gap:6px}
-.cu-acts .ln-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;font-size:14px;font-weight:700;text-decoration:none}
-@media(min-width:721px){.cu-acts .cu-call{display:none}}
-.cu-memo{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:#fffbea;border:1px solid #f1e2a8}
-.cu-memo p{margin:0;font-size:14.5px;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
-.cu-memo p+p{margin-top:6px}
-.cu-memo b{margin-right:8px;font-size:12.5px;color:#6b5200}
-.cu-none{margin:4px 0 0;font-size:12.5px;line-height:1.5;color:#5b6375;word-break:keep-all}
-.cu-link{min-height:40px}
-.cu-private summary{min-height:40px;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;font-weight:700;color:#01113c}
-.cu-private summary::before{content:"▸";color:#5b6375}
-.cu-private[open] summary::before{content:"▾"}
-.cu-private summary::-webkit-details-marker{display:none}
-.cu-private small{font-size:12px;font-weight:500;color:#5b6375}
-.cu-calc .cb-total{margin-top:10px}
-.cu-calc .cb-total b{font-size:24px}
-.cb-key{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 0}
-.cb-key div{padding:8px 10px;border:1px solid #dae2ec;border-radius:9px;background:#fff}
-.cb-key dt{font-size:12px;color:#475569;word-break:keep-all}
-.cb-key dd{margin:2px 0 0;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.cb-key small{display:block;font-size:12px;font-weight:500;color:#475569}
-.cu-recv{white-space:nowrap}
-.cu-recv input{display:inline-block;vertical-align:middle}
-.cu-recv .ln-btn{height:40px;margin-left:6px;vertical-align:middle}
-.cu-recv .ln-btn[hidden]{display:inline-flex;visibility:hidden}
-.cu-explain summary{cursor:pointer;font-weight:700;min-height:36px;display:list-item;padding-top:6px}
-@media(max-width:720px){
-  .cu-banner{font-size:12.5px;margin-bottom:8px}
-  .cu-count{word-break:keep-all}
-  .cu-more{display:inline-flex;align-items:center;gap:4px}
-  .cu-limits{display:none}
-  .cu-limits.is-open{display:grid}
-  .cu-tools .cu-search{flex-basis:100%}
-  .cu-tools .ln-sel{flex:1 1 0;max-width:none;height:44px;font-size:14px}
-  .cu-seg{flex:1 1 auto}
-  .cu-seg button{flex:1 1 0;height:42px;padding:0 8px}
-  /* 고객 카드 3줄: 이름·번호 / 단말·통신사 / 개통일·금액 */
-  .cu-find tbody tr{padding:12px 32px 12px 14px;gap:4px 10px}
-  .cu-find .cu-name b{font-size:16px}
-  .cu-find .cu-day{grid-column:1;grid-row:3}
-  .cu-find .cu-price{grid-column:2;grid-row:3;padding-top:0;text-align:right}
-  .cu-find .cu-price b{font-size:14.5px}
-  .cu-find .cu-price b:before{content:none}
-  /* 판매수익: 순이익 먼저, 나머지 4칸 한 줄 */
-  .cu-sum-sales{grid-template-columns:.7fr repeat(3,1fr);gap:6px}
-  .cu-sum-sales div{padding:8px 8px}
-  .cu-sum-sales dt{font-size:12px;white-space:nowrap}
-  .cu-sum-sales dd{font-size:14px}
-  .cu-sum-sales .is-net{order:-1;grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;padding:12px 14px}
-  .cu-sum-sales .is-net dt{font-size:14px;color:var(--ink)}
-  .cu-sum-sales .is-net dd{font-size:22px}
-  .cu-sales,.cu-sales tbody{display:block}
-  .cu-sales thead{display:none}
-  .cu-sales tbody tr{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:3px 6px;padding:11px 14px;border-bottom:1px solid #eef1f5}
-  .cu-sales tbody tr:last-child{border-bottom:0}
-  .cu-sales tbody td{display:none;padding:0;border:0}
-  .cu-sales tbody td.cu-day{display:block;font-size:13px;color:var(--ink-2);line-height:22px}
-  .cu-sales tbody td.cu-name{display:block;font-size:15.5px}
-  .cu-sales tbody td.cu-net{display:block;font-size:15.5px}
-  .cu-sales tbody td.cu-msub{display:block;grid-column:2/-1;font-size:13px;line-height:1.5;color:#3f4658;word-break:keep-all}
-  .cu-msub span{display:block;color:#5b6375;font-size:12.5px;font-variant-numeric:tabular-nums}
-  /* 거래처별정산: 거래처 + 입금 예정 / 식 한 줄 / 월 GR · 실제 입금 · 차액 */
-  .cu-recon .cu-sum{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-  .cu-recon .cu-sum div{padding:8px}
-  .cu-recon .cu-sum dt{font-size:11.5px;word-break:keep-all}
-  .cu-recon .cu-sum dd{font-size:13.5px}
-  .cu-recon .cu-sum div:last-child{grid-column:auto}
-  .cu-recon .cu-sum .is-main{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;padding:12px 14px}
-  .cu-recon .cu-sum .is-main dt{font-size:14px;color:var(--ink)}
-  .cu-recon .cu-sum .is-main dd{font-size:22px}
-  .cu-settle tbody tr{grid-template-columns:78px minmax(0,1fr) 92px;gap:6px 8px;align-items:end;padding:12px 14px}
-  .cu-settle tbody td{padding:0}
-  .cu-settle tbody td:first-child{grid-column:1/3;grid-row:1;align-self:start}
-  .cu-settle tbody td:nth-child(2),.cu-settle tbody td:nth-child(3),.cu-settle tbody td:nth-child(4){display:none}
-  .cu-settle tbody td[data-expected]{grid-column:3;grid-row:1;text-align:right;font-size:16px;align-self:start}
-  .cu-settle tbody td[data-delta]{min-height:44px;display:flex;flex-direction:column;justify-content:center;padding:2px 8px;border-radius:8px;font-size:13px;text-align:right}
-  .cu-settle .cu-mform{display:block;word-break:keep-all;margin-top:2px;font-size:12.5px;line-height:1.45;color:#5b6375;white-space:normal;font-variant-numeric:tabular-nums}
-  .cu-settle .cu-recv{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:3px 4px;align-items:center}
-  .cu-settle .cu-recv:before{grid-column:1/-1}
-  .cu-settle .cu-recv input{margin:0}
-  .cu-settle .cu-recv .ln-btn{margin:0;padding:0 7px;font-size:12.5px;height:44px}
-  .cu-settle .cu-recv .ln-btn[hidden]{display:none}
-  .cu-settle tbody input{height:44px;padding:0 6px}
-  .cu-contact>b{font-size:20px}
-  .cu-acts{width:100%}
-  .cu-acts .ln-btn{flex:1 1 0;min-height:46px;font-size:15px;padding:0 6px}
-  .cu-sheet-head{position:sticky;top:0;z-index:3;background:#fff;margin:-12px -14px 8px;padding:12px 14px 8px;border-bottom:1px solid #eef1f5}
-  .cu-sheet-head .cu-sub{display:block;margin-top:2px;font-size:13px}
-  .cb-key div{padding:8px}
-  .cb-key dd{font-size:14.5px}
-}
