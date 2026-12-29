@@ -1335,20 +1335,20 @@ body.modal-open{overflow:hidden}
 .im-top,.im-nav,#iss-monthhead,.im-status,.im-progress{display:flex;align-items:center}
 .im-top{justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .im-nav{gap:6px}
-.im-nav button{display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 8px;background:white;color:#40536d;border:1px solid #dce3ee;border-radius:9px;font-size:12.5px;font-weight:700}
-.im-nav [data-iss-mnav]{width:36px;padding:0}
-.im-nav svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.im-nav button{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 8px;background:white;color:#24415e;border:1px solid #bfcbdb;border-radius:9px;font-size:12.5px;font-weight:700}
+.im-nav [data-iss-mnav]{width:44px;padding:0;flex:none}
+.im-nav svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;width:20px;height:20px}
 #iss-mnav-label{min-width:112px;margin:0;text-align:center;letter-spacing:-.65px;line-height:1.25;font-size:20px;font-weight:800;color:#132441;white-space:nowrap}
 #iss-mnav-today{margin-left:4px;background:#f8fafd}
 #iss-monthhead{gap:14px}
-.im-status{padding:3px;border-radius:11px;background:#f1f4f9;gap:2px}
-.im-status button{padding:0 12px;min-height:34px;background:transparent;border:1px solid transparent;border-radius:8px;color:#526079;font-size:13px;font-weight:700}
+.im-status{padding:0;border-radius:10px;background:white;gap:5px}
+.im-status button{padding:0 12px;min-height:44px;background:white;border:1px solid #b6c5d8;border-radius:8px;color:#344860;font-size:13px;font-weight:700}
 .im-status b{font-size:15px;font-weight:800}
-.im-status button[aria-pressed=true]{color:#0068ac;border-color:#d2e3f3;background:white;box-shadow:0 1px 3px #12295310}
-.im-status [data-im-status=done][aria-pressed=true]{color:#08745e;border-color:#c7e7dc}
+.im-status button[aria-pressed=true]{color:#005995;border-color:#0074ba;background:#e7f4ff;box-shadow:inset 0 0 0 1px currentColor}
+.im-status [data-im-status=done][aria-pressed=true]{color:#00644f;border-color:#08745e;background:#e4f7f0}
 .im-progress{gap:8px;font-size:13px;color:#32445c;font-weight:800}
-#iss-month-meter{appearance:none;display:block;overflow:hidden;border:0;background:#e6ebf3;border-radius:8px;width:96px;height:7px}
-#iss-month-meter::-webkit-progress-bar{background:#e6ebf3}
+#iss-month-meter{appearance:none;display:block;overflow:hidden;border:0;background:#becbdc;border-radius:8px;width:96px;height:8px}
+#iss-month-meter::-webkit-progress-bar{background:transparent}
 #iss-month-meter::-webkit-progress-value{background:#0c9475;border-radius:8px}
 #iss-month-meter::-moz-progress-bar{background:#0c9475;border-radius:8px}
 .iss-mgrid{position:relative;display:flex;gap:5px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#ccd8e7 transparent;margin:-3px;padding:3px;overscroll-behavior-x:contain}
@@ -1356,8 +1356,8 @@ body.modal-open{overflow:hidden}
 .iss-mbtn-k{font-size:12.5px;font-weight:700}
 .iss-mbtn-k small{font-size:11px}
 .iss-mbtn-n{font-size:14px;color:#0068ac;font-weight:800}
-.iss-mbtn.is-empty{background:#fff;color:#69758a}
-.iss-mbtn.is-empty .iss-mbtn-n{color:#8895aa}
+.iss-mbtn.is-empty{background:#fff;color:#53647b}
+.iss-mbtn.is-empty .iss-mbtn-n{color:#52647b}
 .iss-mbtn.is-finished .iss-mbtn-n{color:#08745e;font-size:12px}
 #iss-monthhead:has([data-im-status=done][aria-pressed=true]) .im-progress{color:#08745e}
 .im-top:has([data-im-status=done][aria-pressed=true]) + #iss-cal .is-on .iss-mbtn-n{font-size:12px}
@@ -1367,13 +1367,13 @@ body.modal-open{overflow:hidden}
 #iss-cal .iss-mbtn.is-on{background:#006fb5;color:white;border-color:#006fb5}
 #iss-cal .is-on .iss-mbtn-n{color:white}
 @media (hover:hover){
-  #iss-monthnav button:hover{border-color:#84b4db;background:#eaf4ff;color:#005c9b}
+  #iss-monthnav button:not([aria-pressed=true]):hover{border-color:#84b4db;background:#eaf4ff;color:#005c9b}
 }
 .iss-mlist{min-width:0}
 .iss-mlist .ln-loading{list-style:none;padding:22px 4px;text-align:center;color:#7c8496;font-size:12.6px}
-.iss-daygroup{margin:0 0 18px;scroll-margin-top:92px}
+.iss-daygroup{margin:0 0 14px;scroll-margin-top:92px}
 .iss-daygroup:last-child{margin-bottom:0}
-.iss-dayhead{display:flex;align-items:center;gap:8px;margin:0 0 7px;min-height:26px;font-variant-numeric:tabular-nums;letter-spacing:-.25px;line-height:1.35}
+.iss-dayhead{display:flex;align-items:center;gap:8px;margin:0 0 6px;min-height:26px;font-variant-numeric:tabular-nums;letter-spacing:-.25px;line-height:1.35}
 .iss-daydate{font-size:16px;font-weight:800;color:#182842}
 .iss-daydate small{font-size:14px;color:#50607a;font-weight:700}
 .im-relative,.im-time{font-size:12px;font-weight:800;color:#0069ae}
@@ -1389,9 +1389,8 @@ body.modal-open{overflow:hidden}
   .im-top{gap:8px;margin-bottom:8px}
   .im-nav,#iss-monthhead{width:100%;gap:6px}
   #iss-mnav-label{min-width:99px;font-size:18px}
-  .im-nav button{height:38px}
   #iss-mnav-today{margin-left:auto}
-  .im-status button{padding:0 9px;min-height:35px}
+  .im-status button{padding:0 9px}
   .im-progress{margin-left:auto;width:min(32%,148px);gap:6px}
   #iss-month-meter{flex:1;width:0;min-width:0}
   .iss-mgrid{scrollbar-width:none}
@@ -3372,7 +3371,7 @@ summary.arch-month:hover{color:var(--ink)}
 /* 후속관리 위 안내 한 줄: 개통 전 건은 고객예약에서 */
 #view-issues .iss-preopen{display:block;margin:8px 0;padding:10px 12px;border-radius:10px;background:#f4f8fc;border:1px solid #dfe8f2;color:#2b5f8c;font-size:13px;font-weight:650;text-decoration:none;min-height:40px;box-sizing:border-box}
 #view-issues .iss-preopen[hidden]{display:none}
-/* 고객 후속(후속관리) 안 주황도 걷어냄 — 오늘·임박은 네이비 톤, 기한 지남만 옅은 빨강 유지 */
+/* 후속관리 기본 색상. 월별 목록의 필수 배지는 따로 강조한다. */
 #view-issues [data-tone=near] .ln-dday{color:#01113c;background:#eef1f6}
 #view-issues .ln-dday.is-soon{background:#eef1f6;border-color:#dde3ec;color:#374151}
 #view-issues .iss-imp.is-must{background:#eef1f6;color:#01113c}
@@ -3762,3 +3761,42 @@ body:not(.is-monthly-view):has(#view-issues:not([hidden])) #tabs.is-pp.has-subro
 #view-issues .fu-memo textarea{flex:1;min-width:0;min-height:64px;padding:9px 11px;border:1px solid #cbd8e6;border-radius:10px;background:#fff;color:#2a2f3a;font:inherit;font-size:16px;line-height:1.5;resize:vertical}
 #view-issues .fu-memo textarea:focus{outline:2px solid #1b84c4;outline-offset:1px}
 #view-issues .fu-memo .ln-btn{flex:none;min-height:44px;white-space:nowrap}
+
+/* 후속관리 → 월별. 검색 중에도 같은 탭의 크기와 색상을 유지한다. */
+#view-issues:not(.is-listview) #iss-scope b{color:#4b5b72}
+#view-issues:not(.is-listview) #fu-work .fu-summary{color:#35465f}
+#view-issues:not(.is-listview) #fu-work .iss-task{color:#203e60;background:#e9eff6}
+#view-issues:not(.is-listview) .iss-imp.is-must{background:#ffead1;color:#963b00;font-weight:800;box-shadow:inset 0 0 0 1px #ffc58a}
+#view-issues:not(.is-listview) :is(.iss-st:not(.is-done,.is-doing,.is-check),.iss-pr:not(.is-high),.iss-imp.is-ref){color:#46566f}
+#view-issues:not(.is-listview) .iss-cust{color:#005e99}
+#view-issues:not(.is-listview) .iss-toggle{color:#53667f}
+#view-issues:not(.is-listview) .is-open .iss-toggle{color:#0069aa}
+#view-issues:not(.is-listview) .iss-toggle svg{height:18px;width:18px}
+#view-issues:not(.is-listview) #btn-issue-new,
+#view-issues:not(.is-listview) #iss-scope button,
+#view-issues:not(.is-listview) #fu-work .ln-btn,
+#view-issues:not(.is-listview) #fu-clear{min-height:44px;min-width:44px}
+@media(min-width:960px){
+  /* 5열과 표시 순서는 그대로 두고 월별에서만 아이콘과 이름을 한 줄에 놓는다. */
+  body:has(#view-issues:not([hidden]) #iss-scope [data-scope="월별"][aria-pressed=true]) #nav-grid{gap:6px 8px;margin:6px 0 12px}
+  body:has(#view-issues:not([hidden]) #iss-scope [data-scope="월별"][aria-pressed=true]) .pp-tile{height:44px;flex-direction:row;gap:7px}
+  body:has(#view-issues:not([hidden]) #iss-scope [data-scope="월별"][aria-pressed=true]) .pp-tile-ico svg{width:20px;height:20px}
+  #view-issues:not(.is-listview) .iss-search-top{padding:4px 0}
+  #iss-monthnav{padding:8px 10px;margin-bottom:10px}
+  .im-top{margin-bottom:7px}
+  .iss-mbtn{height:49px;gap:2px}
+  .iss-daygroup:not(:last-child){margin-bottom:9px}
+  #fu-work #iss-mlist .ln-item{padding:6px 13px}
+  #fu-work #iss-mlist .ln-item-meta{margin-top:1px}
+}
+@media(max-width:959px){
+  #view-issues:not(.is-listview) #iss-q{height:44px}
+  /* 상세 펼침은 행 전체에서 작동한다. 화살표 주변도 같은 크기로 누를 수 있게 한다. */
+  #view-issues:not(.is-listview) .iss-toggle{position:relative}
+  #view-issues:not(.is-listview) .iss-toggle::before{content:"";position:absolute;inset:50% auto auto 50%;width:44px;height:44px;transform:translate(-50%,-50%)}
+}
+@media(max-width:365px){
+  #view-issues:not(.is-listview) #iss-scope button{display:flex;flex:1 0 0;flex-direction:column;align-items:center;justify-content:center;padding:0;line-height:1.3;gap:1px}
+  #view-issues:not(.is-listview) #iss-scope b{margin:0;line-height:1.25}
+  #view-issues:not(.is-listview) #iss-store-n{position:absolute;bottom:8px;right:7px;margin:0}
+}
