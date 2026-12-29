@@ -188,6 +188,11 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     (k==='재연락 기한' && contactDue(i)) || (k==='방문 예정' && visitSoon(i)) || (k==='오늘 방문' && visit(i)) || (k==='재연락' && !!i.callback);
   const count=k=>rows.filter(checks[k]).length+pre.filter(i=>preMatches(i,k)).length;
   const tab=(k,label=k)=>`<button class="${count(k)?'':'rc-zero'}" data-mode="${k}" aria-pressed="${!query.trim()&&k===mode}">${label} <b>${count(k)}</b></button>`;
+  const mainModes=['진행 중','조건대기','개통완료'];
+  // 제목 앞 [개통·상담] 같은 분류 말머리는 목록에서만 숨겨 고객 이름부터 보이게 한다. 원래 제목은 상세에 그대로.
+  const headless=t=>t.replace(/^(?:\s*\[(?:고객|예약|개통|상담|방문|견적서?|문의|중고|기변|신규|번호이동|수리|A\/S|AS|[·\/\s])+\])+\s*/,'')||t;
+  const groupOf=r=>r.visit||contact(r)?0:prio(r)?1:2;
+  const groupDay=r=>r.visit?.ymd||contact(r);
   function render() {
     const q=query.trim().toLowerCase();
     dailyReview();
@@ -202,9 +207,10 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     rest.hidden=!!q||mode!=='오늘 추천'||!more;
     rest.textContent=showRest?'추천만 보기':'나머지 '+more+'건 더 보기';
     rest.setAttribute('aria-expanded',String(showRest));
-    $('#rc-stats').innerHTML=['진행 중','상담중','조건대기','개통완료'].map(k=>tab(k)).join('');
+    // 2026-12-29 종훈 '더 심플하게, 컨텐츠가 주': 탭 셋만 두고 상담중·중요·추천 등은 ⋯ 안으로. 진행 중 목록은 구분 제목으로 나눈다.
+    $('#rc-modes').innerHTML=mainModes.map(k=>tab(k)).join('');
     // 2026-12-28 종훈: '오늘 추천' 버튼을 '중요' 바로 옆으로 옮기고 이름을 '추천'으로.
-    $('#rc-review').innerHTML=tab('중요')+
+    $('#rc-review').innerHTML=tab('상담중')+tab('중요')+
       (autoRows.length||mode==='오늘 추천'?`<button type="button" data-mode="오늘 추천" aria-pressed="${!q&&mode==='오늘 추천'}">${picks.size?'추천 <b>'+picks.size+'</b>':'추천 확인 끝'}</button>`:'');
     $('#rc-extra').innerHTML=['오늘 방문','방문 예정','재연락','견적 대기','입고 대기','판매'].map(k=>tab(k,k==='판매'?Number(month.slice(5))+'월 개통':k)).join('');
     $('#rc-tabs').innerHTML=['전체','고객','개통·상담','견적서','A/S·수리','기타','기존 완료','보고서'].map(k=>tab(k)).join('');
@@ -240,9 +246,11 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       if(rank(a)===4) return dueOrder(a).localeCompare(dueOrder(b))||recent(b).localeCompare(recent(a));
       return recent(b).localeCompare(recent(a));
     };
+    const grouped=!q&&!stage&&mode==='진행 중';
     const list=rows.filter(r=>q?!r.report&&match(r):checks[mode](r)&&accepts(r)&&(mode!=='견적서'||!$('#rc-expired').checked||open(r)&&expired(r))&&(!stage||(stage==='미분류'?inbox(r):r.stage===stage)))
       .sort((a,b)=>!q&&mode==='오늘 추천'? Number(picks.has(b.key))-Number(picks.has(a.key))||autoDate(a).localeCompare(autoDate(b))||a.touched.localeCompare(b.touched):
-        ['재연락','재연락 기한','다시 보기'].includes(mode)? dueOrder(a).localeCompare(dueOrder(b))||recent(b).localeCompare(recent(a)) : mode==='중요'? prio(a)-prio(b)||order(a,b) : order(a,b));
+        ['재연락','재연락 기한','다시 보기'].includes(mode)? dueOrder(a).localeCompare(dueOrder(b))||recent(b).localeCompare(recent(a)) : mode==='중요'? prio(a)-prio(b)||order(a,b) :
+        grouped? groupOf(a)-groupOf(b)||(groupOf(a)===0?groupDay(a).localeCompare(groupDay(b))||(a.visit?.sortTime||'99').localeCompare(b.visit?.sortTime||'99'):groupOf(a)===1?prio(a)-prio(b):0)||order(a,b) : order(a,b));
     root.classList.toggle('rc-quotes',!q&&mode==='견적서');
     if(!list.some(r=>r.key===selected)) selected=wide.matches&&list.length?list[0].key:'';
     const preList=pre.filter(i=>q?match(i):!stage&&preMatches(i,mode));
@@ -252,9 +260,16 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     $('#rc-sort').textContent=sortText;
     $('#rc-sort').hidden=!sortText;
     $('#rc-reset').hidden=!q&&!stage&&mode==='진행 중';
+    // 탭 이름과 건수를 되풀이하지 않는다. 검색하거나 ⋯에서 고른 필터가 걸렸을 때만 무엇을 보는지 알려 준다.
+    const conditioned=filtering&&(['#rc-model','#rc-low','#rc-high'].some(s=>$(s).value.trim())||$('#rc-no-price').checked);
+    $('.rc-controls').hidden=!q&&!stage&&mainModes.includes(mode)&&!conditioned;
+    if(conditioned)$('#rc-count').textContent='조건대기 · 조건에 맞는 '+list.length+'건';
+    if(!q&&stage)$('#rc-count').textContent=(stage==='미분류'?stage:label(stage))+' · '+(list.length+preList.length)+'건';
+    $('#rc-menu').classList.toggle('is-on',!!stage||!mainModes.includes(mode)||conditioned);
     const dleft=s=>{const n=-days(s);return n===0?'오늘':n>0?'D-'+n:(-n)+'일 지남';};
-    const preBox=showPre?`<section class="rc-pre" aria-label="개통 전 일정"><p class="rc-pre-h"><b>개통 전 일정 ${preList.length}건</b></p>${preList.map(i=>`<a class="rc-pre-i" href="#/issues?open=${encodeURIComponent(i.id)}"><span class="rc-line"><strong>${e(i.customer||i.title||'')}</strong><em class="${i.at&&i.at<=today()?'alert':'wait'}">${i.at?e(dleft(i.at)):'날짜 없음'}</em></span><span class="rc-preview">${e([i.task_type,i.visit?'방문 '+date(i.at)+' '+(i.visit.time||'시간 미정'):i.at?(i.callback?'재연락 ':'')+date(i.at):'',i.linked?'글은 '+badge(i.linked):''].filter(Boolean).join(' · '))}</span></a>`).join('')}</section>`:'';
-    $('#rc-list').innerHTML=preBox+list.map(r=>{
+    const preCard=i=>`<a class="rc-pre-i" href="#/issues?open=${encodeURIComponent(i.id)}"><span class="rc-line"><strong>${e(i.customer||i.title||'')}</strong><em class="${i.at&&i.at<=today()?'alert':'wait'}">${i.at?e(dleft(i.at)):'날짜 없음'}</em></span><span class="rc-preview">${e([i.task_type,i.visit?'방문 '+date(i.at)+' '+(i.visit.time||'시간 미정'):i.at?(i.callback?'재연락 ':'')+date(i.at):'',i.linked?'글은 '+badge(i.linked):''].filter(Boolean).join(' · '))}</span></a>`;
+    const preBox=showPre&&!grouped?`<section class="rc-pre" aria-label="개통 전 일정"><p class="rc-pre-h"><b>개통 전 일정 ${preList.length}건</b></p>${preList.map(preCard).join('')}</section>`:'';
+    const card=r=>{
       const note=(r.memo||'').trim().split(/\r?\n/,1)[0] || r.comments[0]?.content?.trim();
       const title=short(r), model=r.model?.trim();
       const device=model&&!compact(title).includes(compact(model))?model:'';
@@ -265,7 +280,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       const auto=autoDate(r);
       const directCheck=!q && mode==='오늘 추천' && picks.has(r.key) && !drafts.has(r.key) && (wide.matches||selected!==r.key);
       return `<article class="rc-row${directCheck?' rc-daily-row':''}"><button class="rc-card" data-card="${r.key}" aria-expanded="${selected===r.key}">
-        <span class="rc-line"><strong>${e(title)}</strong>${device?'<span class="rc-model">'+e(device)+'</span>':''}${prio(r)?'<i class="rc-prio p'+prio(r)+'">'+prio(r)+'순위</i>':''}<em class="${tone(r)}">${e(badge(r))}</em></span>
+        <span class="rc-line"><strong>${e(r.customer?title:headless(title))}</strong>${device?'<span class="rc-model">'+e(device)+'</span>':''}${prio(r)?'<i class="rc-prio p'+prio(r)+'">'+prio(r)+'순위</i>':''}<em class="${tone(r)}">${e(badge(r))}</em></span>
         ${info.length?'<span class="rc-quote">'+e(info.join(' · '))+'</span>':''}
         ${note?'<span class="rc-preview rc-latest">'+(r.memo?.trim()?'메모 · ':'최근 댓글 · ')+e(note.slice(0,150))+'</span>':''}
         ${r.visit?'<span class="rc-look rc-visit">방문 '+e(visitText(r.visit).slice(5).replace('-','/'))+(upcoming(r)?' · '+e(dleft(r.visit.ymd)):'')+'</span>':''}
@@ -276,7 +291,18 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
         ${check.includes('방문 여부 확인')?'<span class="rc-look">방문 여부 확인</span>':''}
         ${!due&&r.stage!=='판매완료'&&look&&look>today()?'<span class="rc-look">자동 확인 '+e(date(look))+'</span>':''}
       </button>${directCheck?`<button type="button" data-check="${r.key}" aria-label="${e(title)} 확인했음">확인했음</button>`:''}${!wide.matches&&selected===r.key?detail(r):''}</article>`;
-    }).join('')||'<p class="rc-empty">'+(!q&&!stage&&mode==='진행 중'?'<b>진행 중 0건</b>':'조건에 맞는 기록이 없어요.')+'</p>';
+    };
+    // 진행 중: 방문·재연락(날짜순) → 중요(1·2순위) → 그 외. 한 고객은 맨 앞 구분에 한 번만 나온다.
+    const cards=grouped?['방문·재연락','중요','그 외 상담'].map((name,g)=>{
+      const items=list.filter(r=>groupOf(r)===g).map(r=>({day:groupDay(r)||'',html:card(r)}));
+      if(g===0){
+        preList.filter(i=>i.at).forEach(i=>items.push({day:i.at,html:preCard(i)}));
+        items.sort((a,b)=>a.day.localeCompare(b.day));
+      }
+      if(g===2) preList.filter(i=>!i.at).forEach(i=>items.unshift({day:'',html:preCard(i)}));
+      return items.length?`<h3 class="list-group">${name} <b>${items.length}</b></h3>${items.map(x=>x.html).join('')}`:'';
+    }).join(''):list.map(card).join('');
+    $('#rc-list').innerHTML=preBox+cards||'<p class="rc-empty">'+(!q&&!stage&&mode==='진행 중'?'<b>진행 중 0건</b>':'조건에 맞는 기록이 없어요.')+'</p>';
     if(!q && mode==='오늘 추천'&&!list.length) $('#rc-list').innerHTML='<p class="rc-empty">추천한 상담을 모두 확인했어요.</p>';
     $('#rc-side').innerHTML=wide.matches&&selected?detail(list.find(r=>r.key===selected)):'';
     $('#rc-side').scrollTop=0;
@@ -636,26 +662,25 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     $('#rc-expired').checked=false;$('#rc-q').value='';$('#rc-stage').value='';
   }
   root.innerHTML=`
-    <div class="rc-line rc-head"><h2>고객예약</h2><div>${demo?'':link(ledger,'고객장부')} <button id="rc-new" class="rc-primary">+ 노션 연결</button></div></div>
+    <div class="tabline"><div id="rc-modes" role="group" aria-label="고객예약 보기"></div></div>
     <div id="rc-warn" role="alert" hidden></div>
-    <div id="rc-stats"></div>
-    <div class="rc-tools"><input id="rc-q" type="search" aria-label="전체 고객 검색" placeholder="고객 · 번호 · 견적 · 일정 · 댓글 검색"><div id="rc-review"></div></div>
-    <div id="rc-today" hidden></div>
+    <div class="rc-tools"><input id="rc-q" type="search" aria-label="전체 고객 검색" placeholder="고객 · 번호 · 견적 · 일정 · 댓글 검색"><button type="button" id="rc-menu" class="dots-btn" aria-label="필터와 더보기" aria-controls="rc-details" aria-expanded="false">⋯</button></div>
+    <details id="rc-details"><summary hidden>더보기</summary>
+    <div class="rc-pick"><div id="rc-review"></div><div id="rc-today" hidden></div></div>
     <form id="rc-conditions" hidden autocomplete="off">
       <input id="rc-model" type="search" placeholder="기종·상담 검색" aria-label="조건대기 기종 또는 상담 검색">
       <div class="rc-range"><input type="number" id="rc-low" min="0" step="0.0001" inputmode="decimal" aria-label="최소 안내 금액 만원" placeholder="최소"><span>~</span><input type="number" id="rc-high" min="0" step="0.0001" inputmode="decimal" aria-label="최대 안내 금액 만원" placeholder="최대"><span>만원</span></div>
       <div class="rc-line"><label><input id="rc-no-price" type="checkbox"> 금액 미입력 <b id="rc-no-price-n"></b>건</label><button type="button" id="rc-conditions-clear">조건 초기화</button></div>
       <small id="rc-condition-info" role="status"></small>
     </form>
-    <details id="rc-details"><summary>더보기</summary>
       <div id="rc-tabs"></div>
       <select id="rc-stage" aria-label="상담 상태"><option value="">상태 전체</option>${options([...stages,'미분류'])}</select>
       <div id="rc-extra"></div>
       <div class="rc-line rc-analysis"><input aria-label="성과 기준월" type="month" value="${month}" id="rc-month"><div id="rc-rate"></div></div>
-      <div class="rc-line rc-more-actions"><button id="rc-refresh">새로고침</button><button id="rc-classic">기존 목록</button></div>
+      <div class="rc-line rc-more-actions">${demo?'':link(ledger,'고객장부')}<button id="rc-new">+ 노션 연결</button><button id="rc-refresh">새로고침</button><button id="rc-classic">기존 목록</button></div>
     </details>
     <div class="rc-quote-tools"><label><input type="checkbox" id="rc-expired"> 유효기간 지난 진행 견적만 보기</label></div>
-    <div class="rc-line rc-controls"><b id="rc-count" aria-live="polite"></b><button id="rc-reset" hidden>진행 중으로</button></div>
+    <div class="rc-line rc-controls" hidden><b id="rc-count" aria-live="polite"></b><button id="rc-reset" hidden>진행 중으로</button></div>
     <p id="rc-sort" class="rc-sort"></p>
     <div class="rc-work"><div class="rc-results"><div id="rc-list"></div><button type="button" id="rc-rest" hidden></button></div><aside id="rc-side"></aside></div><dialog aria-label="상담 정보 관리"></dialog>`;
   const measure=()=>root.style.setProperty('--rc-top',document.querySelector('.topbar').offsetHeight+'px');
@@ -668,17 +693,19 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
   $('#rc-conditions').onsubmit=ev=>ev.preventDefault();
   $('#rc-conditions-clear').onclick=()=>{$('#rc-conditions').reset();render();};
   $('#rc-expired').onchange=render;
-  $('#rc-stage').onchange=ev=>{query=$('#rc-q').value='';stage=ev.target.value;mode='고객';render();};
+  $('#rc-stage').onchange=ev=>{query=$('#rc-q').value='';stage=ev.target.value;mode='고객';$('#rc-details').open=false;render();};
   $('#rc-month').onchange=ev=>{month=ev.target.value||today().slice(0,7);ev.target.value=month;render();};
   $('#rc-reset').onclick=()=>{reset();render();};
   $('#rc-new').onclick=()=>edit();
+  $('#rc-menu').onclick=()=>{$('#rc-details').open=!$('#rc-details').open;};
+  $('#rc-details').ontoggle=()=>$('#rc-menu').setAttribute('aria-expanded',String($('#rc-details').open));
   $('#rc-refresh').onclick=refresh;
   root.addEventListener('click',ev=>{
     const b=ev.target.closest('button');
     if(!b)return;
     const d=b.dataset;
     if(d.mode){
-      reset();if(b.closest('#rc-stats,#rc-review,#rc-today'))$('#rc-details').open=false;
+      reset();$('#rc-details').open=false;
       mode=d.mode;
       if(mode==='오늘 추천'||mode==='재연락 기한')selected='';
       $('#rc-expired').checked=false;
