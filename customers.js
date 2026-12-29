@@ -143,6 +143,7 @@
     one({ name: '서샘플타판매', activation: '2026-12-09', 판매자: '타판매자' });
     one({ name: '강샘플만료', activation: addMonths(BACKUP_DAY, -23) });                    // 약정 만료 임박(약 D-30)
     one({ name: '윤샘플알뜰', vendor: VENDORS[4], activation: '2026-12-18' });
+    one({ name: '정샘플번호없음', activation: '2026-12-20', fields: { 고객번호: '' } });          // 고객번호 빈값 (#637)
     // Test cases only. No real customer details.
     Object.assign(rows[0], {고객명:'지원금예시',통신사:'SKT',거래처:VENDORS[0].name,개통일:'2026-12-27',
       개통모델:MODELS[0].code,모델명:MODELS[0].name,출고가:MODELS[0].price,할인유형:'공시지원금',
@@ -328,7 +329,7 @@
     }
 
     function banner() {
-      return `<p class="cu-banner">가짜 샘플 ${DATA.length}건 · 백업 기준일 ${esc(BACKUP_DAY)}(샘플) · 실자료 연결 전</p>`;
+      return `<p class="cu-banner"><b>테스트 모드</b> 가짜 샘플 ${DATA.length}건 · 백업 기준일 ${esc(BACKUP_DAY)}(샘플) · 실제 고객 자료는 아직 연결 안 함</p>`;
     }
 
     /* --- 고객 조회 --- */
@@ -384,17 +385,17 @@
         const tag = r.상태 !== '정상' ? `<span class="cu-st is-${r.상태 === '취소' ? 'cancel' : 'back'}">${esc(r.상태)}</span>` : '';
         return `<tr data-cu-open="${esc(r.id)}" tabindex="0">
           <td class="cu-k">${esc(r.구분)}</td>
-          <td class="cu-name"><b>${esc(r.고객명)}</b>${tag}<span class="cu-sub">${esc(r['고객번호'])}</span></td>
+          <td class="cu-name"><b>${esc(r.고객명)}</b>${tag}<span class="cu-sub">${esc(r['고객번호'] || '—')}</span></td>
           <td class="cu-tel">${esc(r.연락처)}</td>
           <td>${esc(r.통신사)}</td>
           <td class="cu-dev">${esc(r.모델명)}<span class="cu-sub">${esc(r.요금제)}</span></td>
           <td class="cu-day">${esc(r.개통일)}${dd}</td>
-          <td class="cu-go"><button type="button" class="ln-btn" data-cu-open="${esc(r.id)}">선택</button></td>
+          <td class="cu-go"><button type="button" class="ln-btn cu-open" data-cu-open="${esc(r.id)}">상세 <span aria-hidden="true">›</span></button></td>
         </tr>`;
       }).join('');
       box.innerHTML = `<p class="cu-count">${list.length}건${st.q.trim() ? ` · '${esc(st.q.trim())}' 검색` : ''} · 최신 개통일 순</p>
         ${list.length ? `<div class="cu-tablewrap"><table class="cu-table cu-find">
-          <thead><tr><th>구분</th><th>고객명</th><th>연락처</th><th>통신사</th><th>단말(요금제)</th><th>개통일</th><th></th></tr></thead>
+          <thead><tr><th>구분</th><th>고객명</th><th>연락처</th><th>통신사</th><th>단말(요금제)</th><th>개통일</th><th><span class="cu-vh">상세</span></th></tr></thead>
           <tbody>${body}</tbody></table></div>` : '<p class="cu-empty">맞는 고객이 없어요. 이름 한 글자나 번호 뒷자리로도 찾아져요.</p>'}`;
     }
 
@@ -415,7 +416,7 @@
       sheet.setAttribute('aria-label', r.고객명 + ' 상세');
       sheet.innerHTML = `<div class="cu-sheet">
         <div class="cu-sheet-head">
-          <div><b class="cu-sheet-name">${esc(r.고객명)}</b> <span class="cu-sub">${esc(r.구분)} · ${esc(r.통신사)} · ${esc(r.개통일)} 개통</span></div>
+          <div><span class="cu-test cu-test-in">테스트 모드 · 가짜 샘플</span><b class="cu-sheet-name">${esc(r.고객명)}</b> <span class="cu-sub">${esc(r.구분)} · ${esc(r.통신사)} · ${esc(r.개통일)} 개통</span></div>
           <button type="button" class="cu-x" data-cu-close aria-label="닫기">✕</button>
         </div>
         <section class="cu-calc"></section>

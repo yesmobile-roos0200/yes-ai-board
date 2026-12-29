@@ -1462,7 +1462,8 @@
     calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3.2v3.6M16 3.2v3.6"/><path d="m9 14 2 2 4-4"/>',
     chart: '<path d="M3 3v17h18M7 16v-5m5 5V5m5 11V8" stroke-width="2.1"/>',
     briefcase: '<rect x="3" y="7.5" width="18" height="12" rx="2"/><path d="M8.5 7.5V5.5h7v2M3 12.5h18"/>',
-    /* 2026-12-29 고객관리 — 사람 둘(고객 명부) */
+    /* 2026-12-29 고객관리 — 고객 카드(명부). #636 뮤즈: 옆 고객예약(사람+시계)과 헷갈려서 카드 모양으로 */
+    idcard: '<rect x="2.8" y="5" width="18.4" height="14" rx="2.2"/><circle cx="8.6" cy="10.6" r="2.2"/><path d="M5.4 16.2a3.4 3.4 0 0 1 6.4 0M14 10h4.4M14 13.4h3"/>',
     users: '<circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5a6.2 6.2 0 0 1 12.4 0"/><path d="M15.6 4.9a3.3 3.3 0 0 1 0 6.3M17.6 13.6a6 6 0 0 1 3.6 5.9"/>',
     user: '<circle cx="9" cy="7.5" r="3.6"/><path d="M2 20a7 7 0 0 1 9-6.7"/><circle cx="17.3" cy="16.3" r="5.1"/><path d="M17.3 13.6v3l1.8 1"/>',
     receipt: '<rect x="4" y="4.5" width="16" height="17" rx="2.5"/><rect x="8" y="2" width="8" height="5" rx="1.6" fill="white"/><path d="m8 13 3 3 5-5"/>',
@@ -1481,7 +1482,7 @@
   const PP_GRID = [
     { key: 'archive', label: '자료실', icon: 'archive' },
     /* 2026-12-29 종훈 님: 회선은 홈 탭 줄(전체·방문·최근·결정 옆)로 옮기고, 비는 자리에 `고객관리`(제로노트 백업 조회 — 지금은 테스트 모드) */
-    { key: 'customers', label: '고객관리', icon: 'users' },
+    { key: 'customers', label: '고객관리', icon: 'idcard', test: true },
     { key: '고객예약', label: '고객예약', icon: 'user' },
     { key: 'issues', label: '후속관리', icon: 'calendar' },
     { key: 'monthly', label: '월간', icon: 'chart' },
@@ -1733,7 +1734,7 @@
       const on = ppOn(d.key);
       return `<button type="button" class="pp-tile${on ? ' on' : ''}" data-nav="${esc(d.key)}" aria-pressed="${on}">
           <span class="pp-tile-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${PP_ICONS[d.icon] || ''}</svg></span>
-          <span class="pp-tile-label">${esc(d.label)}</span>
+          <span class="pp-tile-label">${esc(d.label)}</span>${d.test ? '<span class="pp-tile-test" aria-label="테스트 모드">테스트</span>' : ''}
           <span class="pp-count" hidden aria-hidden="true"></span>
           <span class="pp-tile-dot" hidden aria-hidden="true"></span>
         </button>`;
@@ -1748,6 +1749,8 @@
     };
     tabEl.innerHTML = PP_TABS.map((d) => {
       const on = ppTabOn(d.key);
+      /* #636 뮤즈: 회선은 글 거르기가 아니라 다른 화면으로 가는 칸이라 › 를 붙여 구분한다 */
+      if (d.go) return `<button type="button" class="pp-tab is-go${on ? ' on' : ''}" data-nav="${esc(d.key)}" title="${esc(d.label)} 화면으로 이동">${esc(d.label)}<span class="pp-tab-go" aria-hidden="true">›</span></button>`;
       return `<button type="button" class="pp-tab${on ? ' on' : ''}" data-nav="${esc(d.key)}" role="tab" aria-selected="${on}">${esc(d.label)}${badgeOf(d.key)}</button>`;
     }).join('');
     /* 말머리 선택 — 탭 바 오른쪽. 목록의 지금 말머리를 그대로 보여 준다. */

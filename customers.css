@@ -142,3 +142,27 @@ body.cu-lock{overflow:hidden}
   .cu-calc .cu-f dd{font-size:15px}
   .cb-scroll :is(th,td){padding:3px;font-size:12px}
 }
+
+/* 2026-12-29 #636 뮤즈 의견 반영 — 테스트 표시 강하게 · 상세 들어가는 표시 · 글자 진하게 · 회선 탭 구분 */
+.cu-test{color:#9a3412;background:#fff7ed;border-color:#fdba74;font-size:12.5px;font-weight:800}
+.cu-test-in{display:inline-block;margin:0 8px 4px 0;vertical-align:2px}
+.cu-banner{color:#3f4658}
+.cu-banner b{color:#9a3412;margin-right:6px}
+.cu-sub{color:#555d70}
+.cu-table th{color:#2f3747}
+.cu-count{color:#2f3747}
+.cu-search input::placeholder{color:#6b7283}
+.cu-sheet-head .cu-sub{color:#4b5263}
+.cu-open{white-space:nowrap;font-weight:700}
+.cu-open span{font-size:15px;margin-left:2px}
+.cu-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.pp-tile-test{position:absolute;left:4px;top:4px;font-size:10px;font-weight:800;line-height:1;color:#9a3412;background:#fff7ed;border:1px solid #fdba74;border-radius:5px;padding:2px 4px;pointer-events:none}
+@media(max-width:470px){.pp-tile-test{left:2px;top:2px;font-size:9px;padding:1px 3px}}
+.pp-tab.is-go{color:#007bc7}
+.pp-tab-go{margin-left:3px;font-size:17px;font-weight:700;line-height:1}
+.ln-home{display:inline-flex;align-items:center;min-height:36px;margin:2px 0 6px;padding:0 2px;color:#2f3747;font-size:14px;font-weight:700}
+.ln-home:hover{color:#007bc7;text-decoration:none}
+@media (max-width:720px){
+  .cu-find tbody tr{position:relative;padding-right:30px}
+  .cu-find tbody tr::after{content:"›";position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:22px;color:#8a93a6;line-height:1}
+}
