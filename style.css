@@ -3000,7 +3000,7 @@ body:not(.is-monthly-view) #tabs.is-pp.has-subrow{background:#ffffff;border-bott
 .rc-comment,.rc-box{background:#f3f7fc;border-radius:10px;padding:12px;margin:9px 0}
 .rc-comment b{font-size:12px;color:#526782}
 .rc-detail .rc-primary{width:100%;margin-top:10px}
-.rc-quick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.rc-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
 #reservations .rc-quick button{height:52px;font-size:17px;font-weight:650;border-radius:12px;border:1.5px solid #c9d5e3;color:#33465f}
 #reservations .rc-quick button[aria-pressed=true]{font-weight:850;border-width:2.5px}
 #reservations .rc-quick .q-check[aria-pressed=true]{background:#0086db;border-color:#00508a;color:white}
@@ -3200,7 +3200,7 @@ summary.arch-month:hover{color:var(--ink)}
 #rc-extra{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 #rc-extra button{font-size:13px}
 #reservations .rc-done{margin:10px 0 12px}
-#reservations .rc-quick{flex-basis:100%;margin:3px 0;grid-template-columns:repeat(3,minmax(0,1fr))}
+#reservations .rc-quick{flex-basis:100%;margin:3px 0;gap:6px;grid-template-columns:repeat(4,minmax(0,1fr))}
 #reservations .rc-quick button{padding:4px;font-size:16px}
 #reservations .rc-done input{min-width:0;font-size:14px}
 #reservations .rc-again button{height:44px}
@@ -3374,6 +3374,7 @@ summary.arch-month:hover{color:var(--ink)}
 #reservations .rc-card em.condition,
 #reservations #rc-stats [data-mode="조건대기"][aria-pressed=true],
 #reservations .rc-quick .q-check[aria-pressed=true]{background:#f2effb;color:#614989;border-color:#ac9bce}
+#reservations .rc-quick .q-park[aria-pressed=true]{background:#eef0f3;color:#454c58;border-color:#a9b1bd}
 #reservations .rc-card em.sold,
 #reservations #rc-stats [data-mode="개통완료"][aria-pressed=true],
 #reservations .rc-quick .q-done[aria-pressed=true]{background:#e6f5ef;color:#20624e;border-color:#83b9a6}
@@ -3629,11 +3630,11 @@ body:not(.is-monthly-view):has(#view-issues:not([hidden])) #tabs.is-pp.has-subro
 #reservations .rc-more-actions{flex-wrap:wrap}
 #reservations .rc-controls{margin:2px 0 8px}
 #reservations .rc-controls[hidden]{display:none}
-#iss-viewtoggle{display:inline-flex;margin-bottom:8px}
 @media(max-width:720px){
  .tabline{margin-top:-12px;gap:4px}
  .tabline.fu-tabs>div>button{padding:0 8px;font-size:13px}
- .tabline #btn-issue-new{min-height:30px;height:30px;padding:0 8px;font-size:12px}
+ .tabline #btn-issue-new{min-height:32px;height:32px;width:34px;padding:0;font-size:18px;line-height:1}
+ .tabline .add-word{display:none}
  .tabline>div>button,#reservations .tabline>div>button{height:44px;padding:0 10px;font-size:14px}
  .tabline>div>button b{font-size:11.5px}
  .tabline>div>button[aria-pressed=true]::after{left:8px;right:8px}
