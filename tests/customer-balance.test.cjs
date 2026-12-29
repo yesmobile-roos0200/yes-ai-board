@@ -1,0 +1,61 @@
+/* node --test tests/customer-balance.test.cjs | synthetic fixtures only */
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {plus,calculate,loan,cycles,anniversary,earned}=require('../customer-balance.js');
+const p={type:'지원금',start:'2025-01-31',months:24,principal:400000,count:36,rate:5.9,carrier:550000,network:110000,includeNetwork:true,monthly:0};
+const on=(day,params={},actual)=>calculate({...p,...params},plus(p.start,day),actual);
+test('지원금 전액 유지, 일할 감소, 만료',()=>{
+  for(const i of [0,1,179,180]) assert.equal(on(i).carrier,550000);
+  for(const i of [181,365,729,730,731]) assert.equal(on(i).carrier,1000*Math.max(0,730-i));
+  assert.equal(on(181).network,109800);
+  assert.equal(on(181).total-on(181,{includeNetwork:false}).total,109800);
+  assert(on(730).installment.balance>0);
+});
+test('선약은 할인 누계에 90/180일 경계를 적용',()=>{
+  for (const [months,days,hold] of [[12,365,90],[24,730,180]]) {
+    const s={months,type:'선택약정',monthly:25000,network:0};
+    assert(on(60,s).refund>on(30,s).refund);
+    const a={accrued:100000};
+    assert.equal(on(hold,s,a).refund,a.accrued);
+    assert.equal(on(hold+1,s,a).refund,Math.round(a.accrued*(days-hold-1)/(days-hold)));
+    assert.equal(on(hold,s).carrier,0);
+    assert.equal(on(days,s).refund,0);
+  }
+});
+test('월말, 윤년, 초회 청구 전',()=>{
+  assert.equal(anniversary(p.start,1),'2025-02-28');
+  assert.equal(anniversary(p.start,2),'2025-03-31');
+  assert.equal(cycles(p.start,'2025-02-27',36),0);
+  assert.equal(cycles(p.start,'2025-02-28',36),1);
+  assert.equal(cycles(p.start,'2025-03-30',36),1);
+  assert.equal(earned('2024-02-01',29,25000),25000);
+  assert.equal(earned('2024-02-29',32,29000),30000);
+  assert.equal(on(38).left,692);
+});
+test('T world 할부 예시, 무이자, 일시불, 완납',()=>{
+  const a=loan(400000,24,5.9,1);
+  assert.equal(a.payment,17710);
+  assert.equal(a.balance,384256);
+  assert.equal(loan(600000,30,0,12).balance,360000);
+  assert.equal(loan(0,0,0,0).balance,0);
+  assert.equal(on(300,{}, {paid:36}).installment.balance,0);
+  assert.equal(on(400,{count:12}).installment.balance,0);
+  assert(on(400,{count:12}).carrier>0);
+});
+test('할부 잔액은 납부일에만 감소하고 마지막 회차에 0원',()=>{
+  for(const count of [12,18,24,30,36,48,60]) for(const rate of [0,5.9]) {
+    let last=p.principal;
+    for(let i=1;i<=count;i++){
+      const d=anniversary(p.start,i);
+      const at=date=>calculate({...p,count,rate},date).installment.balance;
+      assert.equal(at(plus(d,-1)),last);
+      assert(at(d)<last);last=at(d);
+    }
+    assert.equal(last,0);
+  }
+});
+test('누락, 잘못된 계약 조건은 0원으로 오인하지 않음',()=>{
+  for(const v of [{start:'2025-02-30'},{principal:-50},{count:0},{rate:NaN},{months:12},{network:undefined}])assert.equal(on(100,v),null);
+  assert.equal(on(0,{}, {paid:37}),null);
+  assert.equal(on(-1),null);
+});

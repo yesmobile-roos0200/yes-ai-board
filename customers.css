@@ -106,3 +106,39 @@ body.cu-lock{overflow:hidden}
   .cu-find .cu-name .cu-sub,.cu-find .cu-dev .cu-sub{display:inline;margin-left:6px}
   .cu-find .cu-dev{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 }
+
+/* 고객 상세 · 약정 및 잔여원금 시뮬레이션 */
+.cu-modal .cu-sheet{box-sizing:border-box;min-width:0}
+.cu-calc *{box-sizing:border-box}
+.cu-calc .cb-head,.cb-bar,.cb-total,.cb-check{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cb-head,.cb-total{justify-content:space-between}
+.cu-calc .cb-head h3{font-size:16px;margin:0}
+.cb-head span{font-size:12px;font-weight:700;color:#9a4918;background:#ffedd9;padding:4px 8px;border-radius:6px}
+.cb-bar{margin:10px 0}
+.cu-calc label,.cu-calc p,.cu-calc .cu-f dt{font-size:13px;color:#475569}
+.cu-calc p{margin:7px 0;line-height:1.5;word-break:keep-all}
+.cu-calc :is(button,select,input){font:inherit;font-size:14px;min-height:36px;padding:5px 9px;border:1px solid #cbd5e1;background:#fff;border-radius:8px;color:#183457;min-width:0}
+.cu-calc button,.cu-calc summary{cursor:pointer;touch-action:manipulation}
+.cu-calc button:hover{background:#e7eef7}
+.cu-calc .cb-total{padding:10px 12px;border-radius:9px;background:#e3edf9;color:#173864;font-size:14px}
+.cb-total b{font-size:21px;font-variant-numeric:tabular-nums}
+.cu-calc details{border-top:1px solid #dae2ec}
+.cu-calc details[open]{padding-bottom:10px}
+.cu-calc summary{padding:11px 0;font-size:14px;color:#1b385a;font-weight:600}
+.cb-inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.cb-inputs :is(input,select){display:block;margin-top:4px;width:100%;font-size:16px}
+.cb-inputs label[hidden]{display:none}
+.cb-check input[type=checkbox]{appearance:auto;width:17px;min-height:17px;height:17px;margin:8px 0;accent-color:#214771}
+.cb-scroll{overflow:auto;max-height:275px}
+.cb-scroll table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cb-scroll :is(th,td){padding:4px 6px;border-bottom:1px solid #e1e8f0;text-align:right}
+.cb-scroll th{position:sticky;top:0;background:#e3edf9;color:#163657}
+.cb-scroll button{padding:4px;font-size:13px}
+@media(max-width:720px){
+  .cb-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cb-bar label{width:100%;display:flex;gap:8px;align-items:center}
+  .cb-bar input{flex:1;font-size:16px}
+  .cb-bar button{flex:1 0 auto;min-height:40px}
+  .cu-calc .cu-f dd{font-size:15px}
+  .cb-scroll :is(th,td){padding:3px;font-size:12px}
+}

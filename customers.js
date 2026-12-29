@@ -1,7 +1,7 @@
 /* 고객관리 (#/customers) — 2026-12-29 종훈 님 요청 (#634 제로노트 백업·조회)
    ▶ 지금은 '테스트 모드'다. 화면에 나오는 고객·판매·거래처는 전부 이 파일이 만든 가짜 샘플이고,
      DB·드라이브·제로노트 어디에도 연결하지 않는다. (실자료 연결은 화면 완성도 80~90% 뒤 2단계)
-   ▶ 칸 이름은 제로노트 '01_고객관리' 백업 파일의 열 이름을 그대로 따랐다(값은 하나도 옮기지 않음).
+   ▶ 가상 고객번호 사용. 실자료 연결 시 백업 앞자리 열을 그대로 표시하며 고유 식별자로 사용하지 않는다.
    ▶ 세 화면: 고객 조회(검색 → 선택 → 상세·자동 계산) · 판매수익(월별) · 거래처별정산(월별 묶음)
    ▶ 계산은 전부 '참고용'. 통신사별 위약금·반환금 산식은 실제 전산과 다를 수 있다. */
 (function () {
@@ -74,13 +74,13 @@
       const activation = over.activation || '2026-12-' + String(between(1, 27)).padStart(2, '0');
       const sur = over.surname || pick(SURNAMES);
       const name = over.name || `${sur}샘플${String(n).padStart(2, '0')}`;
-      const yy = between(50, 99), mm = between(1, 12), dd = between(1, 28);
+      const sampleNo = [between(0,99),between(0,99),between(0,99)].map(v => String(v).padStart(2, "0")).join("");
       rows.push(Object.assign({
         id: 'S' + String(n).padStart(3, '0'),
         구분: over.구분 || '무선',
         고객명: name,
         연락처: over.연락처 || `010-0000-${String(1000 + n * 37).slice(-4)}`,
-        '주민번호(앞)': `${yy}${String(mm).padStart(2, '0')}${String(dd).padStart(2, '0')}`,
+        '고객번호': n===1 ? '001234' : sampleNo,
         개통일: activation,
         통신사: telco,
         상품구분: 'CONSULT',
@@ -91,7 +91,9 @@
         공시지원금: gongsi,
         할인유형: disc,
         할부원금: installBase,
-        할부개월: 24,
+        약정기간: 24,
+        할부개월: installBase ? [24, 30, 36, 24][n % 4] : 0,
+        할부연율: 5.9,
         요금제: plan,
         월정액: FEES[plan] || 0,
         월약정할인: disc === '선택약정' ? Math.round((FEES[plan] || 0) * 0.25) : 0,
@@ -141,6 +143,13 @@
     one({ name: '서샘플타판매', activation: '2026-12-09', 판매자: '타판매자' });
     one({ name: '강샘플만료', activation: addMonths(BACKUP_DAY, -23) });                    // 약정 만료 임박(약 D-30)
     one({ name: '윤샘플알뜰', vendor: VENDORS[4], activation: '2026-12-18' });
+    // Test cases only. No real customer details.
+    Object.assign(rows[0], {고객명:'지원금예시',통신사:'SKT',거래처:VENDORS[0].name,개통일:'2026-12-27',
+      개통모델:MODELS[0].code,모델명:MODELS[0].name,출고가:MODELS[0].price,할인유형:'공시지원금',
+      공시지원금:550000,추가공시지원:0,할부원금:400000,할부개월:36,월약정할인:0,요금제:'5GX 프라임',월정액:89000});
+    Object.assign(rows[1], {고객명:'선약예시',통신사:'KT',거래처:VENDORS[1].name,개통일:'2026-12-26',
+      개통모델:MODELS[1].code,모델명:MODELS[1].name,출고가:MODELS[1].price,할인유형:'선택약정',
+      공시지원금:0,추가공시지원:50000,할부원금:0,할부개월:0,월약정할인:0,요금제:'초이스 베이직',월정액:90000});
     return rows;
   }
 
@@ -161,27 +170,150 @@
     return { rebate, support, margin, vat, net: margin - vat, port: r.번호이동수수료, settle: margin - r.번호이동수수료 };
   }
 
+  const calc = window.YesCustomerBalance;
+  function eligible(r) {
+    return r.상태 === '정상' && r.구분 === '무선' && ['SKT','KT','LG U+'].includes(r.통신사)
+      && ['공시지원금','공통지원금','선택약정'].includes(r.할인유형);
+  }
   function contract(r, today) {
-    const months = Number(r.할부개월) || 24;
-    const end = addMonths(r.개통일, months);
-    const used = Math.max(0, dayDiff(r.개통일, today));
-    const total = Math.max(1, dayDiff(r.개통일, end));
-    const left = dayDiff(today, end);
-    const ratioLeft = Math.max(0, Math.min(1, left / total));
-    const leftInstall = Math.round(r.할부원금 * ratioLeft / 10) * 10;
-    /* 공시 위약금 — 단순 일할(참고용). 실제는 통신사별 구간 감소율이 다르다. */
-    const penalty = r.할인유형 === '공시지원금' ? Math.round((r.공시지원금 + r.추가공시지원) * ratioLeft / 10) * 10 : 0;
-    /* 선택약정 반환금 — 받은 할인 누적을 단순 추정(참고용). 실제는 사용 기간별 반환율이 다르다. */
-    const usedMonths = Math.min(months, Math.floor(used / 30));
-    const refund = r.할인유형 === '선택약정' && left > 0 ? Math.round(r.월약정할인 * usedMonths * 0.5 / 10) * 10 : 0;
-    return { months, end, used, left, leftInstall, penalty, refund };
+    return (eligible(r) && calc && calc.term(r.개통일, r.약정기간, today)) || {left: Infinity};
+  }
+
+  function mountBalance(box, r, today, esc, field) {
+    if (!eligible(r) || !calc || !calc.term(r.개통일, r.약정기간, today)) {
+      box.textContent = '테스트 모드 · 일반 무선 정상 약정과 계산 조건이 확인된 건만 추정합니다.';
+      return;
+    }
+    const plan = r.할인유형 === '선택약정';
+    const input = (name,label,value,max=999999999,step=1) =>
+      `<label>${label}<input type="number" name="${name}" value="${esc(value ?? '')}" min="0" max="${max}" step="${step}" placeholder="자동" inputmode="${step===1?'numeric':'decimal'}"></label>`;
+    box.innerHTML = `<div class="cb-head"><h3>약정 · 할부 계산</h3><span>테스트 모드 · 예상액</span></div>
+      <div class="cb-bar">
+        <label>기준일 <input type="date" name="asOf" aria-label="계산 기준일" value="${esc(today)}"></label>
+        <button type="button" data-jump="today">오늘</button>
+        <button type="button" data-jump="first">반환율 감소일</button>
+        <button type="button" data-jump="end">약정 만료</button>
+      </div>
+      <div data-output aria-live="polite"></div>
+      <details class="cb-edit"><summary>계산 조건 · 납부 회차 조정</summary>
+        <p>가상으로 비교할 수 있어요. 창을 닫으면 초기화됩니다.</p>
+        <div class="cb-inputs">
+          <label>개통일<input name="start" type="date" value="${esc(r.개통일)}"></label>
+          <label>약정 종류<select name="kind"><option>지원금</option><option ${plan?'selected':''}>선택약정</option></select></label>
+          <label>약정기간<select name="months"><option value="24">24개월 · 730일</option><option value="12" ${r.약정기간===12?'selected':''}>12개월 · 365일</option></select></label>
+          ${input('carrier','이통사 지원금 (원)',r.공시지원금)}
+          ${input('network','유통망 반환 대상 (원)',r.추가공시지원)}
+          ${input('monthly','선약 월 할인액 (원)',r.선약월할인 ?? Math.round(r.월정액*0.25))}
+          ${input('principal','할부원금 (원)',r.할부원금)}
+          ${input('count','할부개월 (일시불 0)',r.할부개월,60)}
+          ${input('rate','연 할부율 (%)',r.할부연율,30,0.01)}
+          ${input('paid','납부한 회차 (선택)','',60)}
+          ${input('accrued','선약 누적 할인액 (원, 선택)','')}
+        </div>
+        <label class="cb-check"><input type="checkbox" name="include" ${plan?'':'checked'}> 유통망 반환금도 합계에 포함</label>
+        <p>납부 회차와 누적 할인액은 선택한 기준일에만 적용돼요. 기준일이나 계약 조건을 바꾸면 다시 자동으로 계산해요.</p>
+        <button type="button" data-reset>샘플 조건으로 초기화</button>
+      </details>
+      <details class="cb-schedule"><summary>월별 할부 잔액 · 위약금 비교</summary><div data-schedule></div></details>
+      <details><summary>계산 기준과 주의사항</summary>
+        <p>이통사 지원금은 180일까지 전액, 이후에는 지원금 × 잔여일수 ÷ (전체 약정일수 − 180)으로 계산해요. 유통망은 같은 조건으로 반환 약정이 있는 경우만 입력하세요.</p>
+        <p>선택약정은 24개월이면 180일, 12개월이면 90일까지 누적 할인액 전액이에요. 이후 누적액에 잔여일수 ÷ (약정일수 − 해당 기준일수)를 곱해요. 누적 할인액은 초기에 늘 수 있어요.</p>
+        <p>선약 월 할인액 기본값은 월정액의 25%예요. 개통일부터 기준일 전날까지 월별 일수로 나눠 추정해요. 요금제 변경, 정지, 유예, 특약은 자동 반영되지 않아요.</p>
+        <p>할부는 개통 다음 달 같은 날(없으면 월말)부터 원리금 균등 납부로 가정해요. 무이자는 연 0%를 입력하세요. 잔액은 미래 이자를 뺀 원금이에요. 실제 납부일과 반올림 방식에 따라 다를 수 있어요.</p>
+        <p>일반 무선 해지 기준이며 요금제 변경 차액정산은 제외해요. 최종 금액은 통신사에서 확인하세요.</p>
+      </details>`;
+    const el = name => box.querySelector(`[name="${name}"]`);
+    const out = box.querySelector('[data-output]');
+    const schedule = box.querySelector('[data-schedule]');
+    const detail = box.querySelector('.cb-schedule');
+    const optional = k => el(k).value === '' && !el(k).validity.badInput ? undefined : el(k).valueAsNumber;
+    let params;
+    function showSchedule() {
+      if (!detail.open || !params) return;
+      const p = params;
+      const rows = new Set([p.start,calc.plus(p.start,p.months===12?90:180),calc.plus(p.start,p.months===12?91:181),calc.plus(p.start,p.months===12?365:730)]);
+      for(let i=1;i<=Math.max(p.months,p.count);i++) rows.add(calc.anniversary(p.start,i));
+      schedule.innerHTML = `<p>개통일 기준 자동 계산 · 직접 입력한 납부 회차와 누적 할인액은 제외 (원)</p>
+        <div class="cb-scroll"><table><thead><tr><th>기준일</th><th>납부</th><th>잔여원금</th><th>반환금</th><th>합계</th></tr></thead>
+        <tbody>${[...rows].sort().map(d=>{
+          const c = calc.calculate(p,d);
+          return `<tr><td><button type="button" data-jump="${d}">${d.slice(2).replaceAll('-','.')}</button></td><td>${c.installment.paid}회</td><td>${num(c.installment.balance)}</td><td>${num(c.total-c.installment.balance)}</td><td>${num(c.total)}</td></tr>`;
+        }).join('')}</tbody></table></div>`;
+    }
+    function render() {
+      const isPlan = el('kind').value === '선택약정';
+      el('months').disabled = !isPlan;
+      if (!isPlan) el('months').value = '24';
+      for (const k of ['accrued','monthly','carrier']) {
+        el(k).disabled = k==='carrier' ? isPlan : !isPlan;
+        el(k).parentElement.hidden = el(k).disabled;
+      }
+      const n = k => el(k).valueAsNumber;
+      const p = {type:el('kind').value, start:el('start').value, months:Number(el('months').value),
+        principal:n('principal'), count:n('count'), rate:n('rate'), carrier:isPlan?0:n('carrier'),
+        monthly:isPlan?n('monthly'):0, network:n('network'), includeNetwork:el('include').checked};
+      const date = el('asOf').value;
+      const c = calc.calculate(p,date,{paid:optional('paid'),accrued:isPlan?optional('accrued'):undefined});
+      params = c ? p : null;
+      schedule.textContent = '';
+      if (!c) {
+        out.textContent = date < p.start ? '개통일 이후 날짜를 선택하세요.' : '날짜·금액·할부개월과 납부 회차를 확인하세요. 할부원금이 있으면 할부개월이 필요해요.';
+        return;
+      }
+      const a = c.installment;
+      const first = calc.plus(p.start,c.hold+1);
+      const phase = c.left <= 0 ? '약정 만료' : c.used<=c.hold ?
+        (isPlan?'누적 할인액 전액':'이통사 지원금 전액') + ' · '+first+'부터 반환율 감소' :
+        '잔여 비율 '+(100*c.left/(c.days-c.hold)).toFixed(1)+'% 적용';
+      out.innerHTML = `<div class="cb-total"><span>잔여원금 + 반환금</span><b>${won(c.total)}</b></div>
+        <p>${p.type} ${p.months}개월 · ${phase}</p>
+        <dl class="cu-grid">
+          ${field('사용일수',num(c.used)+'일')}
+          ${field('잔여일수',num(Math.max(0,c.left))+'일')}
+          ${field('약정 만료일',c.end)}
+          ${field('잔여 할부원금',won(a.balance),'is-sum')}
+          ${field('납부 / 전체',p.principal ? a.paid+' / '+p.count+'회' : '할부 없음')}
+          ${field('월 납부액 (이자 포함)',won(a.remaining?a.payment:0))}
+          ${field(isPlan?'선택약정 반환금':'이통사 위약금',won(c.carrier+c.refund),'is-sum')}
+          ${field('유통망 반환금'+(p.includeNetwork?'':' (합계 제외)'),won(c.network))}
+          ${field(isPlan?'선약 누적 할인액':'이통사 지원금',won(isPlan?c.accrued:p.carrier))}
+        </dl>
+        <p>${p.principal?'연 '+p.rate+'% · '+a.remaining+'회 남음 · ':''}${optional('paid')!=null||(isPlan&&optional('accrued')!=null)?'직접 입력 반영':'자동 추정'} · 통신사 확인 필요</p>`;
+      showSchedule();
+    }
+    function resetActual() { el('paid').value = ''; el('accrued').value = ''; }
+    box.addEventListener('input', e=>{
+      if (!['paid','accrued','include'].includes(e.target.name)) resetActual();
+      if (e.target === el('kind')) el('include').checked = el('kind').value==='지원금';
+      render();
+    });
+    detail.addEventListener('toggle',showSchedule);
+    box.onclick = e=>{
+      if (e.target.closest('[data-reset]')) {
+        const fresh = box.cloneNode(false);
+        box.replaceWith(fresh);
+        mountBalance(fresh,r,today,esc,field);
+        return;
+      }
+      const b = e.target.closest('[data-jump]');
+      if(!b) return;
+      const j = b.dataset.jump;
+      const t = calc.term(el('start').value, Number(el('months').value),today);
+      if (!t) return;
+      el('asOf').value = j==='today'?today:j==='first'?calc.plus(el('start').value,t.hold+1):j==='end'?t.end:j;
+      resetActual();
+      if (detail.contains(b)) detail.open=false;
+      render();
+      if (j!=='today') box.scrollIntoView({block:'nearest'});
+    };
+    render();
   }
 
   /* ---------- 화면 ---------- */
   function create(opts) {
     const host = opts.host, row = opts.row;
     const esc = opts.esc || ((s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
-    const today = opts.today ? opts.today() : ymd(new Date());
+    let today = opts.today ? opts.today() : ymd(new Date());
     const st = { tab: 'find', q: '', soon: false, month: today.slice(0, 7), mine: false, telco: '', vendor: '', openId: '' };
 
     function paintRow() {
@@ -201,15 +333,15 @@
 
     /* --- 고객 조회 --- */
     /* 2026-12-29 검색 고침: 띄어쓰기로 나눈 낱말이 모두 맞아야 나오고(순서 상관없음), 띄어쓰기·하이픈은 무시한다.
-       숫자 3자리 이상은 연락처·주민번호(앞)도 본다 — '1074'·'0000-1074'·'01000001074' 다 같은 번호. */
+       숫자 3자리 이상은 연락처·고객번호도 본다 — '1074'·'0000-1074'·'01000001074' 다 같은 번호. */
     const squash = (t) => String(t || '').toLowerCase().replace(/[\s\-_.()·]/g, '');
     function rowMatches(r, tokens) {
       const text = squash([r.고객명, r.구분, r.통신사, r.개통모델, r.모델명, r.요금제, r.변경요금제, r.거래처, r.판매자, r.가입유형, r.상태].join(' '));
-      const tel = digits(r.연락처), birth = r['주민번호(앞)'];
+      const tel = digits(r.연락처), customerNo = digits(r['고객번호']);
       return tokens.every((tk) => {
         if (text.includes(squash(tk))) return true;
         const d = digits(tk);
-        return d.length >= 3 && d.length === tk.replace(/[\s\-]/g, '').length && (tel.includes(d) || birth.startsWith(d));
+        return d.length >= 3 && d.length === tk.replace(/[\s\-]/g, '').length && (tel.includes(d) || customerNo.startsWith(d));
       });
     }
     function findRows() {
@@ -230,7 +362,7 @@
         <div class="cu-tools">
           <label class="ln-search cu-search">
             <span class="ln-search-ic" aria-hidden="true">⌕</span>
-            <input type="search" id="cu-q" placeholder="이름 · 번호 뒷자리 · 모델 · 요금제" aria-label="고객 검색" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+            <input type="search" id="cu-q" placeholder="이름 · 연락처 · 고객번호 · 모델 · 요금제" aria-label="고객 검색" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
           </label>
           <button type="button" class="ln-filter" data-cu-soon aria-pressed="false">약정 만료 60일 안</button>
         </div>
@@ -242,6 +374,7 @@
       paintFind();
     }
     function paintFind() {
+      today = opts.today ? opts.today() : ymd(new Date());
       const box = host.querySelector('#cu-results');
       if (!box) return;
       const list = findRows();
@@ -251,7 +384,7 @@
         const tag = r.상태 !== '정상' ? `<span class="cu-st is-${r.상태 === '취소' ? 'cancel' : 'back'}">${esc(r.상태)}</span>` : '';
         return `<tr data-cu-open="${esc(r.id)}" tabindex="0">
           <td class="cu-k">${esc(r.구분)}</td>
-          <td class="cu-name"><b>${esc(r.고객명)}</b>${tag}<span class="cu-sub">${esc(r['주민번호(앞)'])}</span></td>
+          <td class="cu-name"><b>${esc(r.고객명)}</b>${tag}<span class="cu-sub">${esc(r['고객번호'])}</span></td>
           <td class="cu-tel">${esc(r.연락처)}</td>
           <td>${esc(r.통신사)}</td>
           <td class="cu-dev">${esc(r.모델명)}<span class="cu-sub">${esc(r.요금제)}</span></td>
@@ -272,11 +405,9 @@
     function renderDetail(id) {
       const r = DATA.find((x) => x.id === id);
       if (!r) return;
-      const c = contract(r, today);
       const m = money(r);
       const others = DATA.filter((x) => x.id !== r.id && (digits(x.연락처) === digits(r.연락처) || x.고객명 === r.고객명));
       const sec = (title, items) => `<section class="cu-sec"><h3>${esc(title)}</h3><dl class="cu-grid">${items.join('')}</dl></section>`;
-      const leftTxt = c.left >= 0 ? `${num(c.left)}일` : `만료 후 ${num(-c.left)}일`;
       const sheet = document.createElement('div');
       sheet.className = 'cu-modal';
       sheet.setAttribute('role', 'dialog');
@@ -287,18 +418,8 @@
           <div><b class="cu-sheet-name">${esc(r.고객명)}</b> <span class="cu-sub">${esc(r.구분)} · ${esc(r.통신사)} · ${esc(r.개통일)} 개통</span></div>
           <button type="button" class="cu-x" data-cu-close aria-label="닫기">✕</button>
         </div>
-        <section class="cu-calc">
-          <h3>오늘 기준 자동 계산 <span class="cu-note">참고용 · ${esc(r.할인유형)} ${c.months}개월 · ${esc(today)} 기준</span></h3>
-          <dl class="cu-grid cu-calc-grid">
-            ${field('사용일수', num(c.used) + '일')}
-            ${field('잔여일수', leftTxt, c.left >= 0 && c.left <= 60 ? 'is-soon' : '')}
-            ${field('약정 만료일', c.end)}
-            ${field('잔여할부금', won(c.leftInstall))}
-            ${field(r.할인유형 === '선택약정' ? '선약 반환금(추정)' : '공시 위약금(일할)', won(r.할인유형 === '선택약정' ? c.refund : c.penalty))}
-            ${field('할부금+위약금', won(c.leftInstall + (r.할인유형 === '선택약정' ? c.refund : c.penalty)), 'is-sum')}
-          </dl>
-        </section>
-        ${sec('기본', [field('고객명', r.고객명), field('휴대전화(연락처)', r.연락처), field('주민번호(앞)', r['주민번호(앞)']), field('가입유형', r.가입유형), field('거래처', r.거래처), field('판매자', r.판매자), field('상태', r.상태)])}
+        <section class="cu-calc"></section>
+        ${sec('기본', [field('고객명', r.고객명), field('휴대전화(연락처)', r.연락처), field('고객번호', r['고객번호']), field('가입유형', r.가입유형), field('거래처', r.거래처), field('판매자', r.판매자), field('상태', r.상태)])}
         ${sec('개통·요금', [field('개통모델', `${r.모델명} (${r.개통모델})`), field('요금제', r.요금제), field('월정액', won(r.월정액)), field('변경요금제', r.변경요금제), field('결합유형', r.결합유형), field('휴대폰보험', r.휴대폰보험), field('부가서비스', r.부가서비스), field('복지할인', r.복지할인), field('청구할인카드', r.청구할인카드)])}
         ${sec('할인·지원금', [field('출고가', won(r.출고가)), field('할인유형', r.할인유형), field('공시지원금', won(r.공시지원금)), field('추가공시지원', won(r.추가공시지원)), field('할부원금', won(r.할부원금)), field('할부개월', r.할부개월 + '개월'), field('월약정할인', won(r.월약정할인)), field('단말할부지원', won(r.단말할부지원)), field('현금지원', won(r.현금지원)), field('현금지원약속일', r.현금지원약속일)])}
         ${sec('정산', [field('기본리베이트', won(r.기본리베이트)), field('추가정책', won(r.추가정책)), field('중고폰회수', won(r.중고폰회수)), field('차감정책', won(r.차감정책)), field('번호이동수수료', won(r.번호이동수수료)), field('고객에게받은돈', won(r.고객에게받은돈)), field('총수익', won(m.rebate)), field('고객지원', won(m.support)), field('순이익', won(m.net), 'is-sum')])}
@@ -306,6 +427,7 @@
         ${others.length ? `<section class="cu-sec"><h3>같은 이름·번호 다른 기록 ${others.length}건</h3><ul class="cu-others">${others.map((o) =>
           `<li><button type="button" class="cu-link" data-cu-open="${esc(o.id)}">${esc(o.고객명)} · ${esc(o.연락처)} · ${esc(o.통신사)} ${esc(o.모델명)} · ${esc(o.개통일)}</button></li>`).join('')}</ul></section>` : ''}
       </div>`;
+      mountBalance(sheet.querySelector('.cu-calc'), r, opts.today ? opts.today() : ymd(new Date()), esc, field);
       closeDetail();
       document.body.appendChild(sheet);
       document.body.classList.add('cu-lock');
