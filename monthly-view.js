@@ -15,7 +15,7 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261229-12';
+  const VER = '20261229-13';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, todayEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
@@ -1488,7 +1488,7 @@
     if (hero) mountGoal_(hero, amount, prev);
   }
 
-  /* 월 순이익 목표 (2026-12-29 종훈: PC·폰 같이, '12월 순이익' 옆 작은 +만 두고 누르면 나오게)
+  /* 월 순이익 목표 (2026-12-29 종훈: PC·폰 같이, '12월 순이익' 제목을 누르면 나오게)
      목표는 monthly_goals(월별 1개)에만 저장하고 월간 자료·계산에는 쓰지 않는다. 못 읽어도 월간 화면은 그대로 나온다. */
   const GOAL_KEY = 'yes.profit.goal.v1.';   // 브라우저에만 저장하던 예전 목표
   const goalState = () => ({ map: null, err: false, at: 0, loading: null, open: false, edit: false, draft: '', typed: 0, busy: false });
@@ -1533,7 +1533,10 @@
     const toggle = document.createElement('button'), box = document.createElement('div');
     toggle.type = 'button'; toggle.className = 'ym-toggle'; toggle.setAttribute('aria-controls', 'ym-goal');
     box.className = 'ym-goal'; box.id = 'ym-goal';
-    label.classList.add('ym-label'); label.appendChild(toggle);
+    // 2026-12-29 종훈 '+는 없애는 게 좋겠어': 제목 글자 자체를 누르면 목표가 나온다
+    const name = document.createElement('span'), rate = document.createElement('span');
+    name.className = 'ym-name'; name.textContent = label.textContent; rate.className = 'ym-pct';
+    toggle.append(name, rate); label.replaceChildren(toggle);
     const goal = () => (g.map && g.map.get(month)) || 0;
     const fill = (num, t) => Math.max(0, Math.min(100, num / t * 100));
     const focus = q => box.querySelector(q)?.focus({ preventScroll: true });
@@ -1541,16 +1544,15 @@
     function draw() {
       if (!label.isConnected) return;
       const target = goal();
-      toggle.hidden = !g.map && !g.err;
       // 아직 못 채웠으면 반올림해도 100%로 보이지 않게 한다
       const pct = target ? (amount >= target ? Math.floor(amount / target * 100) : Math.min(99, Math.round(fill(amount, target)))) : 0;
-      toggle.textContent = target ? pct + '%' : '+';
-      toggle.classList.toggle('is-set', !!target);
-      toggle.classList.toggle('is-done', !!target && amount >= target);
+      rate.textContent = target ? pct + '%' : '';
+      rate.classList.toggle('is-done', !!target && amount >= target);
       toggle.setAttribute('aria-expanded', String(g.open));
       toggle.setAttribute('aria-label', monthName_(month) + '순이익 목표 ' + (target ? pct + '% 달성, 자세히' : '입력'));
-      if (!g.open || toggle.hidden) { box.remove(); return; }
+      if (!g.open) { box.remove(); return; }
       if (!box.isConnected) hero.appendChild(box);
+      if (!g.map && !g.err) { box.innerHTML = '<span role="status">목표를 불러오는 중…</span>'; return; }
       if (!g.map) {
         box.innerHTML = '<div class="ym-actions"><span role="status">목표를 불러오지 못했어.</span><button type="button">다시 불러오기</button></div>';
         box.querySelector('button').onclick = e => { e.target.disabled = true; loadGoals_(); };
@@ -1778,7 +1780,8 @@
     try { const main = S.root.querySelector('.app'); if (!main) return;
       // 저장하는 첫 화면에는 이전 금액이나 목표를 남기지 않는다.
       const snapshot=main.cloneNode(true);
-      snapshot.querySelectorAll('.ym-goal,.ym-toggle').forEach(el=>el.remove());
+      snapshot.querySelectorAll('.ym-goal').forEach(el=>el.remove());
+      snapshot.querySelectorAll('.ym-toggle').forEach(el=>el.replaceWith(el.querySelector('.ym-name').textContent));
       snapshot.querySelectorAll('.yn-clip').forEach(el=>el.replaceWith(el.textContent));
       localStorage.setItem(SNAP_KEY, JSON.stringify({ v: VER, day: kstYmd(new Date()), month: S.month, tab: S.tab, html: snapshot.outerHTML })); } catch (_) {}
   }
