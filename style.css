@@ -3733,3 +3733,9 @@ article.post.is-missing .post-meta,article.post.is-missing #btn-copy-link,articl
   #view-list .is-one-line.is-report .list-filter{padding:0 10px}
   #view-list .is-one-line.is-report .list-filters{gap:5px}
 }
+
+/* 2026-12-29 후속관리 상세 — 메모 추가 칸 */
+#view-issues .fu-memo{display:flex;gap:8px;align-items:stretch;margin-top:14px}
+#view-issues .fu-memo textarea{flex:1;min-width:0;min-height:64px;padding:9px 11px;border:1px solid #cbd8e6;border-radius:10px;background:#fff;color:#2a2f3a;font:inherit;font-size:16px;line-height:1.5;resize:vertical}
+#view-issues .fu-memo textarea:focus{outline:2px solid #1b84c4;outline-offset:1px}
+#view-issues .fu-memo .ln-btn{flex:none;min-height:44px;white-space:nowrap}

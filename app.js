@@ -5023,6 +5023,36 @@
       if (on && wideIssues.matches) side.innerHTML = '<div class="fu-kicker">선택한 후속관리</div><div class="iss-detail">'+detail.innerHTML+'</div>';
     }
     side.scrollTop=0;
+    $$('#view-issues [data-fu-memo-text]').forEach((t)=>{ t.value = issueMemoDrafts[t.dataset.fuMemoText] || ''; });
+  }
+  /* 2026-12-29 종훈 '후속관리에 메모할 수 있는 칸': 상세에서 바로 적으면 날짜를 붙여 result_note 맨 아래에 한 줄씩 쌓는다.
+     쓰다 만 글은 다른 건을 눌러도 남고, 저장 직전에 최신 값을 다시 읽어 다른 사람이 적은 메모를 덮어쓰지 않는다. */
+  const issueMemoDrafts = {};
+  async function addIssueMemo(id, btn) {
+    const box = btn.closest('.fu-memo').querySelector('textarea');
+    const text = box.value.trim();
+    if (!text) { toast('메모를 적어 주세요.'); box.focus(); return; }
+    btn.disabled = true; box.disabled = true;
+    const pos = capturePosition();
+    try {
+      const { data: cur, error: readErr } = await db.from('issues').select('result_note,updated_at').eq('id', id).single();
+      if (readErr) throw readErr;
+      const line = `${todayKstYmd().slice(2).replace(/-/g, '.')} ${text}`;
+      const { data: saved, error } = await db.from('issues')
+        .update({ result_note: [String(cur.result_note || '').trim(), line].filter(Boolean).join('\n') })
+        .eq('id', id).eq('updated_at', cur.updated_at).select('id');
+      if (error) throw error;
+      if (!saved || !saved.length) throw new Error('방금 다른 곳에서 바뀌었습니다. 다시 눌러 주세요.');
+      delete issueMemoDrafts[id];
+      toast('메모를 저장했습니다.');
+      state.issuesDirty = true;
+      await loadIssues(true, true);
+      restorePosition(pos);
+    } catch (err) {
+      toast('메모 저장 실패: ' + lineDbError(err));
+    } finally {
+      btn.disabled = false; box.disabled = false;
+    }
   }
   function selectIssue(card) {
     const id=card.dataset.issCard;
@@ -5083,7 +5113,11 @@
           ${i.amount != null ? `<span class="iss-amount iss-detail-amt">${esc(won(i.amount))}</span>` : ''}
         </div>
         ${i.next_action ? `<h4 class="iss-sec">할 일 · 메모</h4><div class="post-body iss-body">${renderBody(issueMemoText(i.next_action))}</div>` : ''}
-        ${i.result_note ? '<h4 class="iss-sec">처리 결과</h4><div class="post-body iss-body iss-record">'+renderBody(i.result_note)+'</div>' : ''}
+        ${i.result_note ? '<h4 class="iss-sec">'+(done?'처리 결과':'진행 메모')+'</h4><div class="post-body iss-body iss-record">'+renderBody(i.result_note)+'</div>' : ''}
+        <div class="fu-memo">
+          <textarea rows="2" maxlength="800" data-fu-memo-text="${esc(i.id)}" aria-label="메모 추가" placeholder="메모 추가 · 예) 전화 안 받음, 내일 다시"></textarea>
+          <button type="button" class="ln-btn" data-fu-memo-save="${esc(i.id)}">메모 저장</button>
+        </div>
         <div class="iss-actions iss-detail-actions">
           ${done ? '' : '<button class="ln-btn" data-fu-date="'+esc(i.id)+'">날짜 변경</button>'}
           <button type="button" class="ln-btn ln-btn-xs" data-iss-edit="${esc(i.id)}">수정</button>
@@ -5421,7 +5455,7 @@
     $('#issue-form-title').textContent = (pre ? '개통 전 일정' : '후속관리') + (state.issueFormId ? ' 수정' : ' 등록');
     $('#iss-f-cats [data-iss-cat="고객예약"]').textContent = pre ? '개통 전' : '고객 후속';
     const hint = $('#iss-f-result-hint');
-    if (hint) hint.textContent = status === ISSUE_DONE ? '(완료 기록에 같이 남습니다)' : '(완료일 때 적습니다)';
+    if (hint) hint.textContent = status === ISSUE_DONE ? '(완료 기록에 같이 남습니다)' : '(진행 중이면 메모, 끝나면 결과)';
   }
   function showIssueFormError(msg) {
     const el = $('#iss-form-error');
@@ -5716,6 +5750,8 @@
           renderIssues();
           return;
         }
+        const memoSave=e.target.closest('[data-fu-memo-save]');
+        if (memoSave) { await addIssueMemo(memoSave.dataset.fuMemoSave, memoSave); return; }
         const change=e.target.closest('[data-fu-date]');
         if (change) {
           const id=change.dataset.fuDate;
@@ -5782,6 +5818,10 @@
           selectIssue(card);
           return;
         }
+      });
+      view.addEventListener('input', (e) => {
+        const m = e.target.closest('[data-fu-memo-text]');
+        if (m) issueMemoDrafts[m.dataset.fuMemoText] = m.value;
       });
       const pick = $('#iss-month-pick');
       if (pick) pick.addEventListener('change', () => {
