@@ -4693,8 +4693,11 @@
   function issueAll() { return state.issues || { list: [], at: null }; }
   function issueStore() { const s = issueAll(); return { list: s.list.filter((i) => !issueIsPreOpen(i) && !issueIsParked(i)), at: s.at }; }
   // 완료 기록과 홈 집계는 전체를 유지하고, 후속관리 안에서만 선택한 범위를 적용한다.
+  /* 2026-12-29 종훈 '완료된 것만도 후속관리에서': 업무 구분의 네 번째 칸 — 끝난 고객 건만 최근 완료순. 자료실 '전체 완료'는 그대로. */
+  const ISSUE_DONE_SCOPE = '완료 고객';
   function inIssueScope(i) {
     if(state.issuesScope==='전체') return true;
+    if(state.issuesScope===ISSUE_DONE_SCOPE) return issueIsDone(i) && i.category==='고객예약';
     return state.issuesScope==='고객지원' ? i.category==='고객예약' : i.category!=='고객예약';
   }
   function scopedIssues() { return issueStore().list.filter(inIssueScope); }
@@ -5206,13 +5209,15 @@
   }
 
   function renderIssues() {
-    const scoped=scopedIssues(), s=issueStats(scoped);
+    const doneView = state.issuesScope===ISSUE_DONE_SCOPE;
+    /* 완료 고객에서는 위쪽 진행 숫자를 전체 기준으로 두고, 누르면 전체 진행 목록으로 돌아간다 */
+    const scoped=scopedIssues(), base=doneView?issueStore().list:scoped, s=issueStats(base);
     for (const b of $$('#iss-scope button')) b.setAttribute('aria-pressed',String(b.dataset.scope===state.issuesScope));
     /* 2026-12-24 #503: 후속관리에서 뺀 개통 전 건 수 — 고객예약으로 가는 안내 한 줄 */
     const pre = $('#iss-preopen');
     if (pre) {
       const np = issuePreOpen().length;
-      pre.hidden = !np || state.issuesScope==='매장업무' || !!state.issuesQ;
+      pre.hidden = !np || doneView || state.issuesScope==='매장업무' || !!state.issuesQ;
       pre.textContent = np ? `개통 전 ${np}건 · 고객예약 ›` : '';
     }
     $('#iss-sum-soon').textContent = String(s.soon);
@@ -5220,10 +5225,10 @@
     $('#iss-sum-over').textContent = String(s.over);
     $('#iss-hist-n').textContent = String(issueStats().done);
 
-    const active = scoped.filter((i) => !issueIsDone(i));
+    const active = base.filter((i) => !issueIsDone(i));
     const undated = active.filter(i => !issueWhen(i)).length;
     const withoutDate = $('#iss-undated');
-    withoutDate.hidden = !undated || !!state.issuesQ;
+    withoutDate.hidden = !undated || doneView || !!state.issuesQ;
     withoutDate.querySelector('b').textContent = undated;
     if (!undated && state.issuesFilter === '날짜 미지정') state.issuesFilter = '전체';
     const counts = {
@@ -5271,7 +5276,7 @@
       b.setAttribute('aria-pressed', String(on));
     });
 
-    const view = issViewGet();
+    const view = doneView ? '목록' : issViewGet();
     const vIss = $('#view-issues');
     if (vIss) vIss.classList.toggle('is-listview', view !== '월별');
     $$('#iss-viewtoggle button').forEach((b) => {
@@ -5299,20 +5304,20 @@
     for (const b of $$('#view-issues [data-fu]')) {
       const key=b.dataset.fu;
       b.classList.toggle('zero',b.querySelector('b').textContent==='0');
-      b.setAttribute('aria-pressed',String(!q && view==='목록' && (state.issuesLate ? key==='over' : state.issuesMonth==='전체' && keys[key]===state.issuesFilter)));
+      b.setAttribute('aria-pressed',String(!q && !doneView && view==='목록' && (state.issuesLate ? key==='over' : state.issuesMonth==='전체' && keys[key]===state.issuesFilter)));
     }
     withoutDate.querySelector('span').textContent = withoutDate.getAttribute('aria-pressed')==='true' ? '전체 진행 보기' : '모아보기 ›';
     const tools=$('#iss-tools'), opt=$('#iss-options'), caption=$('#fu-caption');
     const custom=!state.issuesLate && !Object.values(keys).includes(state.issuesFilter);
     const monthFilter=view==='목록'&&!state.issuesLate&&state.issuesMonth!=='전체';
     opt.textContent=opt.getAttribute('aria-expanded')==='true'?'접기':custom||monthFilter?'필터 적용':'필터';
-    opt.hidden=!!q;
-    $('#iss-viewtoggle').hidden=!!q;
-    $('#iss-q').placeholder=state.issuesScope==='매장업무'?'매장업무 검색 · 전체 기간':'전체 기간 · 고객, 할 일, 번호 뒷자리';
-    tools.hidden=!!q||opt.getAttribute('aria-expanded')!=='true';
+    opt.hidden=!!q||doneView;
+    $('#iss-viewtoggle').hidden=!!q||doneView;
+    $('#iss-q').placeholder=doneView?'완료 고객 검색 · 이름, 할 일, 번호 뒷자리':state.issuesScope==='매장업무'?'매장업무 검색 · 전체 기간':'전체 기간 · 고객, 할 일, 번호 뒷자리';
+    tools.hidden=!!q||doneView||opt.getAttribute('aria-expanded')!=='true';
     foot.hidden=!!q;
     $('#fu-clear').hidden=!q;
-    caption.hidden=!q;
+    caption.hidden=!q&&!doneView;
     if (q) {
       for (const el of [navRow,cal,mhead,ml,mempty,foot]) el.hidden=true;
       ml.replaceChildren();
@@ -5322,11 +5327,22 @@
       results.sort((a,b)=>Number(issueIsDone(a))-Number(issueIsDone(b)) ||
         (issueIsDone(a)?String(b.completed_at).localeCompare(String(a.completed_at)):(issueWhen(a)||'9999').localeCompare(issueWhen(b)||'9999')));
       const done=results.filter(issueIsDone).length;
-      caption.textContent=`${state.issuesScope} · 전체 기간  ·  진행 ${results.length-done}건  ·  완료 ${done}건`;
+      caption.textContent=doneView?`완료 고객 · 전체 기간  ·  ${done}건`:`${state.issuesScope} · 전체 기간  ·  진행 ${results.length-done}건  ·  완료 ${done}건`;
       ul.innerHTML=results.map(issueItemHtml).join('');
       ul.hidden=!results.length;
       empty.hidden=!!results.length;
       empty.textContent=state.issuesScope==='전체'?'일치하는 기록이 없어요. 이름이나 번호 뒷자리를 확인해 주세요.':'이 범위에 일치하는 기록이 없어요. 전체에서도 검색해 보세요.';
+    } else if (doneView) {
+      for (const el of [navRow,cal,mhead,ml,mempty]) el.hidden=true;
+      ml.replaceChildren();
+      const at=(i)=>new Date(i.completed_at||i.updated_at||i.created_at||0).getTime();
+      const list=[...scoped].sort((a,b)=>at(b)-at(a));
+      caption.textContent=`완료 고객 ${list.length}건  ·  최근 완료순`;
+      ul.innerHTML=list.map(issueItemHtml).join('');
+      ul.hidden=!list.length;
+      empty.hidden=!!list.length;
+      empty.textContent='완료한 고객 건이 아직 없어요.';
+      foot.textContent=stamp?`기준 ${stamp}`:'';
     } else if (view === '월별') {
 
 
@@ -5738,6 +5754,7 @@
           $('#iss-q').value='';
           if (!stat) { searchIssues(''); return; }
           savedSearch=null;
+          if(state.issuesScope===ISSUE_DONE_SCOPE) state.issuesScope='전체';
           $('#iss-options').setAttribute('aria-expanded','false');
           state.issuesQ='';
           selectedIssue='';
@@ -5758,7 +5775,7 @@
           openIssueForm(id, null, issueById(id).scheduled_at?'#iss-f-sched':'#iss-f-due');
           return;
         }
-        if (e.target.closest('#btn-issue-new')) { openIssueForm(null,state.issuesScope==='고객지원'?'고객예약':null); return; }
+        if (e.target.closest('#btn-issue-new')) { openIssueForm(null,['고객지원',ISSUE_DONE_SCOPE].includes(state.issuesScope)?'고객예약':null); return; }
         /* 2026-12-13 월별 보기 — `[목록 | 월별]` 전환 · 달 이동 · 달력 날짜 눌러 내려가기 · 지연 `먼저 보기` */
         const vw = e.target.closest('[data-iss-view]');
         if (vw) {
