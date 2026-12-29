@@ -3238,7 +3238,7 @@
     const dailyEl = $('#arch-mode-daily-n');
     if (dailyEl) dailyEl.textContent = state.arch ? String(dailyN) : '…';
     const histN = $('#arch-mode-hist-n');
-    if (histN) histN.textContent = state.issues ? String(issueStats().done) : '…';
+    if (histN) histN.textContent = state.issues ? String(issueStoreDone().length) : '…';
   }
 
   /* 결산·자료실 세 탭 이동 — 상단 그리드 아래 소제목 탭(#nav-arch-row)에서 부른다 (2026-12-07) */
@@ -4699,11 +4699,6 @@
     if(scope===ISSUE_DONE_SCOPE) return issueIsDone(i) && i.category==='고객예약';
     return issueHomeScope(i)===scope;
   }
-  /* 매장업무 버튼 숫자에 들어가는 건 — 기한 초과·오늘·7일 이내, 급한 순 */
-  function issueStoreNear() {
-    return issueStore().list.filter((i) => !issueIsDone(i) && inIssueScope(i,'매장업무') && issueDaysLeft(i)!=null && issueDaysLeft(i)<=7)
-      .sort((a,b) => issueDaysLeft(a)-issueDaysLeft(b) || issuePriorityIdx(a)-issuePriorityIdx(b) || new Date(b.created_at||0)-new Date(a.created_at||0));
-  }
   function scopedIssues() { return issueStore().list.filter((i) => inIssueScope(i)); }
   function issuePreOpen() { return issueAll().list.filter((i) => issueIsPreOpen(i) && !issueIsDone(i) && !issueIsParked(i)); }
   function issueById(id) { return issueAll().list.find((i) => String(i.id) === String(id)) || null; }
@@ -4739,7 +4734,7 @@
      `[목록 | 월별]` 전환 · `‹ 2026년 12월 ›` 달 이동 + 그 달 건수 · 연도별 월 버튼 그리드 ·
      지연 배너 `먼저 보기` · 원클릭 완료 후 `되돌리기` 토스트. DB(`issues`)·board-api는 그대로 — 화면만 바꾼다. */
   /* 2026-12-18: 월별이 1순위(화면 맨 위)가 되면서 저장 키를 v2로 올려 예전 `목록` 선택이 남아도 월별부터 보이게 */
-  const ISS_VIEW_KEY = 'yab_iss_view_v2';
+  const ISS_VIEW_KEY = 'yab_iss_view_v3'; /* 2026-12-29: 전환이 ⋯ 안으로 들어가 모두 목록부터 다시 시작 */
   function issViewGet() {
     if (state.issuesView !== '목록' && state.issuesView !== '월별') {
       let v = '';
@@ -5131,7 +5126,7 @@
           ${done ? '' : '<button class="ln-btn ok" data-iss-done="'+esc(i.id)+'">완료</button>'}
         </div>
       </div>`;
-    return `<li class="ln-item ${cls}${late ? ' is-late' : ''}" data-iss-card="${esc(i.id)}" data-tone="${done?'done':late?'late':n!=null && n<=3?'near':n==null?'none':'normal'}"${!done && n!=null && n<=7 && issueHomeScope(i)==='매장업무'?` data-store-near="${n<=0?'hot':'soon'}"`:''}>
+    return `<li class="ln-item ${cls}${late ? ' is-late' : ''}" data-iss-card="${esc(i.id)}" data-tone="${done?'done':late?'late':n!=null && n<=3?'near':n==null?'none':'normal'}"${!done && n!=null && n<=0?' data-hot':''}>
       <div class="ln-item-head">
         <h3 class="iss-title">${esc(cust || i.title || '(제목 없음)')}</h3>
         <span class="iss-chips">${keyTask}${keyImp}</span>
@@ -5171,11 +5166,13 @@
     </li>`;
   }
 
-  /* 완료 기록 — 결산·자료실 › 완료 기록 서브 탭 (2026-11-28 일정 탭에서 이동) */
+  /* 매장업무 완료 — 결산·자료실 서브 탭 (2026-11-28 일정 탭에서 이동).
+     2026-12-29: 고객 건은 후속관리 › 완료 고객에서 보므로 여기서는 매장업무만. 기록(DB)은 그대로. */
+  function issueStoreDone() { return issueStore().list.filter((i) => issueIsDone(i) && inIssueScope(i, '매장업무')); }
   function renderIssueHistory() {
     const q = (state.archHistQ || '').trim().toLowerCase();
     const cat = state.archHistCat || '전체';
-    const doneAll = issueStore().list.filter((i) => issueIsDone(i));
+    const doneAll = issueStoreDone();
     let rows = doneAll;
     if (cat !== '전체') rows = rows.filter((i) => i.category === cat);
     if (q) {
@@ -5205,31 +5202,44 @@
     const empty = $('#arch-history-empty');
     if (empty) empty.hidden = rows.length > 0;
     const foot = $('#arch-history-foot');
-    if (foot) foot.textContent = `완료 기록 ${rows.length}건${cat !== '전체' ? ` · ${cat}` : ''}${q ? ` · ‘${q}’ 검색` : ''}`;
+    if (foot) foot.textContent = `매장업무 완료 ${rows.length}건${cat !== '전체' ? ` · ${cat}` : ''}${q ? ` · ‘${q}’ 검색` : ''}`;
     const n = $('#arch-mode-hist-n');
     if (n) n.textContent = String(doneAll.length);
+  }
+
+  /* 2026-12-29 종훈 '컨텐츠가 주': 위쪽 숫자 상자 대신 목록 안에서 기한 지남 / 오늘 / 7일 이내 / 월별로 나눈다 */
+  function issueGroupedHtml(list) {
+    const thisM = (todayKstYmd() || '').slice(0, 7);
+    const nameOf = (i) => {
+      const n = issueDaysLeft(i);
+      if (n == null) return '날짜 없음';
+      if (n < 0) return '기한 지남';
+      if (n === 0) return '오늘';
+      if (n <= 7) return '7일 이내';
+      const ym = issueMonthOf(i);
+      return ym < monthShift(thisM, 12) ? `${Number(ym.slice(5))}월` : `${ym.slice(2, 4)}년 ${Number(ym.slice(5))}월`;
+    };
+    const groups = new Map();
+    list.forEach((i) => { const k = nameOf(i); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(i); });
+    return Array.from(groups, ([k, items]) =>
+      `<li class="list-group${k === '기한 지남' || k === '오늘' ? ' is-hot' : ''}" role="heading" aria-level="3">${esc(k)} <b>${items.length}</b></li>` + items.map(issueItemHtml).join('')).join('');
   }
 
   function renderIssues() {
     const doneView = state.issuesScope===ISSUE_DONE_SCOPE;
     /* 완료 고객에서는 위쪽 진행 숫자를 고객지원 기준으로 두고, 누르면 고객지원으로 돌아간다 */
     const everything=issueStore().list, scoped=scopedIssues(), base=doneView?everything.filter((i)=>inIssueScope(i,'고객지원')):scoped, s=issueStats(base);
-    /* 매장업무가 묻히지 않게: 기한 초과·오늘·7일 이내 건수를 버튼에 작게(초과·오늘이 있으면 빨강, 아니면 파랑),
-       고객지원 화면에는 그중 가장 급한 건을 한 줄로 보여 준다 */
-    const near=issueStoreNear(), nearN=near.length, hot=nearN>0 && issueDaysLeft(near[0])<=0, nearEl=$('#iss-store-n');
-    nearEl.hidden=!nearN;
-    nearEl.textContent=nearN||'';
-    nearEl.classList.toggle('is-hot',hot);
-    const nearLine=$('#iss-store-near');
-    nearLine.hidden=!nearN || state.issuesScope!=='고객지원' || !!state.issuesQ.trim();
-    nearLine.classList.toggle('is-hot',hot);
-    if (nearN) {
-      const d=issueDaysLeft(near[0]);
-      nearLine.innerHTML=`매장업무 · <b>${esc(d===1?'내일':ddayText(d))}</b> · <span>${esc(near[0].title||'(제목 없음)')}</span>${nearN>1?`<em>외 ${nearN-1}건</em>`:''}<i aria-hidden="true">›</i>`;
-    }
+    /* 매장업무에 기한 지남·오늘 건이 있을 때만 탭에 작은 빨간 점 (2026-12-29 종훈: 고객지원 화면의 매장업무 알림 줄은 뺌) */
+    const hotN=everything.filter((i)=>!issueIsDone(i) && inIssueScope(i,'매장업무') && issueDaysLeft(i)!=null && issueDaysLeft(i)<=0).length, dot=$('#iss-store-n');
+    dot.hidden=!hotN;
+    dot.title=hotN?`기한 지남·오늘 ${hotN}건`:'';
     const elsewhere=$('#fu-else');
     elsewhere.hidden=true; elsewhere.replaceChildren();
-    for (const b of $$('#iss-scope button')) b.setAttribute('aria-pressed',String(b.dataset.scope===state.issuesScope));
+    for (const b of $$('#iss-scope button')) {
+      const name=b.dataset.scope;
+      b.setAttribute('aria-pressed',String(name===state.issuesScope));
+      b.querySelector('b').textContent=everything.filter((i)=>inIssueScope(i,name) && (name===ISSUE_DONE_SCOPE || !issueIsDone(i))).length;
+    }
     /* 2026-12-24 #503: 후속관리에서 뺀 개통 전 건 수 — 고객예약으로 가는 안내 한 줄 */
     const pre = $('#iss-preopen');
     if (pre) {
@@ -5237,8 +5247,6 @@
       pre.hidden = !np || doneView || state.issuesScope==='매장업무' || !!state.issuesQ;
       pre.textContent = np ? `개통 전 ${np}건 · 고객예약 ›` : '';
     }
-    $('#iss-sum-soon').textContent = String(s.soon);
-    $('#iss-sum-active').textContent = String(s.active);
     $('#iss-sum-over').textContent = String(s.over);
 
     const active = base.filter((i) => !issueIsDone(i));
@@ -5280,11 +5288,11 @@
       const key = b.dataset.issFilter;
       b.hidden=ISSUE_CATEGORIES.includes(key) &&
         (state.issuesScope==='고객지원'||key==='고객예약');
-      const on = key === (state.issuesFilter || '전체');
+      const on = !state.issuesLate && key === (state.issuesFilter || '전체');
       b.classList.toggle('active', on);
       b.setAttribute('aria-pressed', String(on));
       const n = $('.ln-n', b);
-      if (n) n.textContent = String(counts[key] || 0);
+      if (n && key) n.textContent = String(counts[key] || 0);
     });
     $$('#arch-hist-filters .ln-filter').forEach((b) => {
       const on = b.dataset.archHistFilter === (state.archHistCat || '전체');
@@ -5315,25 +5323,24 @@
     const stamp = state.issues && state.issues.at ? fmtFull(state.issues.at.toISOString()) : '';
     const foot = $('#iss-foot');
 
-    $('#iss-sum-today').textContent=String(counts['오늘']);
     const keys={today:'오늘',soon:'7일 이내',active:'전체',undated:'날짜 미지정'};
     for (const b of $$('#view-issues [data-fu]')) {
       const key=b.dataset.fu;
-      b.classList.toggle('zero',b.querySelector('b').textContent==='0');
-      b.setAttribute('aria-pressed',String(!q && !doneView && view==='목록' && (state.issuesLate ? key==='over' : state.issuesMonth==='전체' && keys[key]===state.issuesFilter)));
+      const on=!q && !doneView && view==='목록' && (state.issuesLate ? key==='over' : state.issuesMonth==='전체' && keys[key]===state.issuesFilter);
+      b.classList.toggle('active',on);
+      b.setAttribute('aria-pressed',String(on));
     }
     withoutDate.querySelector('span').textContent = withoutDate.getAttribute('aria-pressed')==='true' ? '전체 진행 보기' : '모아보기 ›';
     const tools=$('#iss-tools'), opt=$('#iss-options'), caption=$('#fu-caption');
-    const custom=!state.issuesLate && !Object.values(keys).includes(state.issuesFilter);
     const monthFilter=view==='목록'&&!state.issuesLate&&state.issuesMonth!=='전체';
-    opt.textContent=opt.getAttribute('aria-expanded')==='true'?'접기':custom||monthFilter?'필터 적용':'필터';
+    const filtered=!q&&!doneView&&(state.issuesLate||state.issuesFilter!=='전체'||monthFilter);
+    opt.classList.toggle('is-on',filtered||view==='월별');
     opt.hidden=!!q||doneView;
-    $('#iss-viewtoggle').hidden=!!q||doneView;
     $('#iss-q').placeholder=doneView?'완료 고객 검색 · 이름, 할 일, 번호 뒷자리':state.issuesScope==='매장업무'?'매장업무 검색 · 전체 기간':'전체 기간 · 고객, 할 일, 번호 뒷자리';
     tools.hidden=!!q||doneView||opt.getAttribute('aria-expanded')!=='true';
     foot.hidden=!!q;
     $('#fu-clear').hidden=!q;
-    caption.hidden=!q&&!doneView;
+    caption.hidden=!q&&!filtered;
     if (q) {
       for (const el of [navRow,cal,mhead,ml,mempty,foot]) el.hidden=true;
       ml.replaceChildren();
@@ -5360,7 +5367,6 @@
       ml.replaceChildren();
       const at=(i)=>new Date(i.completed_at||i.updated_at||i.created_at||0).getTime();
       const list=[...scoped].sort((a,b)=>at(b)-at(a));
-      caption.textContent=`완료 고객 ${list.length}건  ·  최근 완료순`;
       ul.innerHTML=list.map(issueItemHtml).join('');
       ul.hidden=!list.length;
       empty.hidden=!!list.length;
@@ -5417,7 +5423,9 @@
       if (cal) { cal.hidden = true; cal.innerHTML = ''; }
       if (mhead) mhead.hidden = true;
       const list = issuesForFilter();
-      if (ul) { ul.innerHTML = list.map(issueItemHtml).join(''); ul.hidden = list.length === 0; }
+      /* ⋯에서 고른 필터가 걸려 있으면 무엇을 보는지와 되돌리는 버튼을 한 줄로 */
+      if (filtered) caption.innerHTML=`${esc([state.issuesLate?'기한 초과':state.issuesFilter!=='전체'?issueCatLabel(state.issuesFilter):'',monthFilter?(/^\d{4}-\d{2}$/.test(state.issuesMonth)?issueMonthLabel(state.issuesMonth):state.issuesMonth):''].filter(Boolean).join(' · '))} ${list.length}건 <button type="button" class="ln-btn" data-fu="active">필터 해제</button>`;
+      if (ul) { ul.innerHTML = issueGroupedHtml(list); ul.hidden = list.length === 0; }
       if (ml) { ml.innerHTML = ''; ml.hidden = true; }
       if (empty) {
         empty.hidden = list.length > 0;
@@ -5766,18 +5774,6 @@
           renderIssues();
           return;
         }
-        if (e.target.closest('#iss-store-near')) {
-          const first=issueStoreNear()[0];
-          if (!first) return;
-          state.issuesScope='매장업무'; state.issuesView='목록';
-          state.issuesLate=false; state.issuesFilter='전체'; state.issuesMonth='전체';
-          $('#iss-month-pick').value='';
-          $('#iss-options').setAttribute('aria-expanded','false');
-          selectedIssue=String(first.id); savedSearch=null;
-          renderIssues();
-          $$('#fu-rows [data-iss-card]').find((c)=>c.dataset.issCard===selectedIssue)?.scrollIntoView({block:'nearest'});
-          return;
-        }
         const opt=e.target.closest('#iss-options');
         if(opt) {
           opt.setAttribute('aria-expanded',String(opt.getAttribute('aria-expanded')!=='true'));
@@ -5847,13 +5843,14 @@
           state.issuesMonth = mon.dataset.issMonth;
           const pick = $('#iss-month-pick');
           if (pick) pick.value = /^\d{4}-\d{2}$/.test(state.issuesMonth) ? state.issuesMonth : '';
+          $('#iss-options').setAttribute('aria-expanded','false');
           renderIssues();
           return;
         }
         const quick = e.target.closest('[data-iss-quick]');
         if (quick) { openIssueForm(null, quick.dataset.issQuick); return; }
         const f = e.target.closest('[data-iss-filter]');
-        if (f) { state.issuesLate = false; state.issuesFilter = f.dataset.issFilter; renderIssues(); return; }
+        if (f) { state.issuesLate = false; state.issuesFilter = f.dataset.issFilter; $('#iss-options').setAttribute('aria-expanded','false'); renderIssues(); return; }
         /* 2026-12-18 — 카드(제목·본문)를 누르면 상세가 펼쳐지고 다시 누르면 접힌다.
            [수정]·[완료]는 펼친 상세 안에만 있으니 보려다 잘못 눌릴 일이 없다. */
         const ed = e.target.closest('[data-iss-edit]');
@@ -5877,7 +5874,7 @@
       });
       const pick = $('#iss-month-pick');
       if (pick) pick.addEventListener('change', () => {
-        if (pick.value) { if (state.issuesFilter==='날짜 미지정') state.issuesFilter='전체'; state.issuesMonth = pick.value; renderIssues(); }
+        if (pick.value) { if (state.issuesFilter==='날짜 미지정') state.issuesFilter='전체'; state.issuesMonth = pick.value; $('#iss-options').setAttribute('aria-expanded','false'); renderIssues(); }
       });
       const q = $('#iss-q');
       if (q) q.addEventListener('input', () => { searchIssues(q.value); });
