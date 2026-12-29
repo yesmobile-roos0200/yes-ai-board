@@ -3239,8 +3239,6 @@
     if (dailyEl) dailyEl.textContent = state.arch ? String(dailyN) : '…';
     const histN = $('#arch-mode-hist-n');
     if (histN) histN.textContent = state.issues ? String(issueStats().done) : '…';
-    const issN = $('#iss-hist-n');
-    if (issN) issN.textContent = String(issueStats().done);
   }
 
   /* 결산·자료실 세 탭 이동 — 상단 그리드 아래 소제목 탭(#nav-arch-row)에서 부른다 (2026-12-07) */
@@ -4701,6 +4699,11 @@
     if(scope===ISSUE_DONE_SCOPE) return issueIsDone(i) && i.category==='고객예약';
     return issueHomeScope(i)===scope;
   }
+  /* 매장업무 버튼 숫자에 들어가는 건 — 기한 초과·오늘·7일 이내, 급한 순 */
+  function issueStoreNear() {
+    return issueStore().list.filter((i) => !issueIsDone(i) && inIssueScope(i,'매장업무') && issueDaysLeft(i)!=null && issueDaysLeft(i)<=7)
+      .sort((a,b) => issueDaysLeft(a)-issueDaysLeft(b) || issuePriorityIdx(a)-issuePriorityIdx(b) || new Date(b.created_at||0)-new Date(a.created_at||0));
+  }
   function scopedIssues() { return issueStore().list.filter((i) => inIssueScope(i)); }
   function issuePreOpen() { return issueAll().list.filter((i) => issueIsPreOpen(i) && !issueIsDone(i) && !issueIsParked(i)); }
   function issueById(id) { return issueAll().list.find((i) => String(i.id) === String(id)) || null; }
@@ -5128,7 +5131,7 @@
           ${done ? '' : '<button class="ln-btn ok" data-iss-done="'+esc(i.id)+'">완료</button>'}
         </div>
       </div>`;
-    return `<li class="ln-item ${cls}${late ? ' is-late' : ''}" data-iss-card="${esc(i.id)}" data-tone="${done?'done':late?'late':n!=null && n<=3?'near':n==null?'none':'normal'}" >
+    return `<li class="ln-item ${cls}${late ? ' is-late' : ''}" data-iss-card="${esc(i.id)}" data-tone="${done?'done':late?'late':n!=null && n<=3?'near':n==null?'none':'normal'}"${!done && n!=null && n<=7 && issueHomeScope(i)==='매장업무'?` data-store-near="${n<=0?'hot':'soon'}"`:''}>
       <div class="ln-item-head">
         <h3 class="iss-title">${esc(cust || i.title || '(제목 없음)')}</h3>
         <span class="iss-chips">${keyTask}${keyImp}</span>
@@ -5205,19 +5208,25 @@
     if (foot) foot.textContent = `완료 기록 ${rows.length}건${cat !== '전체' ? ` · ${cat}` : ''}${q ? ` · ‘${q}’ 검색` : ''}`;
     const n = $('#arch-mode-hist-n');
     if (n) n.textContent = String(doneAll.length);
-    const in1 = $('#iss-hist-n');
-    if (in1) in1.textContent = String(doneAll.length);
   }
 
   function renderIssues() {
     const doneView = state.issuesScope===ISSUE_DONE_SCOPE;
     /* 완료 고객에서는 위쪽 진행 숫자를 고객지원 기준으로 두고, 누르면 고객지원으로 돌아간다 */
     const everything=issueStore().list, scoped=scopedIssues(), base=doneView?everything.filter((i)=>inIssueScope(i,'고객지원')):scoped, s=issueStats(base);
-    /* 매장업무가 묻히지 않게: 기한 초과·오늘·7일 이내 건수를 버튼에 작게 */
-    const near=issueStats(everything.filter((i)=>inIssueScope(i,'매장업무'))), nearN=near.over+near.soon, nearEl=$('#iss-store-n');
+    /* 매장업무가 묻히지 않게: 기한 초과·오늘·7일 이내 건수를 버튼에 작게(초과·오늘이 있으면 빨강, 아니면 파랑),
+       고객지원 화면에는 그중 가장 급한 건을 한 줄로 보여 준다 */
+    const near=issueStoreNear(), nearN=near.length, hot=nearN>0 && issueDaysLeft(near[0])<=0, nearEl=$('#iss-store-n');
     nearEl.hidden=!nearN;
     nearEl.textContent=nearN||'';
-    nearEl.title=nearN?`기한 초과·7일 이내 ${nearN}건`:'';
+    nearEl.classList.toggle('is-hot',hot);
+    const nearLine=$('#iss-store-near');
+    nearLine.hidden=!nearN || state.issuesScope!=='고객지원' || !!state.issuesQ.trim();
+    nearLine.classList.toggle('is-hot',hot);
+    if (nearN) {
+      const d=issueDaysLeft(near[0]);
+      nearLine.innerHTML=`매장업무 · <b>${esc(d===1?'내일':ddayText(d))}</b> · <span>${esc(near[0].title||'(제목 없음)')}</span>${nearN>1?`<em>외 ${nearN-1}건</em>`:''}<i aria-hidden="true">›</i>`;
+    }
     const elsewhere=$('#fu-else');
     elsewhere.hidden=true; elsewhere.replaceChildren();
     for (const b of $$('#iss-scope button')) b.setAttribute('aria-pressed',String(b.dataset.scope===state.issuesScope));
@@ -5231,7 +5240,6 @@
     $('#iss-sum-soon').textContent = String(s.soon);
     $('#iss-sum-active').textContent = String(s.active);
     $('#iss-sum-over').textContent = String(s.over);
-    $('#iss-hist-n').textContent = String(issueStats().done);
 
     const active = base.filter((i) => !issueIsDone(i));
     const undated = active.filter(i => !issueWhen(i)).length;
@@ -5756,6 +5764,18 @@
           selectedIssue=''; savedSearch=null;
           $('#iss-options').setAttribute('aria-expanded','false');
           renderIssues();
+          return;
+        }
+        if (e.target.closest('#iss-store-near')) {
+          const first=issueStoreNear()[0];
+          if (!first) return;
+          state.issuesScope='매장업무'; state.issuesView='목록';
+          state.issuesLate=false; state.issuesFilter='전체'; state.issuesMonth='전체';
+          $('#iss-month-pick').value='';
+          $('#iss-options').setAttribute('aria-expanded','false');
+          selectedIssue=String(first.id); savedSearch=null;
+          renderIssues();
+          $$('#fu-rows [data-iss-card]').find((c)=>c.dataset.issCard===selectedIssue)?.scrollIntoView({block:'nearest'});
           return;
         }
         const opt=e.target.closest('#iss-options');
