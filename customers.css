@@ -344,12 +344,9 @@ body.cu-lock{overflow:hidden}
   .cu-cost div:last-child dd{font-size:21px}
 }
 
-/* 2026-12-30 PC A안 (종훈 선택): 고객관리에서만 빠른 메뉴를 한 줄(10칸)로 줄이고, 분할 상자를 화면 아래 끝까지 채운다.
+/* 2026-12-30 PC A안 (종훈 선택): 분할 상자를 화면 아래 끝까지 채운다. (메뉴 한 줄 줄이기는 종훈 요청으로 뺌 — 5×2 그대로)
    --cu-split-top 은 customers.js fitSplit() 이 잰 상자 윗선. 폰(900px 이하)은 그대로. */
 @media(min-width:901px){
-  body:has(#view-customers:not([hidden])) .pp-grid{grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin:8px 0}
-  body:has(#view-customers:not([hidden])) .pp-tile{flex-direction:row;height:40px;gap:6px;font-size:12.5px;border-radius:9px}
-  body:has(#view-customers:not([hidden])) .pp-tile-ico svg{width:17px;height:17px}
   .cu-split{height:max(460px,calc(100dvh - var(--cu-split-top,420px) - 18px))}
   .cu-record{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ced6e1 transparent}
 }
@@ -373,3 +370,5 @@ body.cu-lock{overflow:hidden}
   .cu-settle tfoot{display:none}
 }
 @media(max-width:900px){.cu-table .cu-sumtop{display:none}}
+/* 2026-12-30 월정액을 모르는 선택약정: 계산 창 위 안내 */
+.cb-warn{margin:0 0 10px;padding:10px 12px;border:1px solid #f3d9b5;border-radius:10px;background:#fff8ee;color:#8a5a12;font-size:var(--t1,13px);line-height:1.5}

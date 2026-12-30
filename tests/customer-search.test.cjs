@@ -1,0 +1,53 @@
+// 고객 조회 검색 동작 — 가상 행만 사용(실제 고객 값 없음). 2026-12-30 전체 검수.
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+global.window={YesCustomerBalance:require('../customer-balance.js')};
+const element=()=>({prepend(){},dataset:{},nodes:new Map(),listeners:{},classList:{toggle(){},remove(){}},setAttribute(){},style:{setProperty(){}},
+  querySelector(key){if(!this.nodes.has(key))this.nodes.set(key,element());return this.nodes.get(key)},
+  addEventListener(key,fn){(this.listeners[key]??=[]).push(fn)},
+  dispatch(key,props){for(const f of this.listeners[key]||[])f({target:{dataset:{},closest(){return null},...props}})}});
+global.document={...element(),querySelector(){},body:element(),createElement:()=>element()};
+require('../customers.js');
+const base={phone:'',customer_no:'','개통일':'2025-06-01','통신사':'SKT','상품구분':'CONSULT','가입유형':'번호이동','개통모델':'SM-S931N','출고가':0,
+  '공시지원금':0,'할인유형':'공시지원금','할부원금':0,'할부개월':24,'요금제':'5GX 프라임','월정액':0,'월약정할인':0,'거래처':'GS컴퍼니',
+  seller_raw:'이종훈',seller_group:'이종훈','기본리베이트':0,'추가정책':0,'중고폰회수':0,'차감정책':0,'번호이동수수료':0,'기타추가':0,'가입비지원':0,
+  usim지원:0,'위약금수납':0,'추가공시지원':0,'할부수납':0,'단말할부지원':0,'고객에게받은돈':0,'현금지원':0,'상담메모':null,'판매메모':null};
+const rows=[
+  {id:1,'고객명':'가나다',phone:'010-1111-2222',customer_no:'012345'},
+  {id:2,'고객명':'가나다',phone:'010-1111-2222',customer_no:'012345','개통일':'2026-11-01'},
+  {id:3,'고객명':'라마 바사',phone:'010-3333-4444',customer_no:'54321'},
+  {id:4,'고객명':'TESTNAME ALPHA',phone:'010-5555-6666',customer_no:'990101'},
+  {id:5,'고객명':'홍길(엄마)',phone:'010-7777-8888',customer_no:'880808',seller_raw:'명국',seller_group:'명국'},
+  {id:6,'고객명':'선약손님',phone:'010-9999-0000',customer_no:'770707','할인유형':'선택약정','할부원금':400000,'월정액':400000,'개통일':'2026-06-01'}
+].map(o=>({...base,...o}));
+async function setup(){
+  const host=element(),row=element(),box=host.querySelector('#cu-results');host.querySelectorAll=()=>[];
+  const app=window.createCustomers({host,row,today:()=>'2026-12-30',load:async()=>({customers:rows,sales:[],settle:[],vendors:[]})});
+  app.show('find'); await new Promise(r=>setTimeout(r,0));
+  const count=q=>{host.dispatch('input',{id:'cu-q',value:q});const m=box.innerHTML.match(/cu-count">(\d+)건/);return m?Number(m[1]):-1};
+  return {count,box,host};
+}
+test('이름: 부분 · 띄어쓰기 · 초성 · 치는 중 · 동명이인',async()=>{
+  const {count}=await setup();
+  assert.equal(count('가나'),2); assert.equal(count('가나다'),2);
+  assert.equal(count('라마바사'),1); assert.equal(count('라마 바사'),1);
+  assert.equal(count('ㄱㄴㄷ'),2); assert.equal(count('가ㄴ'),2); assert.equal(count('ㄹㅁㅂ'),1);
+  assert.equal(count('엄마'),1); assert.equal(count('홍길엄마'),1);
+});
+test('영문: 대소문자 · 순서 · 공백',async()=>{
+  const {count}=await setup();
+  assert.equal(count('testname'),1); assert.equal(count('alpha testname'),1); assert.equal(count('TESTNAMEALPHA'),1);
+});
+test('번호: 하이픈 · 뒤 4자리 · 고객번호 앞자리 0 · 빠진 0',async()=>{
+  const {count}=await setup();
+  assert.equal(count('2222'),2); assert.equal(count('010-3333-4444'),1); assert.equal(count('01033334444'),1); assert.equal(count('010 3333 4444'),1);
+  assert.equal(count('012345'),2); assert.equal(count('054321'),1); assert.equal(count('54321'),1);
+});
+test('판매자 칸은 검색하지 않음',async()=>{
+  const {count}=await setup();
+  assert.equal(count('명국'),0); assert.equal(count('이종훈'),0);
+});
+test('월정액이 할부원금과 같으면 확인 필요',async()=>{
+  const {count,box}=await setup();
+  assert.equal(count('선약손님'),1); assert.match(box.innerHTML,/월정액 확인 필요/);
+});

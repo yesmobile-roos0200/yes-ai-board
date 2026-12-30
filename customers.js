@@ -46,7 +46,9 @@
       약정기간: ASSUMED_MONTHS,
       할부연율: ASSUMED_RATE,
       요금제: str0(r['요금제']),
-      월정액: num0(r['월정액']),
+      /* 2026-12-30 제로노트 내보내기부터 월정액 칸에 할부원금 값이 들어 있다(0 아닌 건 전부). 같으면 모르는 값으로 둔다 — 종훈 선택 */
+      월정액: num0(r['월정액']) > 0 && num0(r['월정액']) === num0(r['할부원금']) ? 0 : num0(r['월정액']),
+      월정액확인: num0(r['월정액']) > 0 && num0(r['월정액']) === num0(r['할부원금']),
       월약정할인: num0(r['월약정할인']),
       변경요금제: str0(r['변경요금제']),
       변경등록일: str0(r['변경등록일']),
@@ -167,6 +169,11 @@
     return r.상태 === '정상' && r.구분 === '무선' && ['SKT','KT','LG U+'].includes(r.통신사)
       && ['공시지원금','공통지원금','선택약정'].includes(r.할인유형);
   }
+  /* 선택약정인데 월정액을 모르면(월약정할인도 0) 반환금을 추정할 수 없다 */
+  function needFee(r) {
+    return r.할인유형 === '선택약정' && !!r.월정액확인 && !(r.월약정할인 > 0) && r.선약월할인 == null;
+  }
+  const feeText = (r) => r.월정액확인 ? '확인 필요' : won(r.월정액);
   function contract(r, today) {
     return (eligible(r) && calc && calc.term(r.개통일, r.약정기간, today)) || {left: Infinity};
   }
@@ -181,7 +188,7 @@
     const plan = r.할인유형 === '선택약정';
     return {type:plan?'선택약정':'지원금', start:r.개통일, months:r.약정기간,
       carrier:plan?0:r.공시지원금, network:r.추가공시지원, principal:r.할부원금,
-      rate:r.할부연율,count:r.할부개월,monthly:r.선약월할인 ?? (r.월약정할인>0?r.월약정할인:Math.round(r.월정액*0.25))};
+      rate:r.할부연율,count:r.할부개월,monthly:r.선약월할인 ?? (r.월약정할인>0?r.월약정할인:needFee(r)?null:Math.round(r.월정액*0.25))};
   }
   function mountBalance(box, r, today, esc, field, options) {
     if (!eligible(r) || !calc || !calc.term(r.개통일, r.약정기간, today)) {
@@ -229,6 +236,10 @@
         <p>할부는 개통 다음 달 같은 날(없으면 월말)부터 원리금 균등 납부로 가정해요. 무이자는 연 0%를 입력하세요. 잔액은 미래 이자를 뺀 원금이에요. 실제 납부일과 반올림 방식에 따라 다를 수 있어요.</p>
         <p>제로노트 고객관리(01)에는 약정기간·할부 이율이 없어 <b>24개월·연 5.9%</b>로 가정했어요. 다르면 '계산 조건 바꿔 보기'에서 바꿔 주세요.</p>\n        <p>일반 무선 해지 기준이며 요금제 변경 차액정산은 제외해요. 최종 금액은 통신사에서 확인하세요.</p>
       </details>`;
+    if (needFee(r)) {
+      box.querySelector('.cb-head').insertAdjacentHTML('afterend', '<p class="cb-warn">제로노트 원본의 월정액이 할부원금 값으로 잘못 들어와 있어서 선약 월 할인액을 몰라요. 아래 \'계산 조건 바꿔 보기\'에서 선약 월 할인액을 넣으면 계산돼요.</p>');
+      box.querySelector('.cb-edit').open = true;
+    }
     const el = name => box.querySelector(`[name="${name}"]`);
     const out = box.querySelector('[data-output]');
     const more = box.querySelector('[data-more]');
@@ -412,13 +423,31 @@
        숫자 3자리 이상은 연락처·고객번호도 본다 — '1074'·'0000-1074'·'01000001074' 다 같은 번호. */
     const squash = (t) => String(t || '').toLowerCase().replace(/[\s\-_.()·]/g, '');
     /* 2026-12-30 판매자 칸은 검색에서 뺐다 — 실자료는 판매자가 거의 다 이종훈이라 '이종훈' 검색에 고객 대부분이 걸렸다. */
+    /* 2026-12-30 초성 검색: 'ㅇㅈㅎ' 처럼 자음만 쳐도, 한글 자판으로 치는 중('이ㅈ')에도 이름이 걸린다 */
+    const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+    const choOf = (ch) => { const c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? CHO[Math.floor(c / 588)] : ch; };
+    function jamoMatch(name, q) {
+      if (!/[ㄱ-ㅎ]/.test(q) || q.length > name.length) return false;
+      for (let i = 0; i + q.length <= name.length; i++) {
+        let ok = true;
+        for (let j = 0; j < q.length && ok; j++) {
+          const a = name[i + j], b = q[j];
+          ok = /[ㄱ-ㅎ]/.test(b) ? choOf(a) === b : a === b;
+        }
+        if (ok) return true;
+      }
+      return false;
+    }
     function rowMatches(r, tokens) {
       const text = squash([r.고객명, r.구분, r.통신사, r.개통모델, r.모델명, r.요금제, r.변경요금제, r.거래처, r.가입유형, r.상태].join(' '));
-      const tel = digits(r.연락처), customerNo = digits(r['고객번호']);
+      const name = squash(r.고객명);
+      const tel = digits(r.연락처), rawNo = digits(r['고객번호']);
+      const customerNo = rawNo.length === 5 ? '0' + rawNo : rawNo;   // 원본에서 앞자리 0이 빠진 5자리 번호
       return tokens.every((tk) => {
-        if (text.includes(squash(tk))) return true;
+        const q = squash(tk);
+        if (text.includes(q) || jamoMatch(name, q)) return true;
         const d = digits(tk);
-        return d.length >= 3 && d.length === tk.replace(/[\s\-]/g, '').length && (tel.includes(d) || customerNo.startsWith(d));
+        return d.length >= 3 && d.length === tk.replace(/[\s\-]/g, '').length && (tel.includes(d) || customerNo.startsWith(d) || rawNo.startsWith(d));
       });
     }
     function findRows(all) {
@@ -446,6 +475,7 @@
     }
     function unavailable(r) {
       if (!eligible(r)) return '계산 제외';
+      if (needFee(r)) return '월정액 확인 필요';
       if (![12,24].includes(r.약정기간)) return '약정기간 확인 필요';
       return r.개통일 > filters.date ? '개통 전' : '조건 확인';
     }
@@ -465,7 +495,7 @@
       </div>
       <dl class="cu-facts">
         ${pair('개통일',r.개통일 ? r.개통일 + (usedLabel(r.개통일, filters.date) ? ' · ' + usedLabel(r.개통일, filters.date) : '') : '')}${pair('가입유형',r.구분+' · '+ r.가입유형)}
-        ${pair('요금제',r.요금제)}${pair('월정액',won(r.월정액))}
+        ${pair('요금제',r.요금제)}${pair('월정액',feeText(r))}
         ${pair('할인유형',r.할인유형)}${pair('약정 만료',expiry)}
         ${pair('할부원금',won(r.할부원금))}${pair('할부기간',installments)}
       </dl>
@@ -475,7 +505,7 @@
         ${pair('할부금 + 위약금',won(a.total))}
       </dl>
       <p class="cu-sub">${esc(filters.date)} 기준 예상액 · 추가지원금 ${a.extra?(filters.include?'합계에 포함':'합계에서 뺌'):'없음'} · 실제 청구액은 통신사·계약서 확인 필요</p>` :
-      `<p class="cu-no-calc">${unavailable(r)} · ${!eligible(r)?'정상 상태의 통신 3사 무선 약정만 계산해요.':'상세에서 개통일과 약정 조건을 확인하세요.'}</p>`}
+      `<p class="cu-no-calc">${unavailable(r)} · ${!eligible(r)?'정상 상태의 통신 3사 무선 약정만 계산해요.':needFee(r)?'원본 월정액이 잘못 들어와 선약 할인액을 몰라요. 상세 · 계산에서 월 할인액을 넣으면 계산돼요.':'상세에서 개통일과 약정 조건을 확인하세요.'}</p>`}
       <div class="cu-record-notes">${memo.length ? memo.map(([k,v])=>`<p><b>${k}</b>${esc(v)}</p>`).join('') : '<p><b>상담 메모</b>등록된 메모가 없어요.</p>'}</div>
       <div class="cu-record-actions">
         ${digits(r.연락처)?`<button type="button" class="ln-btn" data-cu-copy="${esc(r.연락처)}">번호 복사</button>`:''}
@@ -591,7 +621,7 @@
       const metricLabel = metrics[filters.metric];
       const values = new Map();
       const list = findRows().filter(r=>{
-        const c = eligible(r) && calc.calculate({...contractInputs(r),includeNetwork:filters.include,method:filters.method},filters.date);
+        const c = eligible(r) && !needFee(r) && calc.calculate({...contractInputs(r),includeNetwork:filters.include,method:filters.method},filters.date);
         if (!c) return !limited;
         const amounts = {total:c.total,principal:c.installment.balance,penalty:c.total-c.installment.balance,remaining:c.installment.remaining,base:c.carrier+c.refund,extra:c.network};
         values.set(r,amounts);
@@ -675,7 +705,7 @@
         ${others.length ? `<section class="cu-sec"><h3>같은 이름·번호 다른 기록 ${others.length}건</h3><ul class="cu-others">${others.map((o) =>
           `<li><button type="button" class="cu-link" data-cu-open="${esc(o.id)}">${esc(o.고객명)} · ${esc(o.연락처)} · ${esc(o.통신사)} ${esc(o.모델명)} · ${esc(o.개통일)}</button></li>`).join('')}</ul></section>` : ''}
         <section class="cu-calc"></section>
-        ${sec('개통·요금', [['개통모델', `${r.모델명} (${r.개통모델})`], ['가입유형', r.가입유형], ['요금제', r.요금제], ['월정액', won(r.월정액)], ['변경요금제', r.변경요금제], ['결합유형', r.결합유형], ['휴대폰보험', r.휴대폰보험], ['부가서비스', r.부가서비스], ['복지할인', r.복지할인], ['청구할인카드', r.청구할인카드]])}
+        ${sec('개통·요금', [['개통모델', `${r.모델명} (${r.개통모델})`], ['가입유형', r.가입유형], ['요금제', r.요금제], ['월정액', feeText(r)], ['변경요금제', r.변경요금제], ['결합유형', r.결합유형], ['휴대폰보험', r.휴대폰보험], ['부가서비스', r.부가서비스], ['복지할인', r.복지할인], ['청구할인카드', r.청구할인카드]])}
         ${sec('할인·지원금', [['할인유형', r.할인유형], ['출고가', won(r.출고가)], ['공시지원금', won(r.공시지원금)], ['추가공시지원', won(r.추가공시지원)], ['할부원금', won(r.할부원금)], ['할부개월', r.할부개월 + '개월'], ['월약정할인', won(r.월약정할인)], ['단말할부지원', won(r.단말할부지원)], ['현금지원', won(r.현금지원)], ['현금지원약속일', r.현금지원약속일]])}
         ${sec('기본', [['고객번호', r['고객번호'], '', true], ['구분', r.구분], ['상태', r.상태], ['거래처', r.거래처], ['판매자', r.판매자]])}
         <details class="cu-sec cu-private"><summary>정산 · 순이익<small>손님 앞에서는 접어 두기</small></summary>
