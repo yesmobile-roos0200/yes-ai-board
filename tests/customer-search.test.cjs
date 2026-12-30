@@ -62,6 +62,6 @@ test('유선 판매(02)도 고객 조회에서 찾음',async()=>{
 test('월정액 빠진 선택약정은 요금제 이름으로 채움(ZEM플랜 베스트 26,000)',async()=>{
   const {count,box}=await setup();
   assert.equal(count('제트손님'),1); assert.doesNotMatch(box.innerHTML,/월정액 확인 필요/);
-  // 선택약정 반환금 29,565(제로노트 원본 화면과 같음) + 추가지원금 위약금 319,000
-  assert.match(box.innerHTML,/348,565원/);
+  // 선택약정 반환금 29,565(제로노트 원본 화면과 같음). 유통망 위약금 319,000은 매장이 못 받는 돈이라 합계에서 뺌(종훈 12-30)
+  assert.match(box.innerHTML,/29,565원/); assert.doesNotMatch(box.innerHTML,/348,565원/);
 });
