@@ -20,9 +20,11 @@ const rows=[
   {id:5,'고객명':'홍길(엄마)',phone:'010-7777-8888',customer_no:'880808',seller_raw:'명국',seller_group:'명국'},
   {id:6,'고객명':'선약손님',phone:'010-9999-0000',customer_no:'770707','할인유형':'선택약정','할부원금':400000,'월정액':400000,'개통일':'2026-06-01'}
 ].map(o=>({...base,...o}));
+const wiredSale={'NO':900,'개통일':'2026-11-10','고객명':'유선손님','customer_no':'660606','phone':'010-1212-3434','개통요금제':null,'상품':'유선',
+  '통신사':'SKT','거래처':'GS컴퍼니','모델명':'광랜인터넷 와이파이','가입유형':'신규','할인유형':null,'상태':'정상',seller_raw:'이종훈',seller_group:'이종훈'};
 async function setup(){
   const host=element(),row=element(),box=host.querySelector('#cu-results');host.querySelectorAll=()=>[];
-  const app=window.createCustomers({host,row,today:()=>'2026-12-30',load:async()=>({customers:rows,sales:[],settle:[],vendors:[]})});
+  const app=window.createCustomers({host,row,today:()=>'2026-12-30',load:async()=>({customers:rows,sales:[wiredSale],settle:[],vendors:[]})});
   app.show('find'); await new Promise(r=>setTimeout(r,0));
   const count=q=>{host.dispatch('input',{id:'cu-q',value:q});const m=box.innerHTML.match(/cu-count">(\d+)건/);return m?Number(m[1]):-1};
   return {count,box,host};
@@ -50,4 +52,9 @@ test('판매자 칸은 검색하지 않음',async()=>{
 test('월정액이 할부원금과 같으면 확인 필요',async()=>{
   const {count,box}=await setup();
   assert.equal(count('선약손님'),1); assert.match(box.innerHTML,/월정액 확인 필요/);
+});
+test('유선 판매(02)도 고객 조회에서 찾음',async()=>{
+  const {count,box}=await setup();
+  assert.equal(count('유선손님'),1); assert.match(box.innerHTML,/계산 제외/);
+  assert.equal(count('1212'),1); assert.equal(count('광랜'),1); assert.equal(count('유선'),1);
 });

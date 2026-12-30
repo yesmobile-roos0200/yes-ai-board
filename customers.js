@@ -112,6 +112,12 @@
       상담메모: str0(r['상담메모']), 판매메모: str0(r['판매메모'])
     };
   }
+  /* 2026-12-30 유선(인터넷·TV) 판매는 01 고객관리(무선 가망고객)에 없고 02 판매수익에만 있다 → 고객 조회에 같이 넣는다 (종훈 요청) */
+  function adaptWired(s) {
+    const c = adaptCustomer({ ...s, '개통모델': s['모델명'], '요금제': s['개통요금제'] || '', '상품구분': '유선',
+      '출고가': 0, '공시지원금': 0, '할부원금': 0, '할부개월': 0, '월정액': 0, '월약정할인': 0 });
+    return { ...c, id: 'w' + s['NO'], 구분: '유선', 모델명: str0(s['모델명']), 상태: str0(s['상태']) || '정상' };
+  }
   function adaptSettle(r) {
     return {
       id: 't' + r['NO'],
@@ -378,7 +384,7 @@
     function paintRow() {
       const ready = loadState === 'ready';
       const tabs = [
-        { k: 'find', l: '고객 조회', n: ready ? data.customers.length + '명' : '…', t: '전체 고객 개통 기록' },
+        { k: 'find', l: '고객 조회', n: ready ? data.customers.length + '건' : '…', t: '전체 개통 기록 (무선 고객관리 + 유선 판매)' },
         { k: 'sales', l: '판매수익', n: ready ? mon() + ' ' + monthRows().length + '건' : '…', t: '고른 달·판매자의 판매 건수' },
         { k: 'settle', l: '거래처별정산', n: ready ? mon() + ' ' + settleGroups().length + '곳' : '…', t: '고른 달의 거래처·통신사 묶음 수' }
       ];
@@ -390,8 +396,9 @@
     function banner(kind) {
       const n = kind === 'sales' ? data.sales.length : kind === 'settle' ? data.settle.length : data.customers.length;
       const label = kind === 'sales' ? '판매수익' : kind === 'settle' ? '판매정산' : '고객';
+      const extra = !kind || kind === 'find' ? (data.wired ? ` (유선 ${data.wired}건 포함)` : '') : '';
       const last = latestOpened();
-      return `<p class="cu-banner"><b>제로노트 실자료 · ${label} ${n}건</b>백업 ${esc(BACKUP_DAY)} · 개통 ${esc(BACKUP_FROM)}${last ? ' ~ ' + esc(last) : ''}</p>`;
+      return `<p class="cu-banner"><b>제로노트 실자료 · ${label} ${n}건${extra}</b>백업 ${esc(BACKUP_DAY)} · 개통 ${esc(BACKUP_FROM)}${last ? ' ~ ' + esc(last) : ''}</p>`;
     }
 
     /* 불러오기 전·실패 화면 (세션이 없거나 RLS 에 막히면 여기서 멈춘다) */
@@ -405,7 +412,9 @@
       if (loadState !== 'idle' || !opts.load) return;
       loadState = 'loading'; loadError = '';
       Promise.resolve().then(() => opts.load()).then((raw) => {
-        data.customers = ((raw && raw.customers) || []).map(adaptCustomer);
+        const wiredRows = ((raw && raw.sales) || []).filter((x) => str0(x['상품']) === '유선').map(adaptWired);
+        data.wired = wiredRows.length;
+        data.customers = ((raw && raw.customers) || []).map(adaptCustomer).concat(wiredRows);
         data.sales = ((raw && raw.sales) || []).map(adaptSale);
         data.settle = ((raw && raw.settle) || []).map(adaptSettle);
         /* 정산리스트(03)에는 유선/무선 칸이 없다 → 판매수익(02)의 유선 상품 모델명으로 가른다(겹치는 모델명 없음) */
