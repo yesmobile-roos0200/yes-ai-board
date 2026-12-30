@@ -60,6 +60,38 @@
     'LG 헬로비전 LGU+': { 'DATA 걱정없는 유심 5GB': 17500, 'DATA 걱정없는 유심 7GB': 18500 }
   };
   const planFee = (telco, plan) => (PLAN_FEE[telco] || {})[plan] || 0;
+  /* 2026-12-30 종훈: 모델번호(SM-S948N256) 대신 매장에서 부르는 이름 + 용량(S26울트라 256GB). 화면만 바꾸고 원본 값은 그대로.
+     매장 이름은 예스스탁 used2-stats.js 표(A136 와이드6, A156 버디3, A166 버디4, M156 와이드7, M446 점프3)와 같게.
+     확실하지 않은 번호는 원래 번호 그대로 둔다(종훈이 이름 정해 주면 여기에 추가) */
+  const MODEL_NICK = {
+    A136:'와이드6', A156:'버디3', A166:'버디4', M156:'와이드7', M166:'와이드8', M176:'와이드9', M446:'점프3',
+    A155:'A15', A165:'A16', A175:'A17', A245:'A24', A256:'A25', A356:'A35', A366:'A36', A546:'A54', A556:'퀀텀5',
+    S721:'S24FE', S921:'S24', S926:'S24플러스', S928:'S24울트라',
+    S731:'S25FE', S931:'S25', S936:'S25플러스', S937:'S25엣지', S938:'S25울트라',
+    S942:'S26', S947:'S26플러스', S948:'S26울트라',
+    F741:'플립6', F956:'폴드6', F766:'플립7', F966:'폴드7', F776:'플립8', F976:'폴드8'
+  };
+  const IPHONE_KIND = { '':'', P:'프로', PR:'프로', PM:'프로맥스' };
+  function modelNick(code) {
+    const raw = str0(code).trim();
+    if (!raw || raw === '유심개통') return raw;
+    if (/^USEDPHONE\((5G|LTE)\)$/i.test(raw)) return '중고폰 ' + raw.match(/\((5G|LTE)\)/i)[1].toUpperCase();
+    const capOf = (s) => { const m = String(s).match(/(?:^|[^0-9])(128|256|512|1T)(?:GB?|G)?(?:[-_][A-Z0-9]+)?$/i); return m ? (m[1].toUpperCase() === '1T' ? '1TB' : m[1] + 'GB') : ''; };
+    const sam = raw.match(/^SM[-_]([ASMF]\d{3})[A-Z]{0,2}/i);
+    if (sam) {
+      const name = MODEL_NICK[sam[1].toUpperCase()];
+      if (!name) return raw;
+      const cap = capOf(raw.slice(sam[0].length));
+      return cap ? name + ' ' + cap : name;
+    }
+    /* 아이폰: KT AIP / LG U+ UIP / SKT IP · iPhone_13_128GB. IPP·IPPL·A2633 같은 번호는 뜻이 확실치 않아 그대로 */
+    const ip = raw.match(/^(?:A|U)?IP(\d\d)(PM|PR|P)?[-_](\d+)/i) || raw.match(/^iPhone_(\d\d)()_(\d+)/i);
+    if (ip) {
+      const cap = ip[3] === '1' ? '1TB' : ip[3].replace(/GB?$/i, '') + 'GB';
+      return '아이폰' + ip[1] + IPHONE_KIND[(ip[2] || '').toUpperCase()] + ' ' + cap;
+    }
+    return raw;
+  }
   function adaptCustomer(r) {
     /* 2026-12-30 종훈: 제로노트 '비구매'(단말 없이 개통, 186건 모두 출고가·할부 0)는 '유심개통'으로 보여 준다 */
     const model = str0(r['개통모델']) === '비구매' ? '유심개통' : str0(r['개통모델']);
@@ -77,7 +109,7 @@
       상품구분: str0(r['상품구분']),
       가입유형: str0(r['가입유형']),
       개통모델: model,
-      모델명: model,                       // 01 에 모델명 컬럼이 없어 개통모델(단말 코드·이름)로 보여 준다
+      모델명: modelNick(model),            // 01 에 모델명 컬럼이 없어 개통모델(단말 코드)을 매장 이름 + 용량으로 보여 준다
       출고가: num0(r['출고가']),
       공시지원금: num0(r['공시지원금']),
       할인유형: str0(r['할인유형']),
@@ -140,7 +172,8 @@
       상품: str0(r['상품']),
       통신사: str0(r['통신사']),
       거래처: str0(r['거래처']),
-      모델명: str0(r['모델명']) === '비구매' ? '유심개통' : str0(r['모델명']),
+      모델명: str0(r['모델명']) === '비구매' ? '유심개통' : modelNick(r['모델명']),
+      모델코드: str0(r['모델명']),
       가입유형: str0(r['가입유형']),
       할인유형: str0(r['할인유형']),
       신품여부: str0(r['신품여부']),
@@ -602,7 +635,7 @@
         data.sales = ((raw && raw.sales) || []).map(adaptSale);
         data.settle = ((raw && raw.settle) || []).map(adaptSettle);
         /* 정산리스트(03)에는 유선/무선 칸이 없다 → 판매수익(02)의 유선 상품 모델명으로 가른다(겹치는 모델명 없음) */
-        const wired = new Set(data.sales.filter((r) => r.상품 === '유선').map((r) => r.모델명).filter(Boolean));
+        const wired = new Set(data.sales.filter((r) => r.상품 === '유선').map((r) => r.모델코드 || r.모델명).filter(Boolean));
         data.settle.forEach((r) => { r.유선 = wired.has(r.개통모델); });
         /* 2026-12-30 종훈: 판매자 = 실제 판 사람(판매수익 02의 판매자). 'PSM(명국)' 거래처는 종훈이 명국 쪽 거래처로 판 것이라
            거래처 이름으로 판매자를 정하면 안 된다. 거래처·개통일·고객명이 같은 판매수익 건의 판매자를 붙이고,
@@ -723,7 +756,7 @@
           ${digits(r.연락처)?`<button type="button" class="ln-btn" data-cu-copy="${esc(r.연락처)}">번호 복사</button>`:''}
           <button type="button" class="ln-btn" data-cu-open="${esc(r.id)}">${eligible(r)||wired?'상세 · 계산':'상세 보기'}</button>
         </div>
-        <div class="cu-model">${esc(r.모델명)}${wired ? ' · 유선' : r.개통모델 && r.개통모델!==r.모델명 ? ' · '+esc(r.개통모델) : ''}</div>
+        <div class="cu-model">${esc(r.모델명)}${wired ? ' · 유선' : ''}</div>
       </div>`;
     }
 
