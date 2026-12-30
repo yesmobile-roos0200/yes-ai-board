@@ -85,3 +85,13 @@ test('거래처 입금액 · 양수 및 음수 차감, 미입력, 0원, 부족, 
     assert.equal(settlement({...g,prepaid:undefined}),null);
   }
 });
+test('유선 해지 예상액: KT 공식 180일, SK·LG 240일 추정, 사은품 반환',()=>{
+  const c=require('../customer-balance.js');
+  const kt=(d,m=11000)=>c.wired({telco:'KT',start:'2025-12-01',years:3,monthly:m,gift:365000},d);
+  assert.equal(kt('2026-03-01').refund,kt('2026-03-01').discount);       // 180일 전 전액
+  assert.equal(kt('2026-03-01').giftBack,365000*(365-90)/365);            // 1년 안 남은 날 비율
+  assert.equal(kt('2026-12-30').giftBack,0);
+  assert.equal(kt('2028-11-30').refund,0);                                // 만료
+  assert.equal(c.wired({telco:'SKT',start:'2025-12-01',years:3,monthly:null,gift:400000},'2026-04-15').giftBack,240000); // SK 135일 → 60%
+  assert.equal(c.wired({telco:'스카이라이프',start:'2025-12-01',years:3,monthly:1000,gift:1},'2026-01-01').refund,null);
+});

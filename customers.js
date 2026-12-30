@@ -223,7 +223,46 @@
       carrier:plan?0:r.공시지원금, network:r.추가공시지원, principal:r.할부원금,
       rate:r.할부연율,count:r.할부개월,monthly:r.선약월할인 ?? (r.월약정할인>0?r.월약정할인:needFee(r)?null:Math.round(r.월정액*0.25))};
   }
+  /* 2026-12-30 유선 해지 예상액 — 지원한 금액은 판매수익(02)의 고객지원(종훈 '배포'), 3년 약정 가정 */
+  function wiredCalc(r, date, over) {
+    return calc && calc.wired && calc.wired({telco:r.통신사, start:r.개통일, years:3, monthly:null, gift:(r.sale && r.sale.고객지원) || r.현금지원, ...(over||{})}, date);
+  }
+  function mountWired(box, r, today, esc, field, options) {
+    box.innerHTML = `<div class="cb-head"><h3>지금 해지하면 얼마?</h3><span>예상액, 통신사·계약서 확인 필요</span></div>
+      <div data-output aria-live="polite"></div>
+      <div class="cb-bar"><label>기준일 <input type="date" name="asOf" aria-label="계산 기준일" value="${esc(options.date)}"></label></div>
+      <details class="cb-edit" open><summary>계산 조건</summary>
+        <div class="cb-inputs">
+          <label>약정기간<select name="years"><option value="3">3년</option><option value="2">2년</option><option value="1">1년</option></select></label>
+          <label>월 할인액 (요금+장비, 원)<input type="number" name="monthly" min="0" max="999999" placeholder="모르면 비워 두기" inputmode="numeric"></label>
+          <label>지원한 금액 (원)<input type="number" name="gift" min="0" max="999999999" value="${esc((r.sale && r.sale.고객지원) || r.현금지원)}" inputmode="numeric"></label>
+        </div>
+        <p>월 할인액은 제로노트에 없어서 직접 넣어야 해요. 가입 때 약정 전·후 월 요금 차이(장비 할인 포함)예요.</p>
+      </details>
+      <details><summary>계산 기준 · 출처</summary>
+        <p><b>할인반환금</b> = 지금까지 받은 할인 총액 × 남은 일수 ÷ (약정일수 − 기준일수). 기준일수 전에 해지하면 할인 총액 전액. KT는 180일(KT 초고속인터넷 약관 주요설명서 2023-09, 2023-09-08 이후 가입), SK브로드밴드·LG U+는 240일로 추정(공식 문서 못 찾음).</p>
+        <p><b>사은품 반환</b>: KT는 1년 안에 해지하면 사은품 × (365 − 쓴 날) ÷ 365 (같은 KT 설명서). SK·LG U+는 업계 안내의 경과일 구간표(90일까지 100% → 361일부터 0%)로 추정. 계약서에 경품으로 적힌 금액일 때만 해당돼요.</p>
+        <p>설치비 할인 반환·장비 미반납 변상금·결합 해지 할인반환은 빠져 있어요. 최종 금액은 통신사에서 확인하세요.</p>
+      </details>`;
+    const el = n => box.querySelector(`[name="${n}"]`), out = box.querySelector('[data-output]');
+    function render() {
+      const mv = el('monthly').value === '' ? null : el('monthly').valueAsNumber;
+      const w = wiredCalc(r, el('asOf').value, {years:Number(el('years').value), monthly:mv, gift:el('gift').valueAsNumber || 0});
+      if (!w) { out.textContent = '개통일 이후 날짜와 금액을 확인하세요.'; return; }
+      out.innerHTML = `<div class="cb-total"><span>${el('asOf').value===today?'오늘':esc(el('asOf').value)} 기준 합계</span><b>${won(w.total)}</b></div>
+        <dl class="cu-grid cb-key">
+          ${field('지원한 금액',won(w.gift))}
+          ${field('사은품 반환',w.giftBack==null?'기준 못 찾음':won(w.giftBack))}
+          ${field('할인반환금',w.refund==null?(w.known?'월 할인액 넣으면 계산':'기준 못 찾음'):won(w.refund))}
+          ${field('약정 만료',(w.left>0?'D-'+num(w.left)+' · ':'만료됨 · ')+w.end)}
+        </dl>
+        <p>${num(Math.min(w.used,w.days))}일 사용 · ${w.official?'KT 공식 산식':'추정 산식'}${w.discount!=null?' · 받은 할인 총액 '+won(w.discount):''}</p>`;
+    }
+    box.addEventListener('input', render);
+    render();
+  }
   function mountBalance(box, r, today, esc, field, options) {
+    if (r.구분 === '유선') return mountWired(box, r, today, esc, field, options);
     if (!eligible(r) || !calc || !calc.term(r.개통일, r.약정기간, today)) {
       box.textContent = r.구분 === '유선' ? '위약금 계산 제외 · 유선 위약금은 아직 계산하지 않아요. 대납 내역은 메모에서 봐요.' :
         eligible(r) && ![12,24].includes(r.약정기간) ?
@@ -526,6 +565,7 @@
       const memo = [['상담 메모',r.상담메모],['판매 메모',r.판매메모]].filter(([,v])=>v);
       const used = r.개통일 ? r.개통일 + (usedLabel(r.개통일, filters.date) ? ' · ' + usedLabel(r.개통일, filters.date) : '') : '';
       const extra = w.고객지원 - w.현금지원;
+      const wc = wiredCalc(r, filters.date);
       return `<div class="cu-profile">
         <div><h3>${esc(r.고객명)}${statusTag(r)} <span class="cu-carrier">${esc(r.통신사)}</span></h3>
           <div class="cu-phone">${esc(r.연락처 || '연락처 없음')}<span>고객번호 <b>${esc(r.고객번호 || '—')}</b></span></div>
@@ -537,10 +577,10 @@
         ${pair('상품',r.모델명)}${pair('통신사',r.통신사)}
         ${pair('거래처',r.거래처)}${pair('판매자',r.판매자)}
       </dl>
-      <dl class="cu-cost is-wired">
-        ${pair('고객 지원',won(w.고객지원))}${pair('위약금 대납',r.위약금수납?won(r.위약금수납):'따로 기록 없음')}${pair('위약금 계산','계산 제외')}
+      <dl class="cu-cost is-wired is-4">
+        ${pair('고객 지원',won(w.고객지원))}${pair('위약금 대납',r.위약금수납?won(r.위약금수납):'따로 기록 없음')}${pair('사은품 반환',!wc||wc.giftBack==null?'기준 못 찾음':won(wc.giftBack))}${pair('할인반환금',!wc||wc.refund==null?'월 할인액 필요':won(wc.refund))}
       </dl>
-      <p class="cu-sub">${extra > 0 ? '현금지원 ' + won(w.현금지원) + ' + 그 외 ' + won(extra) + ' · ' : ''}제로노트에 위약금 대납 칸이 비어 있어서 대납 내역은 메모에서 봐요</p>
+      <p class="cu-sub">${extra > 0 ? '현금지원 ' + won(w.현금지원) + ' + 그 외 ' + won(extra) + ' · ' : ''}${wc ? esc(filters.date) + ' 기준 · 3년 약정 가정 · ' + (wc.giftBack==null ? '이 회사 사은품 반환 기준 못 찾음' : esc(wc.giftRule)) + ' · 할인반환금은 상세 · 계산에서 월 할인액을 넣으면 나와요 · ' : ''}대납 내역은 메모에서 봐요</p>
       <div class="cu-record-notes">${memo.length ? memo.map(([k,v])=>`<p><b>${k}</b>${esc(v)}</p>`).join('') : '<p><b>상담 메모</b>등록된 메모가 없어요.</p>'}</div>
       <details class="cu-private cu-wired-private"><summary>정산 · 순이익<small>손님 앞에서는 접어 두기</small></summary>
         <dl class="cu-facts">${pair('순이익',won(w.순이익))}${pair('총수익',won(w.총수익))}
@@ -549,7 +589,7 @@
       </details>
       <div class="cu-record-actions">
         ${digits(r.연락처)?`<button type="button" class="ln-btn" data-cu-copy="${esc(r.연락처)}">번호 복사</button>`:''}
-        <button type="button" class="ln-btn" data-cu-open="${esc(r.id)}">상세 보기</button>
+        <button type="button" class="ln-btn" data-cu-open="${esc(r.id)}">상세 · 계산</button>
       </div>`;
     }
     function previewRecord(r, a) {

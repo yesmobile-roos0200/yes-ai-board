@@ -86,7 +86,37 @@
     const total = installment.balance + carrier + refund + (p.includeNetwork ? network : 0);
     return {...t,installment,accrued,refund,carrier,network,total};
   }
-  const api = {plus,term,anniversary,calculate,loan,cycles,earned,accruedByCycle,settlement};
+  /* 유선(인터넷·TV) 해지 예상액 — 2026-12-30 시안
+   * 할인반환금: 받은 할인 총액 × 잔여일수 ÷ (약정일수 − 기준일수), 기준일수 전엔 전액.
+   *   KT 180일: KT 초고속인터넷 약관 주요설명서(2023-09, 2023-09-08 이후 신규) 공식.
+   *   SK브로드밴드·LG U+ 240일: 공식 문서 못 찾음 → 업계 안내 기준 추정.
+   * 사은품(경품) 반환: KT 1년 안 해지 시 경품 × (365 − 경과일) ÷ 365 (같은 약관 설명서).
+   *   SK·LG U+는 경과일 구간표(업계 안내 참고치) → 추정. 그 밖의 회사는 계산 안 함. */
+  const GIFT_STEPS = {
+    'SKT': [[90,1],[120,.8],[150,.6],[180,.4],[270,.3],[360,.2]],
+    'LG U+': [[90,1],[150,.8],[210,.6],[270,.3],[360,.2]]
+  };
+  function wired(p, date) {
+    if (!valid(p.start) || !valid(date) || ![1,2,3].includes(p.years)) return null;
+    const days = p.years * 365, used = diff(p.start, date);
+    if (used < 0 || !amount(p.gift) || (p.monthly != null && !amount(p.monthly))) return null;
+    const telco = p.telco === 'SK브로드밴드' ? 'SKT' : p.telco;
+    const known = ['KT','SKT','LG U+'].includes(telco);
+    const hold = telco === 'KT' ? 180 : 240;
+    const left = days - used;
+    const discount = p.monthly == null ? null : Math.round(p.monthly * Math.min(used, days) * 12 / 365);
+    const refund = discount == null || !known ? null : left <= 0 ? 0 :
+      used <= hold ? discount : Math.round(discount * left / (days - hold));
+    let giftBack = null, giftRule = '';
+    if (telco === 'KT') { giftBack = used < 365 ? Math.round(p.gift * (365 - used) / 365) : 0; giftRule = 'KT 약관: 1년 안 해지 시 남은 날 비율'; }
+    else if (GIFT_STEPS[telco]) {
+      const step = GIFT_STEPS[telco].find(([d]) => used <= d);
+      giftBack = Math.round(p.gift * (step ? step[1] : 0)); giftRule = (telco==='SKT'?'SK':'LG U+') + ' 경과일 구간표(추정)';
+    }
+    return {used,days,left,end:plus(p.start,days),hold,known,official:telco==='KT',discount,refund,gift:p.gift,giftBack,giftRule,
+      total:(refund||0)+(giftBack||0)};
+  }
+  const api = {plus,term,anniversary,calculate,loan,cycles,earned,accruedByCycle,settlement,wired};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.YesCustomerBalance = api;
 })();
