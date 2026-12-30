@@ -739,16 +739,17 @@
         else if (byName) names.push(o);
         else if (byTel) phones.push(o);
       }
-      const group = (label, rows, open=false) => {
+      const group = (label, rows, open=false, who=!open) => {
         if (!rows.length) return '';
         rows.sort((a,b)=>b.개통일.localeCompare(a.개통일));
         return `<details class="cu-history cu-private"${open?' open':''}><summary>${label} · ${rows.length}건</summary>
           <ul class="cu-others">${rows.map(o=>`<li><button type="button" class="cu-link" data-cu-open="${esc(o.id)}">
             <b>${esc(o.개통일)} · ${esc(o.통신사)} ${esc(o.모델명)}</b>
-            <span class="cu-sub">${open ? esc(o.구분) : esc(o.고객명)+' · '+esc(o.연락처 || '번호 없음')}${o.재개통?' · 이전 개통':''}</span>
+            <span class="cu-sub">${who ? esc(o.고객명)+' · '+esc(o.연락처 || '번호 없음') : esc(o.구분)}${o.재개통?' · 이전 개통':''}</span>
           </button></li>`).join('')}</ul></details>`;
       };
-      return group('같은 이름·번호 개통 이력',same,true) + group('같은 이름 · 번호 확인',names) + group('같은 번호 · 이름 확인',phones);
+      // 2026-12-30 종훈: 묶는 기준은 번호. 같은 번호 이력은 이름이 달라도 처음부터 펼친다(이름만 같은 건 접어 둠)
+      return group('같은 이름·번호 개통 이력',same,true) + group('같은 번호 · 다른 이름',phones,true,true) + group('같은 이름 · 번호 확인',names);
     }
     function wiredRecord(r) {
       const w = r.sale || {};
