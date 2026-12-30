@@ -490,6 +490,20 @@
         /* 정산리스트(03)에는 유선/무선 칸이 없다 → 판매수익(02)의 유선 상품 모델명으로 가른다(겹치는 모델명 없음) */
         const wired = new Set(data.sales.filter((r) => r.상품 === '유선').map((r) => r.모델명).filter(Boolean));
         data.settle.forEach((r) => { r.유선 = wired.has(r.개통모델); });
+        /* 2026-12-30 종훈: 판매자 = 실제 판 사람(판매수익 02의 판매자). 'PSM(명국)' 거래처는 종훈이 명국 쪽 거래처로 판 것이라
+           거래처 이름으로 판매자를 정하면 안 된다. 거래처·개통일·고객명이 같은 판매수익 건의 판매자를 붙이고,
+           짝이 없거나 판매자가 둘 이상이면 거래처 기준(정재완 거래처만 정재완, 나머지는 이종훈)으로 둔다. */
+        const sellerOf = new Map();
+        for (const r of data.sales) {
+          const k = r.거래처 + '|' + r.개통일 + '|' + r.고객명;
+          const g = r.seller_group || '미지정';
+          sellerOf.set(k, sellerOf.has(k) && sellerOf.get(k) !== g ? '' : g);
+        }
+        data.settle.forEach((r) => {
+          const g = sellerOf.get(r.거래처 + '|' + r.개통일 + '|' + r.고객명);
+          r.판매자매칭 = !!g;
+          r.판매자 = g || (r.hint === '정재완' ? '정재완' : '이종훈');
+        });
         data.vendors = (raw && raw.vendors) || [];
         vendorVat = buildVendorVat(data.vendors);
         loadState = 'ready';
@@ -940,13 +954,9 @@
     }
 
     /* --- 거래처별정산 (xeronote_settlement_list · 03) ---
-       03 에는 판매자 컬럼이 없고, 거래처 이름에 단서가 있는 거래처만 vendor_owner_hint(명국 / 정재완)가 붙는다.
-       판매자 거르개: 이종훈 = 단서 없는 거래처, 명국·정재완 = 그 힌트가 붙은 거래처, 미지정 = 03 에는 해당 없음. */
+       03 에는 판매자 컬럼이 없어 불러올 때 판매수익(02)의 실제 판매자를 붙인다(r.판매자). 거르개는 그 판매자 기준. */
     function sellerMatch(r, seller) {
-      if (seller === '전체') return true;
-      if (seller === '이종훈') return !r.hint;
-      if (seller === '명국' || seller === '정재완') return r.hint === seller;
-      return false;
+      return seller === '전체' || r.판매자 === seller;
     }
     function settleFiltered() {
       if (!data.settle.length || !st.month) return [];
@@ -994,7 +1004,7 @@
       const body = groups.map((g) => {
         const t = g.t;
         return `<tr data-ledger="${esc(g.key)}">
-          <td class="cu-name"><b>${esc(g.vendor)}</b><span class="cu-sub">${esc(g.telco)} ${t.n}건${g.hint ? ' · ' + esc(g.hint) : ''}</span><span class="cu-mform">리베이트 ${num(t.rebate)}${t.prepaid ? ` − 총선납 ${num(t.prepaid)}` : ''}${t.port ? ` − 번이 ${num(t.port)}` : ''}</span></td>
+          <td class="cu-name"><b>${esc(g.vendor)}</b><span class="cu-sub">${esc(g.telco)} ${t.n}건</span><span class="cu-mform">리베이트 ${num(t.rebate)}${t.prepaid ? ` − 총선납 ${num(t.prepaid)}` : ''}${t.port ? ` − 번이 ${num(t.port)}` : ''}</span></td>
           <td class="cu-num" data-label="리베이트">${num(t.rebate)}</td>
           <td class="cu-num" data-label="총선납금액">${num(-t.prepaid || 0)}</td>
           <td class="cu-num" data-label="번이 수수료">${num(-t.port || 0)}</td>
@@ -1012,11 +1022,11 @@
           </tr></${tag}>`;
       host.innerHTML = `${banner('settle')}${monthBar(data.settle, 'settleSeller')}
         <div class="cu-recon" aria-live="polite"></div>
-        <p class="cu-count">${groups.length}개 거래처·통신사 조합 · ${all.n}건 · 원 단위${st.settleSeller === '전체' ? '' : st.settleSeller === '미지정' ? ' · 판매정산리스트(03)에는 판매자 컬럼이 없어 미지정 건은 없어요' : st.settleSeller === '이종훈' ? ' · 단서 없는 거래처(이종훈 몫)' : ' · 거래처 이름 힌트 ' + esc(st.settleSeller)}</p>
+        <p class="cu-count">${groups.length}개 거래처·통신사 조합 · ${all.n}건 · 원 단위${st.settleSeller === '전체' ? '' : ' · 판매수익의 판매자 ' + esc(st.settleSeller) + ' 기준'}</p>
         ${groups.length ? `<div class="cu-tablewrap"><table class="cu-table cu-settle">
           <thead><tr><th>거래처</th><th>리베이트</th><th>총선납금액</th><th>번이 수수료</th><th>월 GR ±</th><th>입금 예정</th><th>실제 입금</th><th>차액</th></tr></thead>
           ${sumRow('tbody', 'cu-sumtop')}<tbody>${body}</tbody>${sumRow('tfoot', '')}</table></div>` : '<p class="cu-empty">이 달에 조건에 맞는 정산 기록이 없어요. 다른 달이나 판매자를 골라 보세요.</p>'}
-        <details class="cu-explain"><summary>계산 방식</summary>입금 예정 = 리베이트 − 총선납금액 − 번이 수수료 + 월 GR · 제로노트 거래처별정산 화면과 같은 식이에요. 총선납금액은 가입비·유심·택배·퀵·악세서리·추가공시·단말할부지원에 '반영'으로 표시된 위약금·할부수납·선입금을 더한 값이고, 판매자 기본은 원본처럼 전체예요. 판매수익의 고객지원·세액과 별도<br>
+        <details class="cu-explain"><summary>계산 방식</summary>입금 예정 = 리베이트 − 총선납금액 − 번이 수수료 + 월 GR · 제로노트 거래처별정산 화면과 같은 식이에요. 총선납금액은 가입비·유심·택배·퀵·악세서리·추가공시·단말할부지원에 '반영'으로 표시된 위약금·할부수납·선입금을 더한 값이고, 판매자 기본은 원본처럼 전체이고, 판매자는 판매수익의 실제 판매자(거래처 이름과 무관)예요. 판매수익의 고객지원·세액과 별도<br>
           차액 = 실제 입금 − 입금 예정 · 실제 입금과 차액 합계에는 입력한 건만 포함해요. 미입금은 0을 입력하세요.<br>
           월 GR과 입금액은 월·판매자 범위·거래처·통신사별로 임시 보관해요. 새로고침하면 지워져요.</details>`;
       if (groups.length) updateLedger();

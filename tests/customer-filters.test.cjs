@@ -54,6 +54,7 @@ function dataset(){
     settle({'NO':988,'거래처':'GS컴퍼니','vendor_owner_hint':'','통신사':'LG U+','개통일':'2026-12-22','고객':'지원금예시','리베이트SUM':300000,'단말할부지원':50000,'번이수수료':8000,'정산금액':242000}),
     settle({'NO':987,'거래처':'텔나라','vendor_owner_hint':'','통신사':'KT','개통일':'2026-12-20','고객':'선약예시','리베이트SUM':200000,'단말할부지원':0,'번이수수료':0,'정산금액':200000}),
     settle({'NO':986,'거래처':'PSM(명국)','vendor_owner_hint':'명국','통신사':'SKT','개통일':'2026-12-19','고객':'명국손님','리베이트SUM':150000,'정산금액':150000}),
+    settle({'NO':984,'거래처':'PSM(명국)','vendor_owner_hint':'명국','통신사':'SKT','개통일':'2026-12-21','고객':'명국손님','리베이트SUM':200000,'정산금액':200000}),
     settle({'NO':985,'거래처':'(재완)MNS','vendor_owner_hint':'정재완','통신사':'KT','개통일':'2026-12-18','고객':'재완손님','리베이트SUM':120000,'단말할부지원':10000,'정산금액':110000})
   ];
   const vendors=[
@@ -126,7 +127,8 @@ test('입금 미입력과 0원, 범위 격리, 초과·부족 상쇄, 잘못된 
   assert.equal(total('delta'),'—');
   const expected=i=>Number(read(i,'expected').replaceAll(',',''));
   const a=expected(0),b=expected(1);
-  assert.equal(a,242000); assert.equal(b,200000);
+  /* 이종훈: GS · PSM(명국)(판매수익과 짝 없는 12-19 건 → 거래처 기준 이종훈) · 텔나라 */
+  assert.equal(a,242000); assert.equal(b,150000);
   fill(0,'received','0'); assert.match(read(0,'delta'),/부족/);
   fill(0,'received',String(a)); assert.equal(read(0,'delta'),'일치');
   fill(0,'gr','10,000'); assert.equal(read(0,'delta'),'10,000 부족');
@@ -138,7 +140,7 @@ test('입금 미입력과 0원, 범위 격리, 초과·부족 상쇄, 잘못된 
   select('settleSeller','이종훈'); await show(); assert.match(host.innerHTML,/value="10,000"/);
   month('-1'); await show(); assert.doesNotMatch(host.innerHTML,/value="10,000"/);
   month('1'); await show(); assert.match(host.innerHTML,/value="10,000"/);
-  select('settleSeller','명국'); await show(); assert.equal(host.innerHTML.match(/data-ledger=/g).length,1); assert.match(host.innerHTML,/PSM\(명국\)/); assert.match(host.innerHTML,/힌트 명국/);
+  select('settleSeller','명국'); await show(); assert.equal(host.innerHTML.match(/data-ledger=/g).length,1); assert.match(host.innerHTML,/PSM\(명국\)/); assert.match(host.innerHTML,/판매자 명국 기준/); assert.match(host.innerHTML,/200,000/);
   select('settleSeller','정재완'); await show(); assert.match(host.innerHTML,/\(재완\)MNS/); assert.match(host.innerHTML,/120,000/);
   select('settleSeller','미지정'); await show(); assert.match(host.innerHTML,/정산 기록이 없어요/);
 });
