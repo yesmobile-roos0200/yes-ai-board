@@ -316,7 +316,7 @@
           <label>약정기간<select name="months"><option value="24">24개월 · 730일</option><option value="12" ${r.약정기간===12?'selected':''}>12개월 · 365일</option></select></label>
           ${input('carrier','이통사 지원금 (원)',r.공시지원금)}
           ${input('network','추가지원금 (원)',r.추가공시지원)}
-          ${input('fee','월정액 (원, 넣으면 25% 자동)','')}
+          ${input('fee','월정액 (원)',r.월정액확인?'':r.월정액)}
           ${input('monthly','선약 월 할인액 (원)',contractInputs(r).monthly)}
           ${input('principal','할부원금 (원)',r.할부원금)}
           ${input('count','할부개월 (일시불 0)',r.할부개월,60)}
@@ -671,7 +671,7 @@
       </div>
       <dl class="cu-facts">
         ${pair('개통일',r.개통일 ? r.개통일 + (usedLabel(r.개통일, filters.date) ? ' · ' + usedLabel(r.개통일, filters.date) : '') : '')}${pair('가입유형',r.구분+' · '+ r.가입유형)}
-        ${pair('요금제',r.요금제)}${pair('월정액',feeText(r))}
+        ${pair('요금제',r.요금제)}${r.월정액확인?'<div><dt>월정액</dt><dd><span class="cu-warn-tag">확인 필요</span></dd></div>':pair('월정액',feeText(r))}
         ${pair('할인유형',r.할인유형)}${pair('약정 만료',expiry)}
         ${pair('할부원금',won(r.할부원금))}${pair('할부기간',installments)}
       </dl>
@@ -701,13 +701,13 @@
       selectedId = picked.id;
       box.innerHTML = `<div class="cu-split">
         <div class="cu-directory">
-          <div class="cu-listhead"><b>고객 목록 <span>${list.length}건</span></b>${limited?'낮은 금액 순':'최신 개통일 순'}</div>
+          <div class="cu-listhead"><b>고객 목록${st.q.trim()||st.soon||limited?` <span>${list.length}건</span>`:''}</b>${limited?'낮은 금액 순':'최신 개통일 순'}</div>
           <div class="cu-choices" role="group" aria-label="개통 기록">
           ${list.map((r,i)=>{
             const value = values.get(r);
             return `<button type="button" class="cu-pick${r.재개통?' is-old':''}" data-pick="${i}" aria-pressed="${r===picked}" aria-controls="cu-record">
               <span class="cu-pick-line"><span><b>${esc(r.고객명)}</b>${statusTag(r)}</span><span>${esc(r.연락처)}</span></span>
-              <span class="cu-pick-line"><span>${esc(r.통신사)} · ${esc(r.모델명)}</span><span>${esc(r.개통일)}</span></span>
+              <span class="cu-pick-line"><span>${r.구분==='유선'?'<span class="cu-kind is-wired">유선</span>':''}${esc(r.통신사)} · ${esc(r.모델명)}</span><span>${esc(r.개통일)}</span></span>
               <span class="cu-pick-line"><span>${isSoon(r)?`<span class="cu-dd">만료 D-${contract(r,filters.date).left}</span>`:''}</span>
               <strong>${value?won(value[filters.metric]):r.구분==='유선'&&r.sale&&r.sale.고객지원?'지원 '+won(r.sale.고객지원):unavailable(r)}</strong></span>
             </button>`;
@@ -833,7 +833,7 @@
           <td class="cu-go"><button type="button" class="ln-btn cu-open" data-cu-open="${esc(r.id)}">상세 <span aria-hidden="true">›</span></button></td>
         </tr>`;
       }).join('');
-      box.innerHTML = hiddenHtml + `<p class="cu-count">${list.length}건${filters.include?' · 유통망 위약금 포함':''}</p>
+      box.innerHTML = hiddenHtml + `${st.q.trim()||st.soon||limited||filters.include?`<p class="cu-count">${st.q.trim()||st.soon||limited?list.length+'건':''}${(st.q.trim()||st.soon||limited)&&filters.include?' · ':''}${filters.include?'유통망 위약금 포함':''}</p>`:''}
         ${list.length ? `<div class="cu-tablewrap"><table class="cu-table cu-find">
           <thead><tr><th>구분</th><th>고객명</th><th>연락처</th><th>통신사</th><th>단말(요금제)</th><th>개통일</th><th class="cu-price">${metricLabel}</th><th><span class="cu-vh">상세</span></th></tr></thead>
           <tbody>${body}</tbody></table></div>` : '<p class="cu-empty">조건에 맞는 고객이 없어요. <br><button type="button" class="ln-btn" data-clear-find>조건 모두 지우기</button></p>'}`;
@@ -888,7 +888,7 @@
         ${others.length ? `<section class="cu-sec"><h3>같은 이름·번호 다른 기록 ${others.length}건</h3><ul class="cu-others">${others.map((o) =>
           `<li><button type="button" class="cu-link" data-cu-open="${esc(o.id)}">${esc(o.고객명)} · ${esc(o.연락처)} · ${esc(o.통신사)} ${esc(o.모델명)} · ${esc(o.개통일)}</button></li>`).join('')}</ul></section>` : ''}
         <section class="cu-calc"></section>
-        ${r.구분 === '유선' ? wiredSections(r, sec, grid) : `${sec('개통·요금', [['개통모델', `${r.모델명} (${r.개통모델})`], ['가입유형', r.가입유형], ['요금제', r.요금제], ['월정액', feeText(r)], ['변경요금제', r.변경요금제], ['결합유형', r.결합유형], ['휴대폰보험', r.휴대폰보험], ['부가서비스', r.부가서비스], ['복지할인', r.복지할인], ['청구할인카드', r.청구할인카드]])}
+        ${r.구분 === '유선' ? wiredSections(r, sec, grid) : `${sec('개통·요금', [['개통모델', `${r.모델명} (${r.개통모델})`], ['가입유형', r.가입유형], ['요금제', r.요금제], ['월정액', feeText(r), r.월정액확인 ? 'is-warn' : ''], ['변경요금제', r.변경요금제], ['결합유형', r.결합유형], ['휴대폰보험', r.휴대폰보험], ['부가서비스', r.부가서비스], ['복지할인', r.복지할인], ['청구할인카드', r.청구할인카드]])}
         ${sec('할인·지원금', [['할인유형', r.할인유형], ['출고가', won(r.출고가)], ['공시지원금', won(r.공시지원금)], ['추가공시지원', won(r.추가공시지원)], ['할부원금', won(r.할부원금)], ['할부개월', r.할부개월 + '개월'], ['월약정할인', won(r.월약정할인)], ['단말할부지원', won(r.단말할부지원)], ['현금지원', won(r.현금지원)], ['현금지원약속일', r.현금지원약속일]])}
         ${sec('기본', [['고객번호', r['고객번호'], '', true], ['구분', r.구분], ['상태', r.상태], ['거래처', r.거래처], ['판매자', r.판매자]])}
         <details class="cu-sec cu-private"><summary>정산 · 순이익</summary>
@@ -1050,7 +1050,7 @@
       const body = groups.map((g) => {
         const t = g.t;
         return `<tr data-ledger="${esc(g.key)}">
-          <td class="cu-name"><b>${esc(g.vendor)}</b><span class="cu-sub">${esc(g.telco)} ${t.n}건</span><span class="cu-mform">리베이트 ${num(t.rebate)}${t.prepaid ? ` − 총선납 ${num(t.prepaid)}` : ''}${t.port ? ` − 번이 ${num(t.port)}` : ''}</span></td>
+          <td class="cu-name"><b>${esc(g.vendor)}</b><span class="cu-sub">${esc(g.base)} <span class="cu-kind${g.wired?' is-wired':''}">${g.wired?'유선':'무선'}</span> ${t.n}건</span><span class="cu-mform">리베이트 ${num(t.rebate)}${t.prepaid ? ` − 총선납 ${num(t.prepaid)}` : ''}${t.port ? ` − 번이 ${num(t.port)}` : ''}</span></td>
           <td class="cu-num" data-label="리베이트">${num(t.rebate)}</td>
           <td class="cu-num" data-label="총선납금액">${num(-t.prepaid || 0)}</td>
           <td class="cu-num" data-label="번이 수수료">${num(-t.port || 0)}</td>

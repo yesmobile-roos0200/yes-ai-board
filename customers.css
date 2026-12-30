@@ -6,7 +6,7 @@
    계산식은 customer-balance.js — 여기와 무관 */
 #nav-cust-row,.cu-body,.cu-modal{
   --t1:13px;--t2:15px;--t3:17px;--t4:24px;
-  --c-ink:#1b1f2c;--c-sub:#555d70;--c-line:#e3e7f0;--c-soft:#f6f7fa;--c-navy:#01113c;
+  --c-ink:#1b1f2c;--c-sub:#434a5c;--c-line:#e3e7f0;--c-soft:#f6f7fa;--c-navy:#01113c;
   --c-link:#0069ad;--c-link-bg:#e8f3fb;--c-bad:#b42318;--c-bad-bg:#fef3f2;--c-warn:#9a3412;--c-warn-bg:#fff7ed;--c-ok:#0f6b4b;--c-ok-bg:#ecf8f2;
 }
 
@@ -387,3 +387,11 @@ body.cu-lock{overflow:hidden}
 .cu-pick.is-old strong{color:var(--c-sub);font-weight:500}
 .cu-cost.is-old{opacity:.55}
 .cu-re-note{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#f4f6f9;color:#3f4657;font-size:var(--t1)}
+
+/* 2026-12-30 뮤즈 #665 반영(종훈 "추천대로"): 경고 배지 · 유선/무선 배지 · 회색 글씨 진하게 */
+.cu-warn-tag{display:inline-block;border-radius:6px;background:var(--c-warn-bg);color:var(--c-warn);border:1px solid #fed7aa;font-size:var(--t1);font-weight:700;padding:2px 8px}
+.cu-f.is-warn dd{color:var(--c-warn);font-weight:700}
+.cu-kind{display:inline-block;margin-right:6px;border-radius:6px;background:#eef1f5;color:#2f3646;font-size:12px;font-weight:700;padding:1px 6px;vertical-align:1px}
+.cu-kind.is-wired{background:var(--c-link-bg);color:var(--c-link)}
+.cu-settle .cu-kind{margin:0 4px}
+.cb-inputs label{color:#3a4152}

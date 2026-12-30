@@ -155,7 +155,7 @@ test('거래처별정산: 총선납은 항목 합(유선의 항목 없는 총선
   const rowsHtml=host.innerHTML.split('<tr data-ledger=').slice(1);
   const gs=rowsHtml.filter(h=>h.includes('GS컴퍼니'));
   assert.equal(gs.length,2);
-  assert.match(gs[0],/LG U\+ \[유선\] 1건/); assert.match(gs[1],/LG U\+ \[무선\] 2건/);
+  assert.match(gs[0],/LG U\+ <span class="cu-kind is-wired">유선<\/span> 1건/); assert.match(gs[1],/LG U\+ <span class="cu-kind">무선<\/span> 2건/);
   assert.equal(read(1,'expected'),'1,260,000');
   /* 무선 2건: (300,000 − 50,000 − 8,000) + (620,000 − 400,000 − 할부수납 반영 30,000) · 위약금 미반영은 빼지 않음 */
   assert.equal(read(2,'expected'),'432,000');
