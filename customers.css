@@ -331,7 +331,7 @@ body.cu-lock{overflow:hidden}
 @media(min-width:901px){
   .cu-body .cu-layout-btn,.cu-body .cu-more{display:inline-flex;align-items:center;gap:6px}
   .cu-limits:not(.is-open){display:none}
-  .cu-split{display:grid;grid-template-columns:35% minmax(0,1fr);background:#fff;border:1px solid var(--c-line);border-radius:12px;overflow:hidden;font-variant-numeric:tabular-nums}
+  .cu-split{display:grid;grid-template-columns:44% minmax(0,1fr);background:#fff;border:1px solid var(--c-line);border-radius:12px;overflow:hidden;font-variant-numeric:tabular-nums}
   .cu-directory{border-right:1px solid var(--c-line);display:flex;flex-direction:column;min-width:0}
   .cu-listhead,.cu-pick-line,.cu-profile,.cu-record-actions,.cu-phone{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
   .cu-listhead{padding:7px 12px;border-bottom:1px solid var(--c-line);color:var(--c-sub);font-size:var(--t1)}
@@ -495,3 +495,5 @@ body.cu-lock{overflow:hidden}
   .cu-settle tbody tr{grid-template-columns:76px minmax(0,1fr) 86px;gap:6px;padding:12px 9px}
   .cu-table.cu-settle .cu-recv .ln-btn{font-size:13px;padding-inline:4px}
 }
+/* 2026-12-30 종훈 '목록 조금 더 늘려': PC 목록:상세 35:65 → 44:56. 좁은 PC(901~1020)는 40:60 */
+@media(min-width:901px) and (max-width:1020px){.cu-split{grid-template-columns:40% minmax(0,1fr)}}
