@@ -36,7 +36,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
   // 2026-12-30 종훈: 견적서 말머리 글은 '견적서' 칩에서 따로 본다. 상태를 안 정한 견적서는 기본 '진행중'에서 뺀다(상담중 등으로 바꾸면 다시 진행중).
   const sheetPost=r=>r.post?.category==='견적서';
   const ongoing=r=>going(r)&&!(sheetPost(r)&&inbox(r));
-  const tone=r=>parked(r)?'condition':r.sold?'sold':reminders(r).length?'alert':inbox(r)?'wait':r.stage?'active':'';
+  const tone=r=>parked(r)?'condition':r.sold?'sold':reminders(r).length?'alert':inbox(r)?'wait':r.stage==='종료'?'active done':r.stage?'active':'';
   const reviewable=r=>open(r)||r.stage==='판매완료'||parked(r);
   // 다시 볼 날: 직접 정한 날 우선, 없으면 상담중 3일·개통완료 30일 뒤(다시 보기 규칙과 같음)
   const plus=(s,n)=>{if(!s)return '';const d=new Date(String(s).slice(0,10)+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);};

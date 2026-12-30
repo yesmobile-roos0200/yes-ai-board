@@ -3844,3 +3844,4 @@ body:not(.is-monthly-view):has(#view-issues:not([hidden])) #tabs.is-pp.has-subro
 #reservations.rc-quotes .rc-card em.condition{background:#efebfa;color:#563f80;border-color:#ac9bce}
 #reservations.rc-quotes .rc-card em.sold{background:#dff3ea;color:#16594a;border-color:#7fb8a2}
 #reservations.rc-quotes .rc-card em.alert{background:#fff1e3;color:#8a3d06;border-color:#e9b98c}
+#reservations.rc-quotes .rc-card em.done{background:#eceef1;color:#4b5563;border-color:#b9c0ca}
