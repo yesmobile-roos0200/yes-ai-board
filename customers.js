@@ -61,7 +61,8 @@
   };
   const planFee = (telco, plan) => (PLAN_FEE[telco] || {})[plan] || 0;
   function adaptCustomer(r) {
-    const model = str0(r['개통모델']);
+    /* 2026-12-30 종훈: 제로노트 '비구매'(단말 없이 개통, 186건 모두 출고가·할부 0)는 '유심개통'으로 보여 준다 */
+    const model = str0(r['개통모델']) === '비구매' ? '유심개통' : str0(r['개통모델']);
     const raw = str0(r.seller_raw), group = str0(r.seller_group) || '미지정';
     const badFee = num0(r['월정액']) <= 0 || num0(r['월정액']) === num0(r['할부원금']);
     const tableFee = badFee ? planFee(str0(r['통신사']), str0(r['요금제'])) : 0;
@@ -707,7 +708,7 @@
             const value = values.get(r);
             return `<button type="button" class="cu-pick${r.재개통?' is-old':''}" data-pick="${i}" aria-pressed="${r===picked}" aria-controls="cu-record">
               <span class="cu-pick-line"><span><b>${esc(r.고객명)}</b>${statusTag(r)}</span><span>${esc(r.연락처)}</span></span>
-              <span class="cu-pick-line"><span>${r.구분==='유선'?'<span class="cu-kind is-wired">유선</span>':''}${esc(r.통신사)} · ${esc(r.모델명)}</span><span>${esc(r.개통일)}</span></span>
+              <span class="cu-pick-line"><span>${r.구분==='유선'?'<span class="cu-kind is-wired">유선</span>':''}${esc(r.통신사)} · ${esc(r.모델명)} · <span class="cu-pick-day">${esc(r.개통일)}</span></span></span>
               <span class="cu-pick-line"><span>${isSoon(r)?`<span class="cu-dd">만료 D-${contract(r,filters.date).left}</span>`:''}</span>
               <strong>${value?won(value[filters.metric]):r.구분==='유선'&&r.sale&&r.sale.고객지원?'지원 '+won(r.sale.고객지원):unavailable(r)}</strong></span>
             </button>`;
