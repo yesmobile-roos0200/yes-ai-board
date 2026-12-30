@@ -300,7 +300,8 @@
     const value = !calculated ? '확인 필요' : amount ? '추정 ' + won(estimate) : '0원';
     const info = [known ? '지원금 ' + won(amount) : '지원금 미기재',
       amount > 0 ? '산식 미확정' : '', calculated ? (include ? '합계 포함' : '합계 제외') : ''].filter(Boolean);
-    return `<div class="cu-support-note"><span>추가지원금 위약금</span>
+    /* 2026-12-30 종훈: 금액이 커서 눈에 띄게 — 추정액이 있으면 테두리 상자·큰 글씨(합계 포함 여부는 그대로) */
+    return `<div class="cu-support-note${calculated && amount > 0 && estimate > 0 ? ' is-strong' : ''}"><span>추가지원금 위약금</span>
       <span class="cu-support-info">${info.join(' · ')}</span><b>${value}</b></div>`;
   }
   function mountBalance(box, r, today, esc, field, options) {

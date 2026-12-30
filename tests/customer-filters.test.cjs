@@ -250,16 +250,17 @@ test('기존 금액을 바꿀 때 쉼표를 제거해도 전체 선택과 커서
   }
 });
 
-test('추가지원금 위약금은 합계 설정과 무관하게 원금·추정액을 작게 분리해 표시한다',async t=>{
+test('추가지원금 위약금은 합계 설정과 무관하게 원금·추정액을 분리해 표시한다(금액 있으면 강조 상자)',async t=>{
   window.matchMedia=()=>({matches:true,addEventListener(){}});
   t.after(()=>{delete window.matchMedia;});
   const {app,tick,search,edit,box}=fixture();
   box.insertAdjacentHTML=(_,html)=>{box.innerHTML=html+box.innerHTML;};
   app.show('find'); await tick(); search('선약예시');
-  const note=()=>box.innerHTML.match(/<div class="cu-support-note">([\s\S]*?)<\/div>/)?.[1] || '';
+  const note=()=>box.innerHTML.match(/<div class="cu-support-note(?: is-strong)?">([\s\S]*?)<\/div>/)?.[1] || '';
   assert.match(note(),/추가지원금 위약금/);
   assert.match(note(),/지원금 100,000원 · 산식 미확정 · 합계 제외/);
   assert.match(note(),/추정 100,000원/);
+  assert.match(box.innerHTML,/cu-support-note is-strong/);  // 종훈 12-30: 금액이 커서 강조
   assert.match(box.innerHTML,/예상 합계<\/dt><dd>34,597원/);
   edit('include',true);
   assert.match(note(),/합계 포함/);
