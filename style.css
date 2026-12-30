@@ -3854,3 +3854,6 @@ body:not(.is-monthly-view):has(#view-issues:not([hidden])) #tabs.is-pp.has-subro
 @media (max-width:640px){#rc-modes>button b,#reservations #rc-modes>button b{font-size:14px}}
 @media (max-width:430px){#reservations #rc-modes>button{padding:0 6px}#rc-modes>button b,#reservations #rc-modes>button b{font-size:13.5px}}
 @media (max-width:370px){#reservations #rc-modes>button{padding:0 4.5px}#rc-modes>button b,#reservations #rc-modes>button b{font-size:13px}}
+/* 2026-12-30 뮤즈 #666 14:52, 종훈 '둘 다 고쳐': 방문·재연락 묶음 기준(15일 안) 표시 + 15일보다 먼 재연락 배지는 회색 */
+#reservations .list-group small{margin-left:4px;font-size:12px;font-weight:600;color:#8a919e}
+#reservations .rc-direct.far{color:#5f6673;background:#f2f4f7;border-color:#e2e5ea}

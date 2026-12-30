@@ -305,7 +305,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
         ${note?'<span class="rc-preview rc-latest">'+(r.memo?.trim()?'메모 · ':'최근 댓글 · ')+e(note.slice(0,150))+'</span>':''}
         ${r.visit?'<span class="rc-look rc-visit">방문 '+e(visitText(r.visit).slice(5).replace('-','/'))+(upcoming(r)?' · '+e(dleft(r.visit.ymd)):'')+'</span>':''}
         ${r.visit?.conflict?'<span class="rc-date-check">날짜 확인 · 게시글 '+e(date(r.visit.conflict))+'</span>':''}
-        ${due?'<span class="rc-look rc-direct'+(contactDue(r)?' due':'')+'">재연락 '+e(date(due))+' · '+e(dleft(due))+' · 직접 지정</span>':''}
+        ${due?'<span class="rc-look rc-direct'+(contactDue(r)?' due':soonDay(due)?'':' far')+'">재연락 '+e(date(due))+' · '+e(dleft(due))+' · 직접 지정</span>':''}
         ${!due&&r.stage==='판매완료'&&look?'<span class="rc-look">개통 후 확인 '+e(date(look))+'</span>':''}
         ${!due&&auto&&auto<=today()&&(!q&&mode==='오늘 추천'||picks.has(r.key))?'<span class="rc-look">'+(picks.has(r.key)?'추천':'자동 확인')+' · '+e(elapsed(r))+'</span>':''}
         ${check.includes('방문 여부 확인')?'<span class="rc-look">방문 여부 확인</span>':''}
@@ -320,7 +320,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
         items.sort((a,b)=>a.day.localeCompare(b.day));
       }
       if(g===2) preList.filter(i=>!soonDay(i.at)).forEach(i=>items.unshift({day:'',html:preCard(i)}));
-      return items.length?`<h3 class="list-group">${name} <b>${items.length}</b></h3>${items.map(x=>x.html).join('')}`:'';
+      return items.length?`<h3 class="list-group">${name}${g===0?' <small>15일 안</small>':''} <b>${items.length}</b></h3>${items.map(x=>x.html).join('')}`:'';
     }).join(''):list.map(card).join('');
     $('#rc-list').innerHTML=preBox+cards||'<p class="rc-empty">'+(!q&&!stage&&mode==='진행중'?'<b>진행중 0건</b>':'조건에 맞는 기록이 없어요.')+'</p>';
     if(!q && mode==='오늘 추천'&&!list.length) $('#rc-list').innerHTML='<p class="rc-empty">추천한 상담을 모두 확인했어요.</p>';

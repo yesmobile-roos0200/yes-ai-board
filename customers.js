@@ -909,12 +909,12 @@
         if (old) old.remove();
         const box = document.createElement('div');
         box.className = 'cu-inline';
-        box.innerHTML = body;
+        box.innerHTML = `<div class="cu-inline-head"><b>${esc(r.고객명)} 상세</b><button type="button" class="ln-btn" data-cu-fold>접기</button></div>${body}`;
         into.appendChild(box);
         mountBalance(box.querySelector('.cu-calc'), r, opts.today ? opts.today() : ymd(new Date()), esc, field, {...filters});
         const btn = into.querySelector('.cu-record-actions [data-cu-open]');
         if (btn) { btn.removeAttribute('data-cu-open'); btn.setAttribute('data-cu-fold', ''); btn.textContent = '접기'; }
-        const top = box.offsetTop - 12;
+        const top = box.offsetTop;
         if (into.scrollTo) into.scrollTo({ top, behavior: 'smooth' }); else into.scrollTop = top;
         return;
       }
@@ -1241,7 +1241,8 @@
       if (fold) {
         const rec = fold.closest('#cu-record'), box = rec && rec.querySelector('.cu-inline');
         if (box) box.remove();
-        fold.removeAttribute('data-cu-fold'); fold.setAttribute('data-cu-open', selectedId); fold.textContent = fold.dataset.label || '상세 보기';
+        const main = rec ? rec.querySelector('.cu-record-actions [data-cu-fold]') : fold;
+        if (main) { main.removeAttribute('data-cu-fold'); main.setAttribute('data-cu-open', selectedId); main.textContent = main.dataset.label || '상세 보기'; }
         if (rec) rec.scrollTo ? rec.scrollTo({ top: 0, behavior: 'smooth' }) : (rec.scrollTop = 0);
         return;
       }
