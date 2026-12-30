@@ -74,9 +74,9 @@ test('월정액 빠진 선택약정은 요금제 이름으로 채움(ZEM플랜 �
   // 선택약정 반환금 29,565(제로노트 원본 화면과 같음). 유통망 위약금 319,000은 매장이 못 받는 돈이라 합계에서 뺌(종훈 12-30)
   assert.match(box.innerHTML,/29,565원/); assert.doesNotMatch(box.innerHTML,/348,565원/);
 });
-test('같은 이름·번호로 새로 개통하면 예전 기록에 재개통 표시',async()=>{
+test('같은 이름·번호로 새로 개통하면 예전 기록에 지난 개통 표시(종훈 A안)',async()=>{
   const {count,box}=await setup();
   assert.equal(count('가나다'),2);
-  assert.equal((box.innerHTML.match(/재개통 · 26-11-01/g)||[]).length,1);
-  assert.equal(count('제트손님'),1); assert.doesNotMatch(box.innerHTML,/재개통/);
+  assert.equal((box.innerHTML.match(/2026-11-01에 새로 개통한 기록이 있어요">지난 개통</g)||[]).length,1);
+  assert.equal(count('제트손님'),1); assert.doesNotMatch(box.innerHTML,/지난 개통/);
 });

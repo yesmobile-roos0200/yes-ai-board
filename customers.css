@@ -497,3 +497,13 @@ body.cu-lock{overflow:hidden}
 }
 /* 2026-12-30 종훈 '목록 조금 더 늘려': PC 목록:상세 35:65 → 44:56. 좁은 PC(901~1020)는 40:60 */
 @media(min-width:901px) and (max-width:1020px){.cu-split{grid-template-columns:40% minmax(0,1fr)}}
+
+/* 2026-12-30 종훈 A안 '지난 개통': 예전 기록은 빗금·흐리게 + 테두리 꼬리표, 상세 맨 위 어두운 안내 줄, 금액 취소선 */
+.cu-re{background:#fff;border:1px solid #c3cad6;color:#6b7385;font-weight:600}
+.cu-pick.is-old,.cu-find tr.is-old{background:repeating-linear-gradient(135deg,#f6f7fa 0 8px,#eef0f4 8px 16px)}
+.cu-pick.is-old .cu-pick-line,.cu-pick.is-old b,.cu-find tr.is-old td{color:#9aa1ae}
+.cu-pick.is-old[aria-pressed="true"]{box-shadow:inset 3px 0 0 #9aa1ae}
+.cu-old-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:10px 14px;border-radius:10px;background:#3d4352;color:#fff;font-size:var(--t1)}
+.cu-old-bar .cu-link{flex:none;min-height:32px;padding:0 2px;border:0;background:none;color:#fff;font-weight:700;text-decoration:underline;cursor:pointer}
+.cu-cost.is-old dd{text-decoration:line-through;color:#9aa1ae}
+@media(max-width:600px){.cu-old-bar{flex-wrap:wrap;gap:4px}}

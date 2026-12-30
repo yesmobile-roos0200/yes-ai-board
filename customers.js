@@ -692,11 +692,13 @@
         list.sort((a, b) => a.개통일 < b.개통일 ? -1 : a.개통일 > b.개통일 ? 1 : 0);
         list.forEach((r, i) => {
           const next = list.slice(i + 1).find((x) => x.개통일 > r.개통일);
-          if (next) r.재개통 = next.개통일;
+          if (next) { r.재개통 = next.개통일; r.새개통 = next.id; }
         });
       }
     }
-    const reTag = (r) => r.재개통 ? `<span class="cu-re" title="같은 이름·번호로 ${esc(r.재개통)}에 새로 개통한 기록이 있어요">재개통 · ${esc(r.재개통.slice(2))}</span>` : '';
+    /* 2026-12-30 종훈 A안: '재개통' → '지난 개통'. 목록은 빗금·흐리게 + 테두리 꼬리표, 상세 맨 위에 어두운 안내 줄 + 새 개통 보기 */
+    const reTag = (r) => r.재개통 ? `<span class="cu-re" title="같은 이름·번호로 ${esc(r.재개통)}에 새로 개통한 기록이 있어요">지난 개통</span>` : '';
+    const oldBar = (r) => r.재개통 ? `<p class="cu-old-bar"><span>지난 개통 · 지금 쓰는 회선 아님 (${esc(r.재개통.slice(2))} 새로 개통)</span>${r.새개통?`<button type="button" class="cu-link" data-cu-open="${esc(r.새개통)}">새 개통 보기 <span aria-hidden="true">›</span></button>`:''}</p>` : '';
     function statusTag(r) {
       return (r.상태 === '정상' ? '' :
         `<span class="cu-st is-${r.상태 === '취소' ? 'cancel' : 'back'}">${esc(r.상태)}</span>`) + reTag(r);
@@ -745,7 +747,7 @@
         return `<details class="cu-history cu-private"${open?' open':''}><summary>${label} · ${rows.length}건</summary>
           <ul class="cu-others">${rows.map(o=>`<li><button type="button" class="cu-link" data-cu-open="${esc(o.id)}">
             <b>${esc(o.개통일)} · ${esc(o.통신사)} ${esc(o.모델명)}</b>
-            <span class="cu-sub">${who ? esc(o.고객명)+' · '+esc(o.연락처 || '번호 없음') : esc(o.구분)}${o.재개통?' · 이전 개통':''}</span>
+            <span class="cu-sub">${who ? esc(o.고객명)+' · '+esc(o.연락처 || '번호 없음') : esc(o.구분)}${o.재개통?' · 지난 개통':''}</span>
           </button></li>`).join('')}</ul></details>`;
       };
       // 2026-12-30 종훈: 묶는 기준은 번호. 같은 번호 이력은 이름이 달라도 처음부터 펼친다(이름만 같은 건 접어 둠)
@@ -756,7 +758,7 @@
       const pair = (key, value) => `<div><dt>${key}</dt><dd>${esc(value || '—')}</dd></div>`;
       const used = r.개통일 ? r.개통일 + (usedLabel(r.개통일, filters.date) ? ' · ' + usedLabel(r.개통일, filters.date) : '') : '';
       const wc = wiredCalc(r, filters.date);
-      return `${profile(r)}
+      return `${oldBar(r)}${profile(r)}
       <dl class="cu-facts">
         ${pair('개통일',used)}${pair('가입유형','유선 · '+r.가입유형)}
         ${pair('상품',r.모델명)}${pair('통신사',r.통신사)}
@@ -780,7 +782,7 @@
         r.할부개월 + '개월' + (a ? ' · 잔여 ' + a.remaining + '회' : '');
       const pair = (key, value) => `<div><dt>${key}</dt><dd>${esc(value || '—')}</dd></div>`;
       const penalty = r.할인유형 === '선택약정' ? '선택약정 반환금' : '공시지원금 위약금';
-      return `${profile(r)}
+      return `${oldBar(r)}${profile(r)}
       <dl class="cu-facts">
         ${pair('개통일',r.개통일 ? r.개통일 + (usedLabel(r.개통일, filters.date) ? ' · ' + usedLabel(r.개통일, filters.date) : '') : '')}${pair('약정 만료',expiry)}
         ${pair('요금제',r.요금제)}${r.월정액확인?'<div><dt>월정액</dt><dd><span class="cu-warn-tag">확인 필요</span></dd></div>':pair('월정액',feeText(r))}
@@ -991,7 +993,7 @@
       sheet.setAttribute('aria-label', r.고객명 + ' 상세');
       const body = `${r.구분 === '유선' ? sec('지원 금액', [['고객 지원', won((r.sale || {}).고객지원), 'is-sum', true], ['현금지원', won((r.sale || {}).현금지원), '', true], ['위약금 대납', r.위약금수납 ? won(r.위약금수납) : '따로 기록 없음', '', true]]) : ''}
         ${!into && r.구분==='무선' ? `<div class="cu-plan">${esc(r.요금제)}${r.월정액확인 ? ' · 월정액 확인 필요' : r.월정액 ? ' · '+feeText(r) : ''}</div>` : ''}
-        ${r.재개통?`<p class="cu-re-note">이전 개통 기록 · ${esc(r.재개통)} 재개통</p>`:''}
+        ${into ? '' : oldBar(r)}
         <section class="cu-calc"></section>
         ${into ? '' : notes(r)+related(r)}
         ${r.구분 === '유선' ? wiredSections(r, sec, grid) : `${sec('개통·요금', [['개통모델', r.개통모델 && r.개통모델 !== r.모델명 ? `${r.모델명} (${r.개통모델})` : r.모델명], ['가입유형', r.가입유형], ['요금제', r.요금제], ['월정액', feeText(r), r.월정액확인 ? 'is-warn' : ''], ['변경요금제', r.변경요금제], ['결합유형', r.결합유형], ['휴대폰보험', r.휴대폰보험], ['부가서비스', r.부가서비스], ['복지할인', r.복지할인], ['청구할인카드', r.청구할인카드]])}

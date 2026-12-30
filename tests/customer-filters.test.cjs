@@ -236,7 +236,7 @@ test('이전 개통 건은 만료 임박 배지를 표시하지 않는다',async
   d.customers=[customer({id:1,고객명:'사례',phone:'00000001',개통일:'2025-01-12'}),customer({id:2,고객명:'사례',phone:'00000001'})];
   const {app,tick,search,box}=fixture(async()=>d);
   app.show('find'); await tick(); search('사례');
-  assert.match(box.innerHTML,/이전 개통|재개통/);
+  assert.match(box.innerHTML,/지난 개통/);
   assert.doesNotMatch(box.innerHTML,/class="cu-dd"/);
 });
 
