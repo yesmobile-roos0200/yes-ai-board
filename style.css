@@ -3849,3 +3849,8 @@ body:not(.is-monthly-view):has(#view-issues:not([hidden])) #tabs.is-pp.has-subro
 #rc-modes>button,#reservations #rc-modes>button{height:48px;padding:0 18px}
 #rc-modes>button b{font-size:13.5px;color:#4a5160}
 @media (max-width:640px){#rc-modes>button,#reservations #rc-modes>button{height:46px;padding:0 12px}#rc-modes>button b{font-size:12.5px}}
+/* 2026-12-30 뮤즈 #666, 종훈 '키워': 고객예약 상태 탭 건수 숫자를 탭 글자와 같은 크기로. 폰은 한 줄 유지하게 좌우 여백만 줄임 */
+#rc-modes>button b,#reservations #rc-modes>button b{font-size:15px;color:#3f4654}
+@media (max-width:640px){#rc-modes>button b,#reservations #rc-modes>button b{font-size:14px}}
+@media (max-width:430px){#reservations #rc-modes>button{padding:0 6px}#rc-modes>button b,#reservations #rc-modes>button b{font-size:13.5px}}
+@media (max-width:370px){#reservations #rc-modes>button{padding:0 4.5px}#rc-modes>button b,#reservations #rc-modes>button b{font-size:13px}}
