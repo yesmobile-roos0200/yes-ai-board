@@ -118,7 +118,11 @@ test('판매자 기본 이종훈 · 전체/명국/미지정 전환 · 월 이동
 
 test('입금 미입력과 0원, 범위 격리, 초과·부족 상쇄, 잘못된 입력, 판매자별 정산 거르개',async()=>{
   const {host,tick,show,fill,read,total,select,month}=fixture();
-  await show(); fill(0,'gr','');
+  await show();
+  /* 2026-12-30 원본 거래처별정산처럼 판매자 기본은 전체, 거래처 이름순 */
+  assert.match(host.innerHTML,/data-cu-sel="settleSeller"/); assert.match(host.innerHTML,/value="전체" selected/);
+  assert.equal(host.innerHTML.match(/data-ledger=/g).length,4);
+  select('settleSeller','이종훈'); await show(); fill(0,'gr','');
   assert.equal(total('delta'),'—');
   const expected=i=>Number(read(i,'expected').replaceAll(',',''));
   const a=expected(0),b=expected(1);
@@ -130,18 +134,34 @@ test('입금 미입력과 0원, 범위 격리, 초과·부족 상쇄, 잘못된 
   assert.equal(total('delta'),'0');
   assert.match(host.querySelector('.cu-recon').innerHTML,/1건 \/ 1건/);
   fill(1,'received','-1'); assert.equal(read(1,'delta'),'숫자 확인'); assert.equal(total('delta'),'—');
-  select('seller','전체'); await show(); assert.doesNotMatch(host.innerHTML,/value="10,000"/);
-  select('seller','이종훈'); await show(); assert.match(host.innerHTML,/value="10,000"/);
+  select('settleSeller','전체'); await show(); assert.doesNotMatch(host.innerHTML,/value="10,000"/);
+  select('settleSeller','이종훈'); await show(); assert.match(host.innerHTML,/value="10,000"/);
   month('-1'); await show(); assert.doesNotMatch(host.innerHTML,/value="10,000"/);
   month('1'); await show(); assert.match(host.innerHTML,/value="10,000"/);
-  select('seller','명국'); await show(); assert.equal(host.innerHTML.match(/data-ledger=/g).length,1); assert.match(host.innerHTML,/PSM\(명국\)/); assert.match(host.innerHTML,/힌트 명국/);
-  select('seller','정재완'); await show(); assert.match(host.innerHTML,/\(재완\)MNS/); assert.match(host.innerHTML,/120,000/);
-  select('seller','미지정'); await show(); assert.match(host.innerHTML,/정산 기록이 없어요/);
+  select('settleSeller','명국'); await show(); assert.equal(host.innerHTML.match(/data-ledger=/g).length,1); assert.match(host.innerHTML,/PSM\(명국\)/); assert.match(host.innerHTML,/힌트 명국/);
+  select('settleSeller','정재완'); await show(); assert.match(host.innerHTML,/\(재완\)MNS/); assert.match(host.innerHTML,/120,000/);
+  select('settleSeller','미지정'); await show(); assert.match(host.innerHTML,/정산 기록이 없어요/);
+});
+
+test('거래처별정산: 총선납은 항목 합(유선의 항목 없는 총선납금액은 빼지 않음) · 반영 표시만 더함 · 유선/무선 따로 묶음',async()=>{
+  const d=dataset();
+  d.sales.push(sale({'NO':990,'상품':'유선','모델명':'프리미엄 안심 1기가 +','통신사':'LG U+','거래처':'GS컴퍼니','개통일':'2026-12-09'}));
+  d.settle.push(settle({'NO':990,'거래처':'GS컴퍼니','통신사':'LG U+','개통일':'2026-12-09','개통모델':'프리미엄 안심 1기가 +','리베이트SUM':1260000,'총선납금액':670000,'정산금액':1260000}));
+  d.settle.push(settle({'NO':991,'거래처':'GS컴퍼니','통신사':'LG U+','개통일':'2026-12-12','개통모델':'SM-S947N2-NP +','리베이트SUM':620000,'추가공시지원':400000,'위약금수납':50000,'할부수납':30000,'할부수납_정산반영':'반영','총선납금액':430000,'정산금액':620000}));
+  const {host,show,read,fill}=fixture(async()=>d);
+  await show(); fill(0,'gr','');
+  const rowsHtml=host.innerHTML.split('<tr data-ledger=').slice(1);
+  const gs=rowsHtml.filter(h=>h.includes('GS컴퍼니'));
+  assert.equal(gs.length,2);
+  assert.match(gs[0],/LG U\+ \[유선\] 1건/); assert.match(gs[1],/LG U\+ \[무선\] 2건/);
+  assert.equal(read(1,'expected'),'1,260,000');
+  /* 무선 2건: (300,000 − 50,000 − 8,000) + (620,000 − 400,000 − 할부수납 반영 30,000) · 위약금 미반영은 빼지 않음 */
+  assert.equal(read(2,'expected'),'432,000');
 });
 
 test('예정대로 버튼은 월 GR까지 반영한 입금 예정액을 넣고 일치로 표시',async()=>{
-  const {host,show,fill,read}=fixture();
-  await show(); fill(0,'gr','-10,000');
+  const {host,show,fill,read,select}=fixture();
+  await show(); select('settleSeller','이종훈'); await show(); fill(0,'gr','-10,000');
   const line={dataset:{ledger:host.innerHTML.match(/<tr data-ledger="([^"]+)"/)[1].replaceAll('&quot;','"')},querySelector:()=>({})};
   host.dispatch('click',{closest:s=>s==='[data-fill]'?{}:s==='[data-ledger]'?line:null});
   assert.equal(read(0,'delta'),'일치');
