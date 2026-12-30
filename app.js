@@ -1481,8 +1481,8 @@
        윗줄 `자료실 · 회선 · 고객예약 · 후속관리 · 월간` / 아랫줄 `업무 · 뉴스 · 일일보고 · 블로그 · 리포트`. */
   const PP_GRID = [
     { key: 'archive', label: '자료실', icon: 'archive' },
-    /* 2026-12-29 종훈 님: 회선은 홈 탭 줄(전체·방문·최근·결정 옆)로 옮기고, 비는 자리에 `고객관리`(제로노트 백업 조회 — 지금은 테스트 모드) */
-    { key: 'customers', label: '고객관리', icon: 'idcard', test: true },
+    /* 2026-12-29 종훈 님: 회선은 홈 탭 줄(전체·방문·최근·결정 옆)로 옮기고, 비는 자리에 `고객관리`(제로노트 실자료 조회 — 12-30 실자료 전환) */
+    { key: 'customers', label: '고객관리', icon: 'idcard' },
     { key: '고객예약', label: '고객예약', icon: 'user' },
     { key: 'issues', label: '후속관리', icon: 'calendar' },
     { key: 'monthly', label: '월간', icon: 'chart' },
@@ -3606,13 +3606,34 @@
     return error.message || String(error);
   }
 
-  /* ---------- 고객관리 (#/customers) — 2026-12-29 #634 테스트 모드 ----------
-     화면·계산은 customers.js 가 맡는다. DB·드라이브 연결 없음(가짜 샘플만). */
+  /* ---------- 고객관리 (#/customers) — 2026-12-30 제로노트 실자료 ----------
+     화면·계산은 customers.js 가 맡는다. 실자료는 Supabase xeronote_* 표에서 읽는다.
+     표마다 RLS 로 종훈 계정(auth.uid)만 SELECT 할 수 있고, 공개 게시판 표(ai_board_*)·board-api 와는 분리돼 있다. */
   var cust = null;
+  async function fetchXeronote(name) {
+    const out = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await db.from(name).select('*').order('id', { ascending: true }).range(from, from + 999);
+      if (error) throw error;
+      out.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
+    return out;
+  }
+  async function loadXeronoteData() {
+    const [customers, sales, settle, vendors] = await Promise.all([
+      fetchXeronote('xeronote_customers'),
+      fetchXeronote('xeronote_sales_profit'),
+      fetchXeronote('xeronote_settlement_list'),
+      fetchXeronote('xeronote_vendors')
+    ]);
+    return { customers, sales, settle, vendors };
+  }
   function loadCustomers(tab) {
     showView('customers');
     if (!cust && window.createCustomers) {
-      cust = window.createCustomers({ host: $('#cust-body'), row: $('#nav-cust-row'), esc, today: todayKstYmd });
+      cust = window.createCustomers({ host: $('#cust-body'), row: $('#nav-cust-row'), esc, today: todayKstYmd,
+        load: (DEMO || !db) ? null : loadXeronoteData });
     }
     if (cust) cust.show(tab || '');
     else $('#cust-body').innerHTML = '<p class="cu-empty">고객관리 화면을 불러오지 못했어요. 새로고침해 주세요.</p>';
@@ -6693,7 +6714,7 @@
       return;
     }
 
-    /* #/customers = 고객관리 (2026-12-29 #634) — 지금은 테스트 모드: customers.js 의 가짜 샘플만 보여 준다 */
+    /* #/customers = 고객관리 (2026-12-30 실자료) — xeronote_* 표에서 제로노트 백업을 읽어 customers.js 가 보여 준다 */
     if (path === '/customers' || path === '/customers/') {
       loadCustomers(params.get('tab'));
       return;

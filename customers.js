@@ -1,180 +1,157 @@
-/* 고객관리 (#/customers) — 2026-12-29 종훈 님 요청 (#634 제로노트 백업·조회)
-   ▶ 지금은 '테스트 모드'다. 화면에 나오는 고객·판매·거래처는 전부 이 파일이 만든 가짜 샘플이고,
-     DB·드라이브·제로노트 어디에도 연결하지 않는다. (실자료 연결은 화면 완성도 80~90% 뒤 2단계)
-   ▶ 가상 고객번호 사용. 실자료 연결 시 백업 앞자리 열을 그대로 표시하며 고유 식별자로 사용하지 않는다.
+/* 고객관리 (#/customers) — 2026-12-29 종훈 님 요청 (#634 제로노트 백업·조회) · 2026-12-30 실자료 전환
+   ▶ 제로노트 2026-12-30 병합 백업(2024-07-01 ~ 2026-12-22)을 Supabase xeronote_* 표에서 읽는다.
+     · xeronote_customers(942) → 고객 조회 · xeronote_sales_profit(985) → 판매수익 · xeronote_settlement_list(988) → 거래처별정산
+     · 표마다 RLS 로 종훈 계정(auth.uid)만 SELECT 할 수 있다. 로그인 세션이 없으면 한 건도 못 읽는다.
+     · 표 이름은 app.js 가 넘기는 opts.load() 안에서만 쓴다.
    ▶ 세 화면: 고객 조회(검색 → 선택 → 상세·자동 계산) · 판매수익(월별) · 거래처별정산(월별 묶음)
-   ▶ 계산은 전부 '참고용'. 통신사별 위약금·반환금 산식은 실제 전산과 다를 수 있다. */
+   ▶ 판매자 구분은 seller_group(이종훈 / 명국 / 정재완 / 미지정)으로 거르고 기본은 이종훈. 원본 seller_raw 는 그대로 보존한다.
+   ▶ 계산은 전부 '참고용'. 통신사별 위약금·반환금 산식은 실제 전산과 다를 수 있다.
+   ▶ 제로노트 01 에 없는 값(약정기간·할부 이율·상태)은 화면에서만 가정한다 — 약정 24개월 · 연 5.9% · 정상. */
 (function () {
   'use strict';
 
-  const BACKUP_DAY = '2026-12-29';   // 샘플 백업 기준일 (실자료 단계에선 적재 기록에서 읽는다)
+  const BACKUP_DAY = '2026-12-30';   // 제로노트 병합 백업 기준일
+  const BACKUP_FROM = '2024-07-01';  // 백업 첫 개통일
+  const SELLERS = ['전체', '이종훈', '명국', '정재완', '미지정'];
+  const DEFAULT_SELLER = '이종훈';
+  const ASSUMED_MONTHS = 24;         // 01 고객관리에 약정기간 컬럼이 없다 → 24개월로 가정(상세에서 바꿀 수 있음)
+  const ASSUMED_RATE = 5.9;          // 01 에 할부 이율이 없다 → 연 5.9%로 가정(상세에서 바꿀 수 있음)
 
-  /* ---------- 가짜 샘플 데이터 (고정 시드 — 새로고침해도 같은 값) ---------- */
-  function rng(seed) {
-    let s = seed >>> 0;
-    return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-  }
-  const R = rng(20261229);
-  const pick = (a) => a[Math.floor(R() * a.length)];
-  const between = (lo, hi) => lo + Math.floor(R() * (hi - lo + 1));
-  const round100 = (n) => Math.round(n / 100) * 100;
-
-  const SURNAMES = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오', '서', '신', '권'];
-  /* 샘플 거래처 — 실제 거래처 이름은 안 쓴다. vat: 10 = 정산입금액 기준 VAT 10%, 133 = 소득세 13.3% */
-  const VENDORS = [
-    { name: '샘플거래처A', telco: 'SKT', vat: 10 },
-    { name: '샘플거래처B', telco: 'KT', vat: 133 },
-    { name: '샘플거래처C', telco: 'LG U+', vat: 10 },
-    { name: '샘플거래처D', telco: 'LG U+', vat: 133 },
-    { name: '샘플알뜰E', telco: 'KT M mobile', vat: 10 },
-    { name: '샘플알뜰F', telco: 'U+유모바일', vat: 10 }
-  ];
-  const MODELS = [
-    { code: 'SM-S931N', name: '갤럭시 S25', price: 1155000 },
-    { code: 'SM-S938N', name: '갤럭시 S25 울트라', price: 1698400 },
-    { code: 'SM-A366N', name: '갤럭시 A36', price: 499400 },
-    { code: 'SM-A166N', name: '갤럭시 버디4', price: 319000 },
-    { code: 'SM-F966N', name: '갤럭시 Z 폴드7', price: 2379300 },
-    { code: 'AIP16-128', name: '아이폰 16', price: 1250000 },
-    { code: '비구매', name: '유심만', price: 0 }
-  ];
-  const PLANS = {
-    'SKT': ['5GX 프라임', '5GX 레귤러', '라이트 39', '베이직플러스'],
-    'KT': ['초이스 베이직', '5G 심플 110GB', '요고 30', '베이직 30GB'],
-    'LG U+': ['5G 프리미어 에센셜', '5G 스탠다드', '5G 라이트+'],
-    'KT M mobile': ['M 알뜰 안심', 'M 데이터 선택 7GB'],
-    'U+유모바일': ['LTE USIM 7GB', 'LTE 다이렉트 15GB']
-  };
-  const FEES = { '5GX 프라임': 89000, '5GX 레귤러': 69000, '라이트 39': 39000, '베이직플러스': 33000, '초이스 베이직': 90000, '5G 심플 110GB': 69000, '요고 30': 30000, '베이직 30GB': 49000, '5G 프리미어 에센셜': 85000, '5G 스탠다드': 75000, '5G 라이트+': 55000, 'M 알뜰 안심': 5900, 'M 데이터 선택 7GB': 16500, 'LTE USIM 7GB': 11000, 'LTE 다이렉트 15GB': 22000 };
-
+  const num0 = (v) => (v == null || v === '' ? 0 : Number(v) || 0);
+  const str0 = (v) => (v == null ? '' : String(v));
   function ymd(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
-  function addMonths(s, n) {
-    const [y, m, d] = s.split('-').map(Number);
-    const t = new Date(y, m - 1 + n, d);
-    return ymd(t);
-  }
-  function dayDiff(a, b) { return Math.round((Date.parse(b + 'T00:00:00') - Date.parse(a + 'T00:00:00')) / 86400000); }
 
-  function makeSample() {
-    const rows = [];
-    let n = 0;
-    const one = (over = {}) => {
-      n += 1;
-      const vendor = over.vendor || (R() < 0.8 ? pick(VENDORS.slice(0, 4)) : pick(VENDORS.slice(4)));
-      const telco = vendor.telco;
-      const mvno = /mobile|유모바일/.test(telco);
-      const model = over.model || (mvno ? MODELS[6] : pick(MODELS.slice(0, 6)));
-      const plan = pick(PLANS[telco]);
-      const disc = mvno || model.code === '비구매' ? '선택약정' : pick(['공시지원금', '선택약정', '공시지원금']);
-      const gongsi = disc === '공시지원금' ? round100(model.price * (0.15 + R() * 0.25)) : 0;
-      const installBase = model.price ? Math.max(0, model.price - gongsi - round100(R() * 200000)) : 0;
-      const base = mvno ? between(5, 20) * 10000 : between(15, 75) * 10000;
-      const extra = R() < 0.4 ? between(1, 6) * 10000 : 0;
-      const cash = R() < 0.35 ? between(3, 30) * 10000 : 0;
-      const activation = over.activation || '2026-12-' + String(between(1, 27)).padStart(2, '0');
-      const sur = over.surname || pick(SURNAMES);
-      const name = over.name || `${sur}샘플${String(n).padStart(2, '0')}`;
-      const sampleNo = [between(0,99),between(0,99),between(0,99)].map(v => String(v).padStart(2, "0")).join("");
-      rows.push(Object.assign({
-        id: 'S' + String(n).padStart(3, '0'),
-        구분: over.구분 || '무선',
-        고객명: name,
-        연락처: over.연락처 || `010-0000-${String(1000 + n * 37).slice(-4)}`,
-        '고객번호': n===1 ? '001234' : sampleNo,
-        개통일: activation,
-        통신사: telco,
-        상품구분: 'CONSULT',
-        가입유형: pick(['번호이동', '기기변경', '번호이동', '신규']),
-        개통모델: model.code,
-        모델명: model.name,
-        출고가: model.price,
-        공시지원금: gongsi,
-        할인유형: disc,
-        할부원금: installBase,
-        약정기간: 24,
-        할부개월: installBase ? [24, 30, 36, 24][n % 4] : 0,
-        할부연율: 5.9,
-        요금제: plan,
-        월정액: FEES[plan] || 0,
-        월약정할인: disc === '선택약정' ? Math.round((FEES[plan] || 0) * 0.25) : 0,
-        변경요금제: R() < 0.3 ? pick(PLANS[telco]) : '',
-        변경등록일: '',
-        복지할인: R() < 0.1 ? '기초연금' : '',
-        선할인카드: '',
-        청구할인카드: R() < 0.15 ? '샘플제휴카드' : '',
-        결합유형: R() < 0.3 ? '가족결합' : '',
-        휴대폰보험: !mvno && R() < 0.4 ? '파손보험' : '',
-        부가서비스: R() < 0.3 ? '컬러링' : '',
-        거래처: vendor.name,
-        판매자: over.판매자 || '본인',
-        일련번호: '',
-        기본리베이트: base,
-        추가정책: extra,
-        중고폰회수: R() < 0.15 ? 50000 : 0,
-        차감정책: R() < 0.3 ? -between(1, 5) * 10000 : 0,
-        번호이동수수료: R() < 0.2 ? 8000 : 0,
-        기타추가: 0,
-        가입비지원: 0,
-        usim지원: R() < 0.5 ? 8800 : 0,
-        위약금수납: R() < 0.1 ? between(5, 20) * 10000 : 0,
-        추가공시지원: gongsi ? Math.round(gongsi * 0.15 / 100) * 100 : 0,
-        할부수납: 0,
-        단말할부지원: R() < 0.2 ? between(5, 30) * 10000 : 0,
-        고객에게받은돈: R() < 0.1 ? between(1, 10) * 10000 : 0,
-        현금지원: cash,
-        현금지원약속일: cash ? activation : '',
-        현금지원계좌: '',
-        상담메모: '샘플 상담메모',
-        판매메모: '',
-        상태: over.상태 || '정상'
-      }, over.fields || {}));
+  /* ---------- 제로노트 실자료 → 화면 모양 ----------
+     표 컬럼(2026-12-30 병합 백업 그대로)을 화면이 쓰는 이름으로 옮겨 담는다. 값은 손대지 않는다. */
+  function adaptCustomer(r) {
+    const model = str0(r['개통모델']);
+    const raw = str0(r.seller_raw), group = str0(r.seller_group) || '미지정';
+    return {
+      id: String(r.id),
+      고객명: str0(r['고객명']),
+      연락처: str0(r.phone),
+      고객번호: str0(r.customer_no),
+      개통일: str0(r['개통일']),
+      통신사: str0(r['통신사']),
+      구분: '무선',
+      상품구분: str0(r['상품구분']),
+      가입유형: str0(r['가입유형']),
+      개통모델: model,
+      모델명: model,                       // 01 에 모델명 컬럼이 없어 개통모델(단말 코드·이름)로 보여 준다
+      출고가: num0(r['출고가']),
+      공시지원금: num0(r['공시지원금']),
+      할인유형: str0(r['할인유형']),
+      할부원금: num0(r['할부원금']),
+      할부개월: num0(r['할부개월']),
+      약정기간: ASSUMED_MONTHS,
+      할부연율: ASSUMED_RATE,
+      요금제: str0(r['요금제']),
+      월정액: num0(r['월정액']),
+      월약정할인: num0(r['월약정할인']),
+      변경요금제: str0(r['변경요금제']),
+      변경등록일: str0(r['변경등록일']),
+      복지할인: str0(r['복지할인']),
+      선할인카드: str0(r['선할인카드']),
+      청구할인카드: str0(r['청구할인카드']),
+      결합유형: str0(r['결합유형']),
+      휴대폰보험: str0(r['휴대폰보험']),
+      부가서비스: str0(r['부가서비스']),
+      거래처: str0(r['거래처']),
+      판매자: raw ? (group !== raw ? `${raw} (${group})` : raw) : '미지정',
+      seller_raw: raw,
+      seller_group: group,
+      일련번호: str0(r['일련번호']),
+      기본리베이트: num0(r['기본리베이트']),
+      추가정책: num0(r['추가정책']),
+      중고폰회수: num0(r['중고폰회수']),
+      차감정책: num0(r['차감정책']),
+      번호이동수수료: num0(r['번호이동수수료']),
+      기타추가: num0(r['기타추가']),
+      가입비지원: num0(r['가입비지원']),
+      usim지원: num0(r['usim지원']),
+      위약금수납: num0(r['위약금수납']),
+      추가공시지원: num0(r['추가공시지원']),
+      할부수납: num0(r['할부수납']),
+      단말할부지원: num0(r['단말할부지원']),
+      고객에게받은돈: num0(r['고객에게받은돈']),
+      현금지원: num0(r['현금지원']),
+      현금지원약속일: str0(r['현금지원약속일']),
+      현금지원계좌: str0(r['현금지원계좌']),
+      상담메모: str0(r['상담메모']),
+      판매메모: str0(r['판매메모']),
+      상태: '정상',
+      선납금: 0
     };
-    for (let i = 0; i < 16; i++) one();                                  // 이번 달(12월) 개통
-    for (let i = 0; i < 8; i++) one({ activation: '2026-11-' + String(between(1, 30)).padStart(2, '0') });
-    for (let i = 0; i < 8; i++) one({ activation: addMonths('2026-01-15', -between(1, 18)) });
-    /* 검증용 케이스 (예스분석 C#1039 5번) */
-    one({ name: '박샘플동명', 연락처: '010-0000-7001', activation: '2026-12-05' });          // 동명이인 ①
-    one({ name: '박샘플동명', 연락처: '010-0000-7002', activation: '2025-03-10' });          // 동명이인 ②
-    one({ name: '최샘플다회선', 연락처: '010-0000-7100', activation: '2026-12-11' });        // 다회선 ①
-    one({ name: '최샘플다회선', 연락처: '010-0000-7100', activation: '2024-09-02' });        // 다회선 ② (같은 번호, 예전 회선)
-    one({ name: '정샘플유선', 구분: '유선', vendor: VENDORS[1], activation: '2026-12-08', model: MODELS[6], fields: { 요금제: '인터넷 500M + TV', 월정액: 38500, 통신사: 'KT', 개통모델: '인터넷', 모델명: '인터넷+TV' } });
-    one({ name: '한샘플취소', activation: '2026-12-14', 상태: '취소' });
-    one({ name: '오샘플환수', activation: '2026-11-20', 상태: '환수' });
-    one({ name: '서샘플타판매', activation: '2026-12-09', 판매자: '타판매자' });
-    one({ name: '강샘플만료', activation: addMonths(BACKUP_DAY, -23) });                    // 약정 만료 임박(약 D-30)
-    one({ name: '윤샘플알뜰', vendor: VENDORS[4], activation: '2026-12-18' });
-    one({ name: '정샘플번호없음', activation: '2026-12-20', fields: { 고객번호: '' } });          // 고객번호 빈값 (#637)
-    // Test cases only. No real customer details.
-    Object.assign(rows[0], {고객명:'지원금예시',통신사:'SKT',거래처:VENDORS[0].name,개통일:'2026-12-27',
-      개통모델:MODELS[0].code,모델명:MODELS[0].name,출고가:MODELS[0].price,할인유형:'공시지원금',
-      공시지원금:550000,추가공시지원:0,할부원금:400000,할부개월:36,월약정할인:0,요금제:'5GX 프라임',월정액:89000});
-    Object.assign(rows[1], {고객명:'선약예시',통신사:'KT',거래처:VENDORS[1].name,개통일:'2026-12-26',
-      개통모델:MODELS[1].code,모델명:MODELS[1].name,출고가:MODELS[1].price,할인유형:'선택약정',
-      공시지원금:0,추가공시지원:50000,할부원금:0,할부개월:0,월약정할인:0,요금제:'초이스 베이직',월정액:90000});
-    // 가상 선납금은 고객지원과 별도. 기본 예시로 월 경계와 약정기간 누락도 점검.
-    rows.forEach((r,i)=>{ r.선납금 = r.출고가 ? [120000,0,50000,80000][i%4] : 0; });
-    Object.assign(rows[1],{개통일:'2026-11-21',월정액:110000,요금제:'선약 110 예시',추가공시지원:100000});
-    Object.assign(rows[2],{고객명:'기간확인예시',약정기간:0,통신사:'KT',거래처:VENDORS[1].name,할인유형:'선택약정',
-      공시지원금:0,추가공시지원:0,월정액:33000,요금제:'베이직 30GB',월약정할인:0});
-    return rows;
+  }
+  function adaptSale(r) {
+    const raw = str0(r.seller_raw), group = str0(r.seller_group) || '미지정';
+    return {
+      id: 's' + r['NO'],
+      NO: num0(r['NO']),
+      개통일: str0(r['개통일']),
+      고객명: str0(r['고객명']),
+      연락처: str0(r.phone),
+      customer_no: str0(r.customer_no),
+      상품: str0(r['상품']),
+      통신사: str0(r['통신사']),
+      거래처: str0(r['거래처']),
+      모델명: str0(r['모델명']),
+      가입유형: str0(r['가입유형']),
+      할인유형: str0(r['할인유형']),
+      신품여부: str0(r['신품여부']),
+      상태: str0(r['상태']) || '정상',
+      총수익: num0(r['총수익']), 리베이트SUM: num0(r['리베이트SUM']),
+      고객지원: num0(r['고객지원']), VAT: num0(r['VAT']), 순이익: num0(r['순이익']),
+      기본리베이트: num0(r['기본리베이트']), 추가정책: num0(r['추가정책']), 차감정책: num0(r['차감정책']),
+      기타추가: num0(r['기타추가']), 번호이동수수료: num0(r['번호이동수수료']), 중고폰회수: num0(r['중고폰회수']),
+      현금지원: num0(r['현금지원']), 고객에게받은돈: num0(r['고객에게받은돈']),
+      seller_raw: raw, seller_group: group,
+      판매자: raw ? (group !== raw ? `${group}` : raw) : '미지정',
+      상담메모: str0(r['상담메모']), 판매메모: str0(r['판매메모'])
+    };
+  }
+  function adaptSettle(r) {
+    return {
+      id: 't' + r['NO'],
+      NO: num0(r['NO']),
+      거래처: str0(r['거래처']),
+      hint: str0(r.vendor_owner_hint),
+      통신사: str0(r['통신사']),
+      개통일: str0(r['개통일']),
+      고객명: str0(r['고객']),
+      연락처: str0(r.phone),
+      개통모델: str0(r['개통모델']),
+      가입유형: str0(r['가입유형']),
+      리베이트SUM: num0(r['리베이트SUM']),
+      단말할부지원: num0(r['단말할부지원']),
+      번이수수료: num0(r['번이수수료']),
+      정산금액: num0(r['정산금액']),
+      상태: '정상'
+    };
   }
 
-  const DATA = makeSample();
-
+  /* ---------- 실자료 도우미 ---------- */
+  /* 거래처관리(10)의 부가세 산정기준 → 13.3(소득세) / 10(VAT). 고객 상세의 참고 순이익에만 쓴다 */
+  function buildVendorVat(vendors) {
+    const m = new Map();
+    vendors.forEach((v) => {
+      const rate = str0(v['부가세 산정기준']).includes('13.3') ? 133 : 10;
+      m.set(str0(v['거래처']) + '|' + str0(v['통신사']), rate);
+    });
+    return m;
+  }
+  function friendlyError(err) {
+    const code = err && (err.code || err.status);
+    const msg = (err && err.message) || '';
+    if (code === '42501' || code === 401 || code === 403 || /permission denied|JWT|not authorized/i.test(msg))
+      return '종훈 계정 로그인 세션이 없거나 권한이 없어요. 다시 로그인해 주세요.';
+    if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return '서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.';
+    return msg || '알 수 없는 오류';
+  }
   /* ---------- 계산 ---------- */
   const won = (n) => (Number(n) || 0).toLocaleString('ko-KR') + '원';
   const num = (n) => (Number(n) || 0).toLocaleString('ko-KR');
   const digits = (s) => String(s || '').replace(/\D/g, '');
-  const vendorOf = (name) => VENDORS.find((v) => v.name === name) || { vat: 10 };
-
-  function money(r) {
-    const rebate = r.기본리베이트 + r.추가정책 + r.중고폰회수 + r.차감정책 + r.기타추가;
-    const support = r.가입비지원 + r.usim지원 + r.위약금수납 + r.추가공시지원 + r.할부수납 + r.단말할부지원 + r.현금지원 - r.고객에게받은돈;
-    const margin = rebate - support;
-    const v = vendorOf(r.거래처).vat;
-    const vat = Math.max(0, Math.round(v === 133 ? margin * 0.133 : margin / 11));
-    return { rebate, support, margin, vat, net: margin - vat, port: Math.abs(r.번호이동수수료), prepaid: Math.abs(r.선납금) };
-  }
 
   const calc = window.YesCustomerBalance;
   function eligible(r) {
@@ -227,7 +204,7 @@
         </div>
         <label class="cb-check"><input type="checkbox" name="include" ${options.include?'checked':''}> 유통망 반환금도 합계에 포함</label>
         <p>납부 회차와 누적 할인액은 선택한 기준일에만 적용돼요. 기준일이나 계약 조건을 바꾸면 다시 자동으로 계산해요.</p>
-        <button type="button" data-reset>샘플 조건으로 초기화</button>
+        <button type="button" data-reset>처음 조건으로 초기화</button>
       </details>
       <details class="cb-schedule"><summary>월별 잔액 · 위약금 표</summary><div data-schedule></div></details>
       <details><summary>계산 기준 · 주의사항</summary>
@@ -235,7 +212,7 @@
         <p>선택약정은 24개월이면 180일, 12개월이면 90일까지 누적 할인액 전액이에요. 이후 누적액에 잔여일수 ÷ (약정일수 − 해당 기준일수)를 곱해요. 누적 할인액은 초기에 늘 수 있어요.</p>
         <p>선약 월 할인액 기본값은 월정액의 25%예요. ${options.method==='cycle'?'개통일 기준으로 지난 개월 수에 남은 구간의 일수 비율을 더해요. 월말은 해당 월 마지막 날로 보정해요.':'달력 월별로 사용일수를 해당 월 일수로 나눠 합쳐요.'} 실제 할인 누계가 있으면 직접 입력하세요. 요금제 변경, 정지, 유예, 특약은 자동 반영되지 않아요.</p>
         <p>할부는 개통 다음 달 같은 날(없으면 월말)부터 원리금 균등 납부로 가정해요. 무이자는 연 0%를 입력하세요. 잔액은 미래 이자를 뺀 원금이에요. 실제 납부일과 반올림 방식에 따라 다를 수 있어요.</p>
-        <p>일반 무선 해지 기준이며 요금제 변경 차액정산은 제외해요. 최종 금액은 통신사에서 확인하세요.</p>
+        <p>제로노트 고객관리(01)에는 약정기간·할부 이율이 없어 <b>24개월·연 5.9%</b>로 가정했어요. 다르면 '계산 조건 바꿔 보기'에서 바꿔 주세요.</p>\n        <p>일반 무선 해지 기준이며 요금제 변경 차액정산은 제외해요. 최종 금액은 통신사에서 확인하세요.</p>
       </details>`;
     const el = name => box.querySelector(`[name="${name}"]`);
     const out = box.querySelector('[data-output]');
@@ -340,23 +317,74 @@
     const host = opts.host, row = opts.row;
     const esc = opts.esc || ((s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
     let today = opts.today ? opts.today() : ymd(new Date());
-    const st = { tab: 'find', q: '', soon: false, month: BACKUP_DAY.slice(0, 7), mine: false, telco: '', vendor: '', openId: '', more: false };
+    const st = { tab: 'find', q: '', soon: false, month: '', seller: DEFAULT_SELLER, telco: '', vendor: '', openId: '', more: false };
+
+    /* 실자료 상태 — 화면 인스턴스마다 따로 가진다 */
+    const data = { customers: [], sales: [], settle: [], vendors: [] };
+    let vendorVat = new Map();
+    let loadState = 'idle';   // idle · loading · ready · error
+    let loadError = '';
+    const vatRate = (r) => vendorVat.get(str0(r.거래처) + '|' + str0(r.통신사)) ?? 10;
+    function latestMonth() {
+      let m = '';
+      for (const r of data.sales) if (r.개통일 && r.개통일.slice(0, 7) > m) m = r.개통일.slice(0, 7);
+      if (!m) for (const r of data.settle) if (r.개통일 && r.개통일.slice(0, 7) > m) m = r.개통일.slice(0, 7);
+      return m || BACKUP_DAY.slice(0, 7);
+    }
+    function latestOpened() {
+      let d = '';
+      for (const r of data.customers) if (r.개통일 > d) d = r.개통일;
+      return d;
+    }
+    function money(r) {
+      const rebate = r.기본리베이트 + r.추가정책 + r.중고폰회수 + r.차감정책 + r.기타추가;
+      const support = r.가입비지원 + r.usim지원 + r.위약금수납 + r.추가공시지원 + r.할부수납 + r.단말할부지원 + r.현금지원 - r.고객에게받은돈;
+      const margin = rebate - support;
+      const v = vatRate(r);
+      const vat = Math.max(0, Math.round(v === 133 ? margin * 0.133 : margin / 11));
+      return { rebate, support, margin, vat, net: margin - vat, port: Math.abs(r.번호이동수수료), prepaid: Math.abs(r.선납금) };
+    }
 
     const filters = {date:today,metric:'total',limit:'',include:false,method:'cycle'};
     const deposits = new Map(); // 탭 이동 시 유지하고 화면 초기화 시 폐기
     function paintRow() {
+      const ready = loadState === 'ready';
       const tabs = [
-        { k: 'find', l: '고객 조회', n: DATA.length },
-        { k: 'sales', l: '판매수익', n: monthRows().length },
-        { k: 'settle', l: '거래처별정산', n: settleGroups().length }
+        { k: 'find', l: '고객 조회', n: ready ? data.customers.length : '…' },
+        { k: 'sales', l: '판매수익', n: ready ? monthRows().length : '…' },
+        { k: 'settle', l: '거래처별정산', n: ready ? settleGroups().length : '…' }
       ];
       row.innerHTML = `<div class="ln-filters cu-tabs" role="tablist" aria-label="고객관리">${tabs.map((t) =>
-        `<button type="button" class="ln-filter${st.tab === t.k ? ' active' : ''}" data-cu-tab="${t.k}" role="tab" aria-selected="${st.tab === t.k}">${esc(t.l)} <span class="ln-n">${t.n}</span></button>`).join('')}</div>
-        <span class="cu-test" title="가짜 샘플 데이터만 보여 줘요. 실제 고객 자료는 연결 전이에요.">테스트</span>`;
+        `<button type="button" class="ln-filter${st.tab === t.k ? ' active' : ''}" data-cu-tab="${t.k}" role="tab" aria-selected="${st.tab === t.k}">${esc(t.l)} <span class="ln-n">${t.n}</span></button>`).join('')}</div>`;
     }
 
-    function banner() {
-      return `<p class="cu-banner"><b>가짜 샘플 ${DATA.length}건</b>백업 기준 ${esc(BACKUP_DAY)} · 실자료 연결 전</p>`;
+    /* 제로노트 실자료 머리말 — 무엇을 보고 있는지(백업 기준일) 한 줄 */
+    function banner(kind) {
+      const n = kind === 'sales' ? data.sales.length : kind === 'settle' ? data.settle.length : data.customers.length;
+      const label = kind === 'sales' ? '판매수익' : kind === 'settle' ? '판매정산' : '고객';
+      const last = latestOpened();
+      return `<p class="cu-banner"><b>제로노트 실자료 · ${label} ${n}건</b>백업 ${esc(BACKUP_DAY)} · 개통 ${esc(BACKUP_FROM)}${last ? ' ~ ' + esc(last) : ''}</p>`;
+    }
+
+    /* 불러오기 전·실패 화면 (세션이 없거나 RLS 에 막히면 여기서 멈춘다) */
+    function stateHtml() {
+      if (!opts.load) return '<p class="cu-empty">체험 화면에서는 제로노트 실자료를 열 수 없어요. 로그인한 실제 게시판에서 열어 주세요.</p>';
+      if (loadState === 'idle' || loadState === 'loading') return '<p class="cu-empty cu-loading">제로노트 실자료를 불러오는 중…</p>';
+      if (loadState === 'error') return `<p class="cu-empty cu-load-error">제로노트 실자료를 불러오지 못했어요.<br><span class="cu-sub">${esc(loadError)}</span><br><button type="button" class="ln-btn" data-cu-retry>다시 시도</button></p>`;
+      return '';
+    }
+    function ensureLoad() {
+      if (loadState !== 'idle' || !opts.load) return;
+      loadState = 'loading'; loadError = '';
+      Promise.resolve().then(() => opts.load()).then((raw) => {
+        data.customers = ((raw && raw.customers) || []).map(adaptCustomer);
+        data.sales = ((raw && raw.sales) || []).map(adaptSale);
+        data.settle = ((raw && raw.settle) || []).map(adaptSettle);
+        data.vendors = (raw && raw.vendors) || [];
+        vendorVat = buildVendorVat(data.vendors);
+        loadState = 'ready';
+        render();
+      }).catch((err) => { loadState = 'error'; loadError = friendlyError(err); render(); });
     }
 
     /* --- 고객 조회 --- */
@@ -374,7 +402,7 @@
     }
     function findRows() {
       const tokens = st.q.trim().split(/\s+/).filter(Boolean);
-      let list = DATA.slice();
+      let list = data.customers.slice();
       if (tokens.length) {
         const whole = squash(st.q);
         list = list.filter((r) => rowMatches(r, tokens) || (tokens.length > 1 && rowMatches(r, [whole])));
@@ -520,7 +548,7 @@
       if (!box) return;
       paintMore();
       const soonN = host.querySelector('[data-soon-n]');
-      if (soonN) soonN.textContent = String(DATA.filter(isSoon).length);
+      if (soonN) soonN.textContent = String(data.customers.filter(isSoon).length);
       const limit = parseWon(filters.limit);
       if (!calc?.accruedByCycle) {
         box.textContent='계산기를 불러오지 못했어요. 새로고침해 주세요.';
@@ -580,10 +608,10 @@
     }
     function renderDetail(id) {
       today = opts.today ? opts.today() : ymd(new Date());
-      const r = DATA.find((x) => x.id === id);
+      const r = data.customers.find((x) => x.id === id);
       if (!r) return;
       const m = money(r);
-      const others = DATA.filter((x) => x.id !== r.id && (digits(x.연락처) === digits(r.연락처) || x.고객명 === r.고객명));
+      const others = data.customers.filter((x) => x.id !== r.id && (digits(x.연락처) === digits(r.연락처) || x.고객명 === r.고객명));
       /* 빈 칸·0원은 줄을 차지하지 않게 이름만 모아 한 줄로 */
       const blank = (v) => v == null || v === '' || v === 0 || v === '0원' || v === '0개월';
       const grid = (items) => {
@@ -602,7 +630,7 @@
       sheet.innerHTML = `<div class="cu-sheet">
         <div class="cu-sheet-head">
           <div><b class="cu-sheet-name">${esc(r.고객명)}</b>${r.상태 !== '정상' ? `<span class="cu-st is-${r.상태 === '취소' ? 'cancel' : 'back'}">${esc(r.상태)}</span>` : ''}
-            <span class="cu-sub"><span class="cu-test">가짜 샘플</span>${esc(r.통신사)} · ${esc(r.모델명)} · ${esc(r.개통일)} 개통</span></div>
+            <span class="cu-sub">${esc(r.통신사)} · ${esc(r.모델명)} · ${esc(r.개통일)} 개통</span></div>
           <button type="button" class="cu-x" data-cu-close aria-label="닫기"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
         </div>
         <div class="cu-contact">
@@ -656,56 +684,61 @@
       setTimeout(() => { btn.textContent = was; }, 1500);
     }
 
-    /* --- 판매수익 --- */
+    /* --- 판매수익 (xeronote_sales_profit · 02) --- */
     function monthRows() {
-      return DATA.filter((r) => r.개통일.slice(0, 7) === st.month)
-        .filter((r) => !st.mine || r.판매자 === '본인')
+      if (!data.sales.length || !st.month) return [];
+      return data.sales.filter((r) => r.개통일.slice(0, 7) === st.month)
+        .filter((r) => st.seller === '전체' || r.seller_group === st.seller)
         .filter((r) => !st.telco || r.통신사 === st.telco)
         .filter((r) => !st.vendor || r.거래처 === st.vendor)
-        .sort((a, b) => (a.개통일 < b.개통일 ? -1 : a.개통일 > b.개통일 ? 1 : 0));
+        .sort((a, b) => (a.개통일 < b.개통일 ? -1 : a.개통일 > b.개통일 ? 1 : a.NO - b.NO));
     }
-    function monthBar() {
+    /* 월 이동 + 판매자(기본 이종훈) · 통신사 · 거래처 거르개. 목록은 그 표 전체에서 만든다 */
+    function monthBar(all) {
       const [y, m] = st.month.split('-').map(Number);
-      const telcos = Array.from(new Set(DATA.map((r) => r.통신사)));
+      const telcos = Array.from(new Set(all.map((r) => r.통신사).filter(Boolean)));
+      const vendors = Array.from(new Set(all.map((r) => r.거래처).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'ko'));
       return `<div class="cu-tools">
         <div class="cu-month">
           <button type="button" class="cu-mbtn" data-cu-month="-1" aria-label="이전 달">‹</button>
           <b>${y}년 ${m}월</b>
           <button type="button" class="cu-mbtn" data-cu-month="1" aria-label="다음 달">›</button>
         </div>
-        <div class="cu-seg" role="group" aria-label="판매자">
-          <button type="button" class="${st.mine ? '' : 'on'}" data-cu-mine="0" aria-pressed="${!st.mine}">전체</button>
-          <button type="button" class="${st.mine ? 'on' : ''}" data-cu-mine="1" aria-pressed="${st.mine}">본인만</button>
-        </div>
+        <select class="ln-sel cu-seller" data-cu-sel="seller" aria-label="판매자">${SELLERS.map((x) => `<option value="${esc(x)}"${st.seller === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>
         <select class="ln-sel" data-cu-sel="telco" aria-label="통신사"><option value="">통신사 전체</option>${telcos.map((t) => `<option${st.telco === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
-        <select class="ln-sel" data-cu-sel="vendor" aria-label="거래처"><option value="">거래처 전체</option>${VENDORS.map((v) => `<option${st.vendor === v.name ? ' selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
+        <select class="ln-sel" data-cu-sel="vendor" aria-label="거래처"><option value="">거래처 전체</option>${vendors.map((v) => `<option${st.vendor === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>
       </div>`;
     }
     function sums(list) {
-      const t = { n: 0, rebate: 0, support: 0, margin: 0, vat: 0, net: 0, port: 0, prepaid: 0, off: 0 };
+      const t = { n: 0, rebate: 0, support: 0, vat: 0, net: 0, off: 0 };
       list.forEach((r) => {
         if (r.상태 !== '정상') { t.off += 1; return; }
-        const m = money(r);
-        t.n += 1; t.rebate += m.rebate; t.support += m.support; t.margin += m.margin; t.vat += m.vat; t.net += m.net; t.port += m.port; t.prepaid += m.prepaid;
+        t.n += 1; t.rebate += r.총수익; t.support += r.고객지원; t.vat += r.VAT; t.net += r.순이익;
       });
       return t;
+    }
+    /* 판매수익(02) 줄에서 같은 고객의 고객관리(01) 기록을 찾는다 — 있으면 누르면 상세가 열린다 */
+    function customerIdForSale(r) {
+      const tel = digits(r.연락처);
+      const hit = data.customers.find((c) => c.개통일 === r.개통일 && c.고객명 === r.고객명 && digits(c.연락처) === tel);
+      return hit ? hit.id : '';
     }
     function renderSales() {
       const list = monthRows();
       const t = sums(list);
       const body = list.map((r, i) => {
-        const m = money(r);
         const off = r.상태 !== '정상';
-        return `<tr class="${off ? 'is-off' : ''}" data-cu-open="${esc(r.id)}" tabindex="0">
+        const cid = off ? '' : customerIdForSale(r);
+        return `<tr class="${off ? 'is-off' : ''}"${cid ? ` data-cu-open="${esc(cid)}" tabindex="0"` : ''}>
           <td class="cu-no">${i + 1}</td><td class="cu-day">${esc(r.개통일.slice(5))}</td>
           <td class="cu-name"><b>${esc(r.고객명)}</b>${off ? `<span class="cu-st is-${r.상태 === '취소' ? 'cancel' : 'back'}">${esc(r.상태)}</span>` : ''}</td>
-          <td>${esc(r.구분)}</td><td>${esc(r.통신사)}</td><td>${esc(r.거래처)}</td><td>${esc(r.모델명)}</td>
-          <td class="cu-num">${num(m.rebate)}</td><td class="cu-num">${num(m.support)}</td><td class="cu-num">${num(m.vat)}</td>
-          <td class="cu-num cu-net${m.net < 0 ? ' is-loss' : ''}">${num(m.net)}</td><td>${esc(r.판매자)}</td>
-          <td class="cu-msub">${esc(r.모델명)} · ${esc(r.통신사)} · ${esc(r.거래처)}${r.판매자 !== '본인' ? ` · <b>${esc(r.판매자)}</b>` : ''}<span>수익 ${num(m.rebate)} · 지원 ${num(m.support)} · 세액 ${num(m.vat)}</span></td>
+          <td>${esc(r.상품)}</td><td>${esc(r.통신사)}</td><td>${esc(r.거래처)}</td><td>${esc(r.모델명)}</td>
+          <td class="cu-num">${num(r.총수익)}</td><td class="cu-num">${num(r.고객지원)}</td><td class="cu-num">${num(r.VAT)}</td>
+          <td class="cu-num cu-net${r.순이익 < 0 ? ' is-loss' : ''}">${num(r.순이익)}</td><td>${esc(r.판매자)}</td>
+          <td class="cu-msub">${esc(r.모델명)} · ${esc(r.통신사)} · ${esc(r.거래처)}${r.seller_group !== '이종훈' ? ` · <b>${esc(r.seller_group)}</b>` : ''}<span>수익 ${num(r.총수익)} · 지원 ${num(r.고객지원)} · 세액 ${num(r.VAT)}</span></td>
         </tr>`;
       }).join('');
-      host.innerHTML = `${banner()}${monthBar()}
+      host.innerHTML = `${banner('sales')}${monthBar(data.sales)}
         <dl class="cu-sum">
           <div class="is-main${t.net < 0 ? ' is-loss' : ''}"><dt>순이익</dt><dd>${num(t.net)}</dd></div>
           <div><dt>판매</dt><dd>${t.n}건</dd></div>
@@ -713,59 +746,86 @@
           <div><dt>지원금</dt><dd>${num(t.support)}</dd></div>
           <div><dt>예상 세액</dt><dd>${num(t.vat)}</dd></div>
         </dl>
-        <p class="cu-count">${list.length}건${t.off ? ` · 취소·환수 ${t.off}건은 합계에서 뺌` : ''} · 현금·기타지원 메뉴 미포함</p>
+        <p class="cu-count">${list.length}건${t.off ? ` · 취소·환수 ${t.off}건은 합계에서 뺌` : ''} · 제로노트 판매수익(02) 기록 그대로 · 현금·기타지원 메뉴 미포함</p>
         ${list.length ? `<div class="cu-tablewrap"><table class="cu-table cu-sales">
           <thead><tr><th>NO</th><th>개통일</th><th>고객명</th><th>상품</th><th>통신사</th><th>거래처</th><th>모델명</th><th>총수익</th><th>고객지원</th><th>예상 세액</th><th>순이익</th><th>판매자</th></tr></thead>
-          <tbody>${body}</tbody></table></div>` : '<p class="cu-empty">이 달 샘플 판매가 없어요.</p>'}`;
+          <tbody>${body}</tbody></table></div>` : '<p class="cu-empty">이 달 판매 기록이 없어요. 다른 달이나 판매자를 골라 보세요.</p>'}`;
     }
 
-    /* --- 거래처별정산 --- */
+    /* --- 거래처별정산 (xeronote_settlement_list · 03) ---
+       03 에는 판매자 컬럼이 없고, 거래처 이름에 단서가 있는 거래처만 vendor_owner_hint(명국 / 정재완)가 붙는다.
+       판매자 거르개: 이종훈 = 단서 없는 거래처, 명국·정재완 = 그 힌트가 붙은 거래처, 미지정 = 03 에는 해당 없음. */
+    function sellerMatch(r, seller) {
+      if (seller === '전체') return true;
+      if (seller === '이종훈') return !r.hint;
+      if (seller === '명국' || seller === '정재완') return r.hint === seller;
+      return false;
+    }
+    function settleFiltered() {
+      if (!data.settle.length || !st.month) return [];
+      return data.settle.filter((r) => r.개통일.slice(0, 7) === st.month)
+        .filter((r) => sellerMatch(r, st.seller))
+        .filter((r) => !st.telco || r.통신사 === st.telco)
+        .filter((r) => !st.vendor || r.거래처 === st.vendor);
+    }
+    function settleSums(list) {
+      const t = { n: 0, off: 0, rebate: 0, support: 0, margin: 0, vat: 0, net: 0, prepaid: 0, port: 0, settle: 0 };
+      list.forEach((r) => {
+        t.n += 1;
+        t.rebate += r.리베이트SUM;
+        t.prepaid += r.단말할부지원;
+        t.port += r.번이수수료;
+        t.settle += r.정산금액;
+      });
+      return t;
+    }
     function settleGroups() {
       if (!calc?.settlement) return [];
       const map = new Map();
-      for (const r of monthRows()) {
-        const key=JSON.stringify([st.month,st.mine,r.거래처,r.통신사]);
-        if (!map.has(key)) map.set(key,{key,vendor:r.거래처,telco:r.통신사,rows:[]});
+      for (const r of settleFiltered()) {
+        const key = JSON.stringify([st.month, st.seller, r.거래처, r.통신사]);
+        if (!map.has(key)) map.set(key, { key, vendor: r.거래처, telco: r.통신사, hint: r.hint, rows: [] });
         map.get(key).rows.push(r);
       }
-      return [...map.values()].map(g=>({...g,t:sums(g.rows)})).filter(g=>g.t.n>0)
-        .sort((a,b)=>calc.settlement(b.t).expected-calc.settlement(a.t).expected);
+      return [...map.values()].map((g) => ({ ...g, t: settleSums(g.rows) })).filter((g) => g.t.n > 0)
+        .sort((a, b) => calc.settlement(b.t).expected - calc.settlement(a.t).expected);
     }
 
     function renderSettle() {
       if (!calc?.settlement) {
-        host.innerHTML=banner()+'<p class="cu-empty">정산 계산기를 불러오지 못했어요. 새로고침해 주세요.</p>';
+        host.innerHTML = banner('settle') + '<p class="cu-empty">정산 계산기를 불러오지 못했어요. 새로고침해 주세요.</p>';
         return;
       }
       const groups = settleGroups();
-      const all = sums(monthRows());
-      const input = (g,k)=>`<input data-deposit="${k}" type="text" inputmode="${k==='gr'?'text':'numeric'}"
-        aria-label="${esc(g.vendor)} ${esc(g.telco)} ${k==='gr'?'월 GR':'실제 입금액'}" maxlength="16" autocomplete="off"
-        value="${esc(deposits.get(g.key)?.[k] ?? '')}" placeholder="${k==='gr'?'0':'미입력'}">`;
-      const body = groups.map(g=>{
-        const t=g.t;
+      const all = settleSums(settleFiltered());
+      const input = (g, k) => `<input data-deposit="${k}" type="text" inputmode="${k === 'gr' ? 'text' : 'numeric'}"
+        aria-label="${esc(g.vendor)} ${esc(g.telco)} ${k === 'gr' ? '월 GR' : '실제 입금액'}" maxlength="16" autocomplete="off"
+        value="${esc(deposits.get(g.key)?.[k] ?? '')}" placeholder="${k === 'gr' ? '0' : '미입력'}">`;
+      const body = groups.map((g) => {
+        const t = g.t;
+        const diffSettle = t.settle !== t.rebate - t.prepaid - t.port;
         return `<tr data-ledger="${esc(g.key)}">
-          <td class="cu-name"><b>${esc(g.vendor)}</b><span class="cu-sub">${esc(g.telco)} ${t.n}건</span><span class="cu-mform">리베이트 ${num(t.rebate)}${t.prepaid?` − 선납 ${num(t.prepaid)}`:''}${t.port?` − 번이 ${num(t.port)}`:''}</span></td>
+          <td class="cu-name"><b>${esc(g.vendor)}</b><span class="cu-sub">${esc(g.telco)} ${t.n}건${g.hint ? ' · ' + esc(g.hint) : ''}</span><span class="cu-mform">리베이트 ${num(t.rebate)}${t.prepaid ? ` − 단말할부지원 ${num(t.prepaid)}` : ''}${t.port ? ` − 번이 ${num(t.port)}` : ''}${diffSettle ? ` · 제로노트 정산금액 ${num(t.settle)}` : ''}</span></td>
           <td class="cu-num" data-label="리베이트">${num(t.rebate)}</td>
-          <td class="cu-num" data-label="선납금 차감">${num(-t.prepaid||0)}</td>
-          <td class="cu-num" data-label="번이 수수료">${num(-t.port||0)}</td>
-          <td class="cu-num" data-label="월 GR ±">${input(g,'gr')}</td>
+          <td class="cu-num" data-label="단말할부지원">${num(-t.prepaid || 0)}</td>
+          <td class="cu-num" data-label="번이 수수료">${num(-t.port || 0)}</td>
+          <td class="cu-num" data-label="월 GR ±">${input(g, 'gr')}</td>
           <td class="cu-num cu-net" data-label="입금 예정" data-expected></td>
-          <td class="cu-num cu-recv" data-label="실제 입금">${input(g,'received')}<button type="button" class="ln-btn" data-fill title="입금 예정액을 그대로 넣기">예정대로</button></td>
+          <td class="cu-num cu-recv" data-label="실제 입금">${input(g, 'received')}<button type="button" class="ln-btn" data-fill title="입금 예정액을 그대로 넣기">예정대로</button></td>
           <td class="cu-num" data-label="차액" data-delta></td>
         </tr>`;
       }).join('');
-      host.innerHTML = `${banner()}${monthBar()}
+      host.innerHTML = `${banner('settle')}${monthBar(data.settle)}
         <div class="cu-recon" aria-live="polite"></div>
-        <p class="cu-count">${groups.length}개 거래처·통신사 조합 · 정상 ${all.n}건 · 취소·환수 ${all.off}건 제외 · 원 단위</p>
+        <p class="cu-count">${groups.length}개 거래처·통신사 조합 · ${all.n}건 · 원 단위${st.seller === '전체' ? '' : st.seller === '미지정' ? ' · 판매정산리스트(03)에는 판매자 컬럼이 없어 미지정 건은 없어요' : st.seller === '이종훈' ? ' · 단서 없는 거래처(이종훈 몫)' : ' · 거래처 이름 힌트 ' + esc(st.seller)}</p>
         ${groups.length ? `<div class="cu-tablewrap"><table class="cu-table cu-settle">
-          <thead><tr><th>거래처</th><th>리베이트</th><th>선납금 차감</th><th>번이 수수료</th><th>월 GR ±</th><th>입금 예정</th><th>실제 입금</th><th>차액</th></tr></thead>
+          <thead><tr><th>거래처</th><th>리베이트</th><th>단말할부지원</th><th>번이 수수료</th><th>월 GR ±</th><th>입금 예정</th><th>실제 입금</th><th>차액</th></tr></thead>
           <tbody>${body}</tbody><tfoot><tr>
-          <td>합계 · ${all.n}건</td><td class="cu-num">${num(all.rebate)}</td><td class="cu-num">${num(-all.prepaid||0)}</td>
-          <td class="cu-num">${num(-all.port||0)}</td>
-          ${['gr','expected','received','delta'].map(k=>`<td class="cu-num" data-sum="${k}"></td>`).join('')}
-          </tr></tfoot></table></div>` : '<p class="cu-empty">이 달에 조건에 맞는 정상 판매가 없어요.</p>'}
-        <details class="cu-explain"><summary>계산 방식</summary>입금 예정 = 리베이트 − 선납금 − 번이 수수료 + 월 GR(가정) · 판매수익의 고객지원·세액과 별도<br>
+          <td>합계 · ${all.n}건</td><td class="cu-num">${num(all.rebate)}</td><td class="cu-num">${num(-all.prepaid || 0)}</td>
+          <td class="cu-num">${num(-all.port || 0)}</td>
+          ${['gr', 'expected', 'received', 'delta'].map((k) => `<td class="cu-num" data-sum="${k}"></td>`).join('')}
+          </tr></tfoot></table></div>` : '<p class="cu-empty">이 달에 조건에 맞는 정산 기록이 없어요. 다른 달이나 판매자를 골라 보세요.</p>'}
+        <details class="cu-explain"><summary>계산 방식</summary>입금 예정 = 리베이트 − 단말할부지원 − 번이 수수료 + 월 GR(가정) · 제로노트 판매정산리스트(03)의 정산금액과 같은 식이에요(988건 중 983건 일치, 5건은 원본 자체 추가 차감). 판매수익의 고객지원·세액과 별도<br>
           차액 = 실제 입금 − 입금 예정 · 실제 입금과 차액 합계에는 입력한 건만 포함해요. 미입금은 0을 입력하세요.<br>
           월 GR과 입금액은 월·판매자 범위·거래처·통신사별로 임시 보관해요. 새로고침하면 지워져요.</details>`;
       if (groups.length) updateLedger();
@@ -811,6 +871,9 @@
     }
 
     function render() {
+      ensureLoad();
+      if (loadState !== 'ready') { paintRow(); host.innerHTML = stateHtml(); return; }
+      if (!st.month) st.month = latestMonth();
       paintRow();
       if (st.tab !== 'find') host.innerHTML = '';
       if (st.tab === 'sales') renderSales();
@@ -899,8 +962,7 @@
         render();
         return;
       }
-      const mine = e.target.closest('[data-cu-mine]');
-      if (mine) { st.mine = mine.dataset.cuMine === '1'; render(); }
+      if (e.target.closest('[data-cu-retry]')) { loadState = 'idle'; loadError = ''; ensureLoad(); render(); return; }
     });
     host.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
@@ -933,8 +995,8 @@
         if (tab) st.tab = ['find', 'sales', 'settle'].includes(tab) ? tab : 'find';
         render();
       },
-      reset() { selectedId=''; tableView=false; st.more=false; st.tab = 'find'; st.q = ''; st.soon = false; deposits.clear(); st.telco=''; st.vendor=''; st.mine=false;
-        today=opts.today ? opts.today() : ymd(new Date()); st.month=BACKUP_DAY.slice(0,7);
+      reset() { selectedId=''; tableView=false; st.more=false; st.tab = 'find'; st.q = ''; st.soon = false; deposits.clear(); st.telco=''; st.vendor=''; st.seller=DEFAULT_SELLER;
+        today=opts.today ? opts.today() : ymd(new Date()); st.month='';
         Object.assign(filters,{date:today,metric:'total',limit:'',include:false,method:'cycle'}); closeDetail(); host.innerHTML = ''; },
       close: closeDetail
     };
