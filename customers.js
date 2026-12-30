@@ -871,7 +871,7 @@
           ${grid([['순이익', won(w.순이익), 'is-sum'], ['총수익', won(w.총수익)], ['고객지원', won(w.고객지원)], ['기본리베이트', won(r.기본리베이트)], ['추가정책', won(r.추가정책)], ['차감정책', won(r.차감정책)], ['VAT', won(w.VAT)]])}
         </details>`;
     }
-    function renderDetail(id) {
+    function renderDetail(id, into) {
       today = opts.today ? opts.today() : ymd(new Date());
       const r = data.customers.find((x) => x.id === id);
       if (!r) return;
@@ -892,6 +892,32 @@
       sheet.setAttribute('role', 'dialog');
       sheet.setAttribute('aria-modal', 'true');
       sheet.setAttribute('aria-label', r.고객명 + ' 상세');
+      const body = `${r.구분 === '유선' ? sec('지원 금액', [['고객 지원', won((r.sale || {}).고객지원), 'is-sum', true], ['현금지원', won((r.sale || {}).현금지원), '', true], ['위약금 대납', r.위약금수납 ? won(r.위약금수납) : '따로 기록 없음', '', true]]) : ''}
+        ${memo.length && !into ? `<div class="cu-memo">${memo.map(([k, v]) => `<p><b>${k}</b>${esc(v)}</p>`).join('')}</div>` : ''}
+        ${others.length ? `<section class="cu-sec"><h3>같은 이름·번호 다른 기록 ${others.length}건</h3><ul class="cu-others">${others.map((o) =>
+          `<li><button type="button" class="cu-link" data-cu-open="${esc(o.id)}">${esc(o.고객명)} · ${esc(o.연락처)} · ${esc(o.통신사)} ${esc(o.모델명)} · ${esc(o.개통일)}</button></li>`).join('')}</ul></section>` : ''}
+        <section class="cu-calc"></section>
+        ${r.구분 === '유선' ? wiredSections(r, sec, grid) : `${sec('개통·요금', [['개통모델', r.개통모델 && r.개통모델 !== r.모델명 ? `${r.모델명} (${r.개통모델})` : r.모델명], ['가입유형', r.가입유형], ['요금제', r.요금제], ['월정액', feeText(r), r.월정액확인 ? 'is-warn' : ''], ['변경요금제', r.변경요금제], ['결합유형', r.결합유형], ['휴대폰보험', r.휴대폰보험], ['부가서비스', r.부가서비스], ['복지할인', r.복지할인], ['청구할인카드', r.청구할인카드]])}
+        ${sec('할인·지원금', [['할인유형', r.할인유형], ['출고가', won(r.출고가)], ['공시지원금', won(r.공시지원금)], ['추가공시지원', won(r.추가공시지원)], ['할부원금', won(r.할부원금)], ['할부개월', r.할부개월 + '개월'], ['월약정할인', won(r.월약정할인)], ['단말할부지원', won(r.단말할부지원)], ['현금지원', won(r.현금지원)], ['현금지원약속일', r.현금지원약속일]])}
+        ${sec('기본', [['고객번호', r['고객번호'], '', true], ['구분', r.구분], ['상태', r.상태], ['거래처', r.거래처], ['판매자', r.판매자]])}
+        <details class="cu-sec cu-private"><summary>정산 · 순이익</summary>
+          ${grid([['순이익', won(m.net), 'is-sum'], ['총수익', won(m.rebate)], ['고객지원', won(m.support)], ['기본리베이트', won(r.기본리베이트)], ['추가정책', won(r.추가정책)], ['중고폰회수', won(r.중고폰회수)], ['차감정책', won(r.차감정책)], ['선납금', won(m.prepaid)], ['번호이동수수료', won(m.port)], ['고객에게받은돈', won(r.고객에게받은돈)]])}
+        </details>`}`;
+      /* 2026-12-30 종훈: PC 분할 보기에서는 창을 띄우지 않고 오른쪽 칸 아래로 펼친다 */
+      if (into) {
+        const old = into.querySelector('.cu-inline');
+        if (old) old.remove();
+        const box = document.createElement('div');
+        box.className = 'cu-inline';
+        box.innerHTML = body;
+        into.appendChild(box);
+        mountBalance(box.querySelector('.cu-calc'), r, opts.today ? opts.today() : ymd(new Date()), esc, field, {...filters});
+        const btn = into.querySelector('.cu-record-actions [data-cu-open]');
+        if (btn) { btn.removeAttribute('data-cu-open'); btn.setAttribute('data-cu-fold', ''); btn.textContent = '접기'; }
+        const top = box.offsetTop - 12;
+        if (into.scrollTo) into.scrollTo({ top, behavior: 'smooth' }); else into.scrollTop = top;
+        return;
+      }
       sheet.innerHTML = `<div class="cu-sheet">
         <div class="cu-sheet-head">
           <div><b class="cu-sheet-name">${esc(r.고객명)}</b>${statusTag(r)}
@@ -902,17 +928,7 @@
           <b>${esc(r.연락처 || '연락처 없음')}</b>
           ${tel ? `<span class="cu-acts"><a class="ln-btn cu-call is-main" href="tel:${tel}">전화</a><a class="ln-btn cu-call" href="sms:${tel}">문자</a><button type="button" class="ln-btn" data-cu-copy="${esc(r.연락처)}">번호 복사</button></span>` : ''}
         </div>
-        ${r.구분 === '유선' ? sec('지원 금액', [['고객 지원', won((r.sale || {}).고객지원), 'is-sum', true], ['현금지원', won((r.sale || {}).현금지원), '', true], ['위약금 대납', r.위약금수납 ? won(r.위약금수납) : '따로 기록 없음', '', true]]) : ''}
-        ${memo.length ? `<div class="cu-memo">${memo.map(([k, v]) => `<p><b>${k}</b>${esc(v)}</p>`).join('')}</div>` : ''}
-        ${others.length ? `<section class="cu-sec"><h3>같은 이름·번호 다른 기록 ${others.length}건</h3><ul class="cu-others">${others.map((o) =>
-          `<li><button type="button" class="cu-link" data-cu-open="${esc(o.id)}">${esc(o.고객명)} · ${esc(o.연락처)} · ${esc(o.통신사)} ${esc(o.모델명)} · ${esc(o.개통일)}</button></li>`).join('')}</ul></section>` : ''}
-        <section class="cu-calc"></section>
-        ${r.구분 === '유선' ? wiredSections(r, sec, grid) : `${sec('개통·요금', [['개통모델', r.개통모델 && r.개통모델 !== r.모델명 ? `${r.모델명} (${r.개통모델})` : r.모델명], ['가입유형', r.가입유형], ['요금제', r.요금제], ['월정액', feeText(r), r.월정액확인 ? 'is-warn' : ''], ['변경요금제', r.변경요금제], ['결합유형', r.결합유형], ['휴대폰보험', r.휴대폰보험], ['부가서비스', r.부가서비스], ['복지할인', r.복지할인], ['청구할인카드', r.청구할인카드]])}
-        ${sec('할인·지원금', [['할인유형', r.할인유형], ['출고가', won(r.출고가)], ['공시지원금', won(r.공시지원금)], ['추가공시지원', won(r.추가공시지원)], ['할부원금', won(r.할부원금)], ['할부개월', r.할부개월 + '개월'], ['월약정할인', won(r.월약정할인)], ['단말할부지원', won(r.단말할부지원)], ['현금지원', won(r.현금지원)], ['현금지원약속일', r.현금지원약속일]])}
-        ${sec('기본', [['고객번호', r['고객번호'], '', true], ['구분', r.구분], ['상태', r.상태], ['거래처', r.거래처], ['판매자', r.판매자]])}
-        <details class="cu-sec cu-private"><summary>정산 · 순이익</summary>
-          ${grid([['순이익', won(m.net), 'is-sum'], ['총수익', won(m.rebate)], ['고객지원', won(m.support)], ['기본리베이트', won(r.기본리베이트)], ['추가정책', won(r.추가정책)], ['중고폰회수', won(r.중고폰회수)], ['차감정책', won(r.차감정책)], ['선납금', won(m.prepaid)], ['번호이동수수료', won(m.port)], ['고객에게받은돈', won(r.고객에게받은돈)]])}
-        </details>`}
+        ${body}
       </div>`;
       mountBalance(sheet.querySelector('.cu-calc'), r, opts.today ? opts.today() : ymd(new Date()), esc, field, st.tab==='find'?{...filters}:{...filters,date:today});
       const from = document.querySelector('.cu-modal') ? st.from : document.activeElement;
@@ -1221,8 +1237,20 @@
       render();
     });
     host.addEventListener('click', (e) => {
+      const fold = e.target.closest('[data-cu-fold]');
+      if (fold) {
+        const rec = fold.closest('#cu-record'), box = rec && rec.querySelector('.cu-inline');
+        if (box) box.remove();
+        fold.removeAttribute('data-cu-fold'); fold.setAttribute('data-cu-open', selectedId); fold.textContent = fold.dataset.label || '상세 보기';
+        if (rec) rec.scrollTo ? rec.scrollTo({ top: 0, behavior: 'smooth' }) : (rec.scrollTop = 0);
+        return;
+      }
       const open = e.target.closest('[data-cu-open]');
-      if (open) { renderDetail(open.dataset.cuOpen); return; }
+      if (open) {
+        const rec = open.closest('.cu-record-actions') && open.closest('#cu-record');
+        if (rec) open.dataset.label = open.textContent;
+        renderDetail(open.dataset.cuOpen, rec || undefined); return;
+      }
       if (e.target.closest('[data-cu-soon]')) { st.soon = !st.soon; renderFind(); return; }
       if (e.target.closest('[data-cu-showall]')) {
         st.soon = false; filters.limit = '';

@@ -316,8 +316,8 @@ body.cu-lock{overflow:hidden}
   .cu-model{text-align:right;font-size:var(--t3)}
   .cu-facts{margin:16px 0;display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
   .cu-facts div{display:grid;grid-template-columns:72px 1fr;align-items:baseline}
-  .cu-record dt{font-size:var(--t1);color:var(--c-sub)}
-  .cu-record dd{margin:0;font-weight:700;line-height:1.5;word-break:keep-all}
+  .cu-record :is(.cu-facts,.cu-cost) dt{font-size:var(--t1);color:var(--c-sub)}
+  .cu-record :is(.cu-facts,.cu-cost) dd{margin:0;font-weight:700;line-height:1.5;word-break:keep-all}
   .cu-cost{display:grid;grid-template-columns:1fr 1fr 1.1fr;align-items:end;margin:0;background:#eff7fd;border:1px solid #d8ebf9;border-radius:12px;padding:15px 0}
   .cu-cost div{padding:0 13px;min-width:0}
   .cu-cost.is-4{grid-template-columns:1fr 1fr 1fr 1.4fr}
@@ -399,3 +399,10 @@ body.cu-lock{overflow:hidden}
 
 /* 2026-12-30 뮤즈 #666 · 종훈: 스크롤해도 고객관리 탭 줄은 상단바 밑에 남는다(메뉴 그리드만 위로 지나감, 위치는 customers.js stickNav) + 탭 줄 아래 구분선 */
 #tabs:has(#nav-cust-row:not([hidden])){position:sticky;top:var(--cu-nav-top,-9999px);z-index:20;border-bottom:1px solid #dde2ea}
+
+/* 2026-12-30 종훈: PC 분할 보기 '상세 보기'는 창 대신 오른쪽 칸 아래로 펼침(오른쪽 칸만 스크롤) */
+@media(min-width:901px){
+  .cu-record{position:relative}
+  .cu-inline{margin-top:20px;padding-top:4px;border-top:1px solid var(--c-line);font-size:var(--t2);color:var(--c-ink)}
+  .cu-inline>.cu-sec:first-child,.cu-inline>.cu-calc:first-child{margin-top:16px}
+}

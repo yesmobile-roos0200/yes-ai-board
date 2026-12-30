@@ -208,7 +208,9 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
   const mainModes=['진행중','조건대기','개통완료','보류','견적서'];
   // 제목 앞 [개통·상담] 같은 분류 말머리는 목록에서만 숨겨 고객 이름부터 보이게 한다. 원래 제목은 상세에 그대로.
   const headless=t=>t.replace(/^(?:\s*\[(?:고객|예약|개통|상담|방문|견적서?|문의|중고|기변|신규|번호이동|수리|A\/S|AS|[·\/\s])+\])+\s*/,'')||t;
-  const groupOf=r=>r.visit||contact(r)?0:prio(r)?1:2;
+  // 2026-12-30 종훈: 방문·재연락 묶음엔 15일 안에 다가온 날짜만. 그보다 먼 건 아래 목록에 날짜 표시 그대로 둔다
+  const soonDay=d=>!!d&&d<=after(15);
+  const groupOf=r=>soonDay(r.visit?.ymd||contact(r))?0:prio(r)?1:2;
   const groupDay=r=>r.visit?.ymd||contact(r);
   function render() {
     const q=query.trim().toLowerCase();
@@ -314,10 +316,10 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     const cards=grouped?['방문·재연락','중요','그 외 상담'].map((name,g)=>{
       const items=list.filter(r=>groupOf(r)===g).map(r=>({day:groupDay(r)||'',html:card(r)}));
       if(g===0){
-        preList.filter(i=>i.at).forEach(i=>items.push({day:i.at,html:preCard(i)}));
+        preList.filter(i=>soonDay(i.at)).forEach(i=>items.push({day:i.at,html:preCard(i)}));
         items.sort((a,b)=>a.day.localeCompare(b.day));
       }
-      if(g===2) preList.filter(i=>!i.at).forEach(i=>items.unshift({day:'',html:preCard(i)}));
+      if(g===2) preList.filter(i=>!soonDay(i.at)).forEach(i=>items.unshift({day:'',html:preCard(i)}));
       return items.length?`<h3 class="list-group">${name} <b>${items.length}</b></h3>${items.map(x=>x.html).join('')}`:'';
     }).join(''):list.map(card).join('');
     $('#rc-list').innerHTML=preBox+cards||'<p class="rc-empty">'+(!q&&!stage&&mode==='진행중'?'<b>진행중 0건</b>':'조건에 맞는 기록이 없어요.')+'</p>';
