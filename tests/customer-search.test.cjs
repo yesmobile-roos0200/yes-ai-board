@@ -59,6 +59,15 @@ test('유선 판매(02)도 고객 조회에서 찾음',async()=>{
   assert.equal(count('유선손님'),1); assert.match(box.innerHTML,/계산 제외/);
   assert.equal(count('1212'),1); assert.equal(count('광랜'),1); assert.equal(count('유선'),1);
 });
+test('유선 월 할인액은 상품 요금표로 채움(SK 광랜인터넷 와이파이 47,300−24,200=23,100)',()=>{
+  const fee=window.YesWiredFee;
+  assert.equal(fee('SKT','광랜인터넷 와이파이'),23100); assert.equal(fee('SKT','광랜인터넷 와이파이 +'),23100);
+  assert.equal(fee('KT','인터넷 슬림 와이파이 +'),29700); assert.equal(fee('LG U+','와이파이기본_기가 안심 1G +'),26400);
+  assert.equal(fee('LG U+','프리미엄 안심 500M'),null); assert.equal(fee('스카이라이프','sky 100M(홈결합 30% 할인) +'),null);
+  // 2026-11-10~12-30 50일 → 받은 할인 23,100×50×12÷365 = 37,973원, 240일 전이라 전액
+  const w=window.YesCustomerBalance.wired({telco:'SKT',start:'2026-11-10',years:3,monthly:fee('SKT','광랜인터넷 와이파이'),gift:0},'2026-12-30');
+  assert.equal(w.refund,37973);
+});
 test('월정액 빠진 선택약정은 요금제 이름으로 채움(ZEM플랜 베스트 26,000)',async()=>{
   const {count,box}=await setup();
   assert.equal(count('제트손님'),1); assert.doesNotMatch(box.innerHTML,/월정액 확인 필요/);

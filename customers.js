@@ -229,9 +229,23 @@
       carrier:plan?0:r.공시지원금, network:r.추가공시지원, principal:r.할부원금,
       rate:r.할부연율,count:r.할부개월,monthly:r.선약월할인 ?? (r.월약정할인>0?r.월약정할인:needFee(r)?null:Math.round(r.월정액*0.25))};
   }
+  /* 2026-12-30 유선 상품 → 3년 약정 월 할인액(원, VAT 포함) = 무약정 월 요금 − 3년 약정 월 요금 (+ KT는 모뎀 임대료 무약정 4,400 − 3년 무료).
+     약정할인만 넣었다(결합할인 제외). 상품명 끝의 '+'(TV 같이 가입)는 TV 요금제가 기록에 없어 인터넷 몫만 계산 — 종훈 요청('인터넷 뒤지면 원 요금 다 나와').
+     출처(12-30 확인, 지금 요금이라 개통 때와 다를 수 있음): KT 상품 안내(product.kt.com 인터넷·와이드·와이파이), SK브로드밴드 T world 상품 페이지(공식),
+     LG U+ 와이파이기본은 공식 페이지에 3년 요금만 있어 무약정은 요금 비교 글(LG 공식 기준 옮긴 것). 못 찾은 상품은 비워 둔다(직접 입력). */
+  const WIRED_FEE = {
+    KT: { '인터넷 베이직': 17600, '인터넷 베이직 와이드': 32450, '인터넷 베이직 와이파이': 25300, '인터넷 슬림 와이파이': 29700 },
+    SKT: { '광랜인터넷 와이파이': 23100, '기가라이트인터넷 와이파이': 25300, '기가인터넷 와이파이': 25300 },
+    'LG U+': { '와이파이기본 광랜 안심 100M': 20900, '와이파이기본 기가Slim안심 500M': 23100, '와이파이기본_기가 안심 1G': 26400 }
+  };
+  const wiredFee = (telco, model) => {
+    const t = telco === 'SK브로드밴드' || telco === 'SKB' ? 'SKT' : telco;
+    return (WIRED_FEE[t] || {})[str0(model).replace(/\s*\+\s*$/, '').trim()] || null;
+  };
+  window.YesWiredFee = wiredFee; /* 테스트용 */
   /* 2026-12-30 유선 해지 예상액 — 지원한 금액은 판매수익(02)의 고객지원(종훈 '배포'), 3년 약정 가정 */
   function wiredCalc(r, date, over) {
-    return calc && calc.wired && calc.wired({telco:r.통신사, start:r.개통일, years:3, monthly:null, gift:(r.sale && r.sale.고객지원) || r.현금지원, ...(over||{})}, date);
+    return calc && calc.wired && calc.wired({telco:r.통신사, start:r.개통일, years:3, monthly:wiredFee(r.통신사, r.모델명), gift:(r.sale && r.sale.고객지원) || r.현금지원, ...(over||{})}, date);
   }
   function mountWired(box, r, today, esc, field, options) {
     box.innerHTML = `<div class="cb-head"><h3>지금 해지하면 얼마?</h3><span>예상액, 통신사·계약서 확인 필요</span></div>
@@ -240,10 +254,10 @@
       <details class="cb-edit" open><summary>계산 조건</summary>
         <div class="cb-inputs">
           <label>약정기간<select name="years"><option value="3">3년</option><option value="2">2년</option><option value="1">1년</option></select></label>
-          <label>월 할인액 (요금+장비, 원)<input type="number" name="monthly" min="0" max="999999" placeholder="모르면 비워 두기" inputmode="numeric"></label>
+          <label>월 할인액 (요금+장비, 원)<input type="number" name="monthly" min="0" max="999999" value="${esc(wiredFee(r.통신사, r.모델명) ?? '')}" placeholder="모르면 비워 두기" inputmode="numeric"></label>
           <label>지원한 금액 (원)<input type="number" name="gift" min="0" max="999999999" value="${esc((r.sale && r.sale.고객지원) || r.현금지원)}" inputmode="numeric"></label>
         </div>
-        <p>월 할인액은 제로노트에 없어서 직접 넣어야 해요. 가입 때 약정 전·후 월 요금 차이(장비 할인 포함)예요.</p>
+        <p>${wiredFee(r.통신사, r.모델명) ? '월 할인액은 요금제 기준이에요. 지금 공식 요금표의 무약정 − 3년 약정 요금(KT는 모뎀 임대료 할인 포함)이고, 결합할인은 빼고 인터넷 몫만이에요' + (/\+\s*$/.test(r.모델명) ? ' (TV 할인은 요금제 기록이 없어 빠짐)' : '') + '. 개통 때 요금과 다르면 바꿔 주세요.' : '이 상품은 공식 요금표에서 무약정 요금을 못 찾아서 월 할인액을 직접 넣어야 해요. 가입 때 약정 전·후 월 요금 차이(장비 할인 포함)예요.'}</p>
       </details>
       <details><summary>계산 기준 · 출처</summary>
         <p><b>할인반환금</b> = 지금까지 받은 할인 총액 × 남은 일수 ÷ (약정일수 − 기준일수). 기준일수 전에 해지하면 할인 총액 전액. KT는 180일(KT 초고속인터넷 약관 주요설명서 2023-09, 2023-09-08 이후 가입), SK브로드밴드·LG U+는 240일로 추정(공식 문서 못 찾음).</p>
@@ -262,7 +276,7 @@
           ${field('할인반환금',w.refund==null?(w.known?'월 할인액 넣으면 계산':'기준 못 찾음'):won(w.refund))}
           ${field('약정 만료',(w.left>0?'D-'+num(w.left)+' · ':'만료됨 · ')+w.end)}
         </dl>
-        <p>${num(Math.min(w.used,w.days))}일 사용 · ${w.official?'KT 공식 산식':'추정 산식'}${w.discount!=null?' · 받은 할인 총액 '+won(w.discount):''}</p>`;
+        <p>${num(Math.min(w.used,w.days))}일 사용 · ${w.official?'KT 공식 산식':'추정 산식'}${w.discount!=null?' · 받은 할인 총액 '+won(w.discount):''}${mv!=null&&mv===wiredFee(r.통신사, r.모델명)?' · 월 할인 '+won(mv)+' (요금제 기준)':''}</p>`;
     }
     box.addEventListener('input', render);
     render();
@@ -623,7 +637,7 @@
       <dl class="cu-cost is-wired is-4">
         ${pair('고객 지원',won(w.고객지원))}${pair('위약금 대납',r.위약금수납?won(r.위약금수납):'따로 기록 없음')}${pair('사은품 반환',!wc||wc.giftBack==null?'기준 못 찾음':won(wc.giftBack))}${pair('할인반환금',!wc||wc.refund==null?'월 할인액 필요':won(wc.refund))}
       </dl>
-      <p class="cu-sub">${extra > 0 ? '현금지원 ' + won(w.현금지원) + ' + 그 외 ' + won(extra) + ' · ' : ''}${wc ? esc(filters.date) + ' 기준 · 3년 약정 가정 · ' + (wc.giftBack==null ? '이 회사 사은품 반환 기준 못 찾음' : esc(wc.giftRule)) + ' · 할인반환금은 상세 · 계산에서 월 할인액을 넣으면 나와요 · ' : ''}대납 내역은 메모에서 봐요</p>
+      <p class="cu-sub">${extra > 0 ? '현금지원 ' + won(w.현금지원) + ' + 그 외 ' + won(extra) + ' · ' : ''}${wc ? esc(filters.date) + ' 기준 · 3년 약정 가정 · ' + (wc.giftBack==null ? '이 회사 사은품 반환 기준 못 찾음' : esc(wc.giftRule)) + ' · ' + (wiredFee(r.통신사, r.모델명) ? '할인반환금은 월 할인 ' + won(wiredFee(r.통신사, r.모델명)) + '(요금제 기준' + (/\+\s*$/.test(r.모델명) ? '·인터넷만' : '') + ') · ' : '할인반환금은 상세 · 계산에서 월 할인액을 넣으면 나와요 · ') : ''}대납 내역은 메모에서 봐요</p>
       <div class="cu-record-notes">${memo.length ? memo.map(([k,v])=>`<p><b>${k}</b>${esc(v)}</p>`).join('') : '<p><b>상담 메모</b>등록된 메모가 없어요.</p>'}</div>
       <details class="cu-private cu-wired-private"><summary>정산 · 순이익<small>손님 앞에서는 접어 두기</small></summary>
         <dl class="cu-facts">${pair('순이익',won(w.순이익))}${pair('총수익',won(w.총수익))}
@@ -830,7 +844,8 @@
     }
     function wiredSections(r, sec, grid) {
       const w = r.sale || {};
-      return `${sec('유선 상품', [['상품', r.모델명], ['통신사', r.통신사], ['가입유형', '유선 · ' + r.가입유형], ['개통일', r.개통일]])}
+      const fee = wiredFee(r.통신사, r.모델명);
+      return `${sec('유선 상품', [['상품', r.모델명], ['통신사', r.통신사], ['가입유형', '유선 · ' + r.가입유형], ['개통일', r.개통일], ['월 할인액', fee ? won(fee) + ' (요금제 기준' + (/\+\s*$/.test(r.모델명) ? '·인터넷만' : '') + ')' : '못 찾음 · 직접 입력']])}
         ${sec('기본', [['고객번호', r['고객번호'], '', true], ['구분', r.구분], ['상태', r.상태], ['거래처', r.거래처], ['판매자', r.판매자]])}
         <details class="cu-sec cu-private"><summary>정산 · 순이익<small>손님 앞에서는 접어 두기</small></summary>
           ${grid([['순이익', won(w.순이익), 'is-sum'], ['총수익', won(w.총수익)], ['고객지원', won(w.고객지원)], ['기본리베이트', won(r.기본리베이트)], ['추가정책', won(r.추가정책)], ['차감정책', won(r.차감정책)], ['VAT', won(w.VAT)]])}
