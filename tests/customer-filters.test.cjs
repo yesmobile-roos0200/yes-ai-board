@@ -140,7 +140,7 @@ test('입금 미입력과 0원, 범위 격리, 초과·부족 상쇄, 잘못된 
   select('settleSeller','이종훈'); await show(); assert.match(host.innerHTML,/value="10,000"/);
   month('-1'); await show(); assert.doesNotMatch(host.innerHTML,/value="10,000"/);
   month('1'); await show(); assert.match(host.innerHTML,/value="10,000"/);
-  select('settleSeller','명국'); await show(); assert.equal(host.innerHTML.match(/data-ledger=/g).length,1); assert.match(host.innerHTML,/PSM\(명국\)/); assert.match(host.innerHTML,/판매자 명국 기준/); assert.match(host.innerHTML,/200,000/);
+  select('settleSeller','명국'); await show(); assert.equal(host.innerHTML.match(/data-ledger=/g).length,1); assert.match(host.innerHTML,/PSM\(명국\)/); assert.match(host.innerHTML,/<option value="명국" selected>/); assert.match(host.innerHTML,/200,000/);
   select('settleSeller','정재완'); await show(); assert.match(host.innerHTML,/\(재완\)MNS/); assert.match(host.innerHTML,/120,000/);
   select('settleSeller','미지정'); await show(); assert.match(host.innerHTML,/정산 기록이 없어요/);
 });
