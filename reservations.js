@@ -33,6 +33,9 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
   // 2026-12-24 #504: 아직 상태를 안 정한 새 건은 '대기'. 개통 완료 전(대기·상담중·상담·견적 등)은 '진행중' 탭에 계속 남는다.
   const badge=r=>legacy(r)?'기존 완료':label(r.stage)||(inbox(r)?'대기':r.type);
   const going=r=>inbox(r)||open(r);
+  // 2026-12-30 종훈: 견적서 말머리 글은 '견적서' 칩에서 따로 본다. 상태를 안 정한 견적서는 기본 '진행중'에서 뺀다(상담중 등으로 바꾸면 다시 진행중).
+  const sheetPost=r=>r.post?.category==='견적서';
+  const ongoing=r=>going(r)&&!(sheetPost(r)&&inbox(r));
   const tone=r=>parked(r)?'condition':r.sold?'sold':reminders(r).length?'alert':inbox(r)?'wait':r.stage?'active':'';
   const reviewable=r=>open(r)||r.stage==='판매완료'||parked(r);
   // 다시 볼 날: 직접 정한 날 우선, 없으면 상담중 3일·개통완료 30일 뒤(다시 보기 규칙과 같음)
@@ -123,7 +126,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       onSchedule(visits);
       ready=true;
       $('#rc-warn').hidden=true;
-      const added = knownCards ? rows.filter(r=>!r.report && going(r) && !knownCards.has(r.key)).length : 0;
+      const added = knownCards ? rows.filter(r=>!r.report && ongoing(r) && !knownCards.has(r.key)).length : 0;
       knownCards=new Set(rows.map(r=>r.key));
       render();
       if (added) {
@@ -187,13 +190,13 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     return r=>valid && byModel(r) && (missing?r.price==null:!range||(r.price!=null&&r.price>=min&&r.price<=max));
   }
   const checks={
-    '진행중':going,'상담중':open,'조건대기':r=>r.stage==='장기보류','개통완료':r=>r.stage==='판매완료','보류':r=>r.stage==='진행보류',
+    '진행중':ongoing,'상담중':open,'조건대기':r=>r.stage==='장기보류','개통완료':r=>r.stage==='판매완료','보류':r=>r.stage==='진행보류',
     '다시 보기':r=>reminders(r).length>0,'기존 완료':legacy,
     // 2026-12-28 종훈: 거의 안 쓰는 '다시 보기' 자리에 중요도(1순위·2순위) 찍힌 건 전부. 순위 순, 같은 순위는 기존 정렬.
     '재연락 기한':contactDue,
     '오늘 추천':r=>picks.has(r.key)||(showRest&&autoRows.some(x=>x.key===r.key)),
     '중요':r=>!r.report&&prio(r)>0,
-    '전체':()=>true,'남은 것':going,'고객':r=>!r.report,'개통·상담':r=>r.type==='개통·상담','견적서':r=>!r.report&&quote(r),
+    '전체':()=>true,'남은 것':going,'고객':r=>!r.report,'개통·상담':r=>r.type==='개통·상담','견적서':r=>!r.report&&sheetPost(r),
     'A/S·수리':r=>r.type==='A/S·수리','기타':r=>r.type==='기타','보고서':r=>r.report,
     '재연락':r=>!!contact(r),'오늘 방문':visit,'방문 예정':visitSoon,'재확인':r=>reminders(r).length,'견적 대기':r=>r.stage==='견적안내',
     '입고 대기':r=>r.stage==='입고대기','판매':sale,'상담 모수':cohort,'전환':r=>cohort(r)&&r.stage==='판매완료'
@@ -202,7 +205,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     (k==='재연락 기한' && contactDue(i)) || (k==='방문 예정' && visitSoon(i)) || (k==='오늘 방문' && visit(i)) || (k==='재연락' && !!i.callback);
   const count=k=>rows.filter(checks[k]).length+pre.filter(i=>preMatches(i,k)).length;
   const tab=(k,label=k)=>`<button class="${count(k)?'':'rc-zero'}" data-mode="${k}" aria-pressed="${!query.trim()&&k===mode}">${label} <b>${count(k)}</b></button>`;
-  const mainModes=['진행중','조건대기','개통완료','보류'];
+  const mainModes=['진행중','조건대기','개통완료','보류','견적서'];
   // 제목 앞 [개통·상담] 같은 분류 말머리는 목록에서만 숨겨 고객 이름부터 보이게 한다. 원래 제목은 상세에 그대로.
   const headless=t=>t.replace(/^(?:\s*\[(?:고객|예약|개통|상담|방문|견적서?|문의|중고|기변|신규|번호이동|수리|A\/S|AS|[·\/\s])+\])+\s*/,'')||t;
   const groupOf=r=>r.visit||contact(r)?0:prio(r)?1:2;
@@ -227,7 +230,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     $('#rc-review').innerHTML=tab('상담중')+tab('중요')+
       (autoRows.length||mode==='오늘 추천'?`<button type="button" data-mode="오늘 추천" aria-pressed="${!q&&mode==='오늘 추천'}">${picks.size?'추천 <b>'+picks.size+'</b>':'추천 확인 끝'}</button>`:'');
     $('#rc-extra').innerHTML=['오늘 방문','방문 예정','재연락','견적 대기','입고 대기','판매'].map(k=>tab(k,k==='판매'?Number(month.slice(5))+'월 개통':k)).join('');
-    $('#rc-tabs').innerHTML=['전체','고객','개통·상담','견적서','A/S·수리','기타','기존 완료','보고서'].map(k=>tab(k)).join('');
+    $('#rc-tabs').innerHTML=['전체','고객','개통·상담','A/S·수리','기타','기존 완료','보고서'].map(k=>tab(k)).join('');
     const n=count('상담 모수'), wins=count('전환');
     $('#rc-rate').innerHTML=`<strong>상담 전환율 ${n?(100*wins/n).toFixed(1)+'%':'—'}</strong> ${tab('상담 모수','상담')} ${tab('전환','개통 완료')}`;
     const numeric=/^[\d().\s-]+$/.test(q)?q.replace(/\D/g,''):'';

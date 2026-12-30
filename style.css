@@ -3824,3 +3824,16 @@ body:not(.is-monthly-view):has(#view-issues:not([hidden])) #tabs.is-pp.has-subro
   .im-track:has(.im-fill[style]) progress{opacity:1;appearance:auto}
   .im-fill{display:none}
 }
+/* 2026-12-30 고객예약 칩 5개(견적서 추가): 폰에서도 한 줄에 다 보이게 칩 좌우 여백·글자만 살짝 줄임 */
+@media(max-width:720px){
+ #reservations #rc-modes>button{padding:0 7px}
+ #reservations #rc-modes>button[aria-pressed=true]::after{left:5px;right:5px}
+}
+@media(max-width:430px){
+ #reservations #rc-modes>button{padding:0 5.5px;font-size:13.5px}
+ #reservations #rc-modes>button b{margin-left:1px}
+}
+@media(max-width:370px){
+ #reservations #rc-modes>button{padding:0 4.5px;font-size:13px}
+ #reservations #rc-modes>button b{font-size:11px}
+}
