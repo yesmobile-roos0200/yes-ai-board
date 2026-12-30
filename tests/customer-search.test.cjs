@@ -80,3 +80,10 @@ test('같은 이름·번호로 새로 개통하면 예전 기록에 지난 개�
   assert.equal((box.innerHTML.match(/2026-11-01에 새로 개통한 기록이 있어요">지난 개통</g)||[]).length,1);
   assert.equal(count('제트손님'),1); assert.doesNotMatch(box.innerHTML,/지난 개통/);
 });
+
+test('할부 있으면 가입·할부 조건 맨 위에 월 청구 할부금(원금+수수료) 표시',()=>{
+  const c=require('../customer-balance.js');
+  const r=c.loan(741000,24,5.9,7);
+  assert.equal(r.payment,32808);
+  assert.equal(Math.round(r.balance*5.9/1200),2625);
+});

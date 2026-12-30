@@ -704,7 +704,8 @@
         `<span class="cu-st is-${r.상태 === '취소' ? 'cancel' : 'back'}">${esc(r.상태)}</span>`) + reTag(r);
     }
     function unavailable(r) {
-      if (!eligible(r)) return '계산 제외';
+      /* 2026-12-30 종훈: 알뜰폰 무약정처럼 위약금이 없는 건은 '계산 제외' 대신 빈칸 */
+      if (!eligible(r)) return r.구분 === '유선' ? '계산 제외' : '';
       if (needFee(r)) return '월정액 확인 필요';
       if (![12,24].includes(r.약정기간)) return '약정기간 확인 필요';
       return r.개통일 > filters.date ? '개통 전' : '조건 확인';
@@ -774,6 +775,19 @@
           ${r.차감정책?pair('차감정책',won(r.차감정책)):''}${pair('VAT',won(w.VAT))}</dl>
       </details>`;
     }
+    /* 2026-12-30 종훈: 할부 있으면 한 달에 청구되는 할부금(원금 + 할부수수료)을 같이.
+       제로노트엔 수수료·월 납부액 칸이 없다 → 연 5.9% 원리금 균등으로 계산(통신 3사 방식). 달마다 내는 돈은 같고,
+       그 안의 원금·수수료 비율만 달라져서 이번 달(개통일 기준 다음 회차) 몫으로 나눠 보여 준다 */
+    function monthBill(r, a) {
+      if (!(r.할부원금 > 0)) return '';
+      if (!(r.할부개월 > 0) || !calc) return `<p class="cu-bill"><span>월 청구 할부금</span><b class="is-warn">기간 확인 필요</b></p>`;
+      const inst = (a && a.installment) || calc.loan(r.할부원금, r.할부개월, r.할부연율, calc.cycles(r.개통일, filters.date, r.할부개월));
+      if (!inst) return '';
+      if (!inst.remaining) return `<p class="cu-bill"><span>월 청구 할부금</span><b>할부 끝</b></p>`;
+      const fee = Math.round(inst.balance * r.할부연율 / 1200);
+      return `<p class="cu-bill"><span>월 청구 할부금</span><b>${won(inst.payment)}</b>
+        <small>원금 ${num(inst.payment - fee)} + 수수료 ${num(fee)} · ${inst.paid + 1}/${r.할부개월}회차 · 연 ${r.할부연율}% 계산</small></p>`;
+    }
     function previewRecord(r, a) {
       if (r.구분 === '유선') return wiredRecord(r);
       const c = contract(r, filters.date);
@@ -782,6 +796,7 @@
         r.할부개월 + '개월' + (a ? ' · 잔여 ' + a.remaining + '회' : '');
       const pair = (key, value) => `<div><dt>${key}</dt><dd>${esc(value || '—')}</dd></div>`;
       const penalty = r.할인유형 === '선택약정' ? '선택약정 반환금' : '공시지원금 위약금';
+      const bill = monthBill(r, a);
       return `${oldBar(r)}${profile(r)}
       <dl class="cu-facts">
         ${pair('개통일',r.개통일 ? r.개통일 + (usedLabel(r.개통일, filters.date) ? ' · ' + usedLabel(r.개통일, filters.date) : '') : '')}${pair('약정 만료',expiry)}
@@ -793,7 +808,7 @@
       </dl>` : (eligible(r) ? `<p class="cu-no-calc">${unavailable(r)}</p>` : '')}
       ${supportNote(r.추가지원금기록 ? r.추가공시지원 : null, a?.extra, filters.include)}
       ${notes(r)}${related(r)}
-      <details class="cu-private cu-history"${r.할부원금?' open':''}><summary>가입 · 할부 조건</summary><dl class="cu-facts">
+      <details class="cu-private cu-history"${r.할부원금?' open':''}><summary>가입 · 할부 조건</summary>${bill}<dl class="cu-facts">
         ${pair('가입유형',r.구분+' · '+r.가입유형)}${pair('할인유형',r.할인유형)}
         ${pair('할부원금',won(r.할부원금))}${pair('할부기간',installments)}
       </dl></details>`;

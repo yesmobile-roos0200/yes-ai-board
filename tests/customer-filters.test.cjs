@@ -96,7 +96,7 @@ test('고객번호 앞자리 0 보존 · 연락처 검색 · 한도 경계 · �
   edit('date','2026-11-20'); assert.doesNotMatch(box.innerHTML,/data-cu-open/);
   edit('date',TODAY); search('조건확인예시'); assert.doesNotMatch(box.innerHTML,/data-cu-open/);
   edit('limit',''); assert.match(box.innerHTML,/조건 확인/);
-  search('알뜰예시'); assert.match(box.innerHTML,/계산 제외/);
+  search('알뜰예시'); assert.doesNotMatch(box.innerHTML,/계산 제외/); // 종훈 12-30: 위약금 없는 알뜰폰은 빈칸
   edit('include',false); edit('metric','penalty'); edit('method','calendar'); search('선약예시');
   assert.match(box.innerHTML,/34,005원/);
   edit('limit','12,3'); assert.match(box.innerHTML,/금액을 확인/);

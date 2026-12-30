@@ -507,3 +507,10 @@ body.cu-lock{overflow:hidden}
 .cu-old-bar .cu-link{flex:none;min-height:32px;padding:0 2px;border:0;background:none;color:#fff;font-weight:700;text-decoration:underline;cursor:pointer}
 .cu-cost.is-old dd{text-decoration:line-through;color:#9aa1ae}
 @media(max-width:600px){.cu-old-bar{flex-wrap:wrap;gap:4px}}
+
+/* 2026-12-30 종훈: 가입·할부 조건 맨 위 월 청구 할부금(원금 + 수수료) */
+.cu-bill{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:10px 0 4px;padding:12px 14px;border-radius:10px;background:#f4f7fb}
+.cu-bill span{color:var(--c-sub);font-size:var(--t1)}
+.cu-bill b{font-size:20px;font-weight:800;color:var(--c-ink)}
+.cu-bill b.is-warn{font-size:var(--t2);color:#b9490a}
+.cu-bill small{flex-basis:100%;color:var(--c-sub);font-size:var(--t1)}
