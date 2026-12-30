@@ -258,8 +258,9 @@ test('추가지원금 위약금은 합계 설정과 무관하게 원금·추정�
   app.show('find'); await tick(); search('선약예시');
   const note=()=>box.innerHTML.match(/<div class="cu-support-note(?: is-strong)?">([\s\S]*?)<\/div>/)?.[1] || '';
   assert.match(note(),/추가지원금 위약금/);
-  assert.match(note(),/지원금 100,000원 · 산식 미확정 · 합계 제외/);
-  assert.match(note(),/추정 100,000원/);
+  assert.match(note(),/지원금 100,000원 · 산식 미확정/);
+  assert.match(note(),/cu-sum-tag">합계 제외</);  // 뮤즈 #673: 합계 제외는 배지로
+  assert.match(note(),/<small>추정<\/small>100,000원/);
   assert.match(box.innerHTML,/cu-support-note is-strong/);  // 종훈 12-30: 금액이 커서 강조
   assert.match(box.innerHTML,/예상 합계<\/dt><dd>34,597원/);
   edit('include',true);

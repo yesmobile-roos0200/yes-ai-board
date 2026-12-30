@@ -344,8 +344,12 @@
     const value = !calculated ? '확인 필요' : amount ? '추정 ' + won(estimate) : '0원';
     const info = [known ? '지원금 ' + won(amount) : '지원금 미기재',
       amount > 0 ? '산식 미확정' : '', calculated ? (include ? '합계 포함' : '합계 제외') : ''].filter(Boolean);
-    /* 2026-12-30 종훈: 금액이 커서 눈에 띄게 — 추정액이 있으면 테두리 상자·큰 글씨(합계 포함 여부는 그대로) */
-    return `<div class="cu-support-note${calculated && amount > 0 && estimate > 0 ? ' is-strong' : ''}"><span>추가지원금 위약금</span>
+    /* 2026-12-30 종훈: 금액이 커서 눈에 띄게 — 추정액이 있으면 테두리 상자·큰 글씨(합계 포함 여부는 그대로)
+       뮤즈 #673(종훈 '다 해'): 큰 숫자가 합계에 든 걸로 오해하지 않게 '합계 제외/포함'은 제목 옆 배지로, 숫자 앞 '추정'은 따로 또렷하게 */
+    const strong = calculated && amount > 0 && estimate > 0;
+    if (strong) return `<div class="cu-support-note is-strong"><span>추가지원금 위약금 <em class="cu-sum-tag${include ? ' is-in' : ''}">${include ? '합계 포함' : '합계 제외'}</em></span>
+      <span class="cu-support-info">${info.filter((t) => !/^합계/.test(t)).join(' · ')}</span><b><small>추정</small>${won(estimate)}</b></div>`;
+    return `<div class="cu-support-note"><span>추가지원금 위약금</span>
       <span class="cu-support-info">${info.join(' · ')}</span><b>${value}</b></div>`;
   }
   function mountBalance(box, r, today, esc, field, options) {

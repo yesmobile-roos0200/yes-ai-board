@@ -523,3 +523,21 @@ body.cu-lock{overflow:hidden}
   .cu-find td:nth-child(4){display:none}
   .cu-find .cu-day{justify-self:end;margin-right:0}
 }
+
+/* 2026-12-30 뮤즈 #672·#673 (종훈 '다 해') */
+/* #673: '합계 제외' 배지 + '추정' 또렷하게, 숫자 한 단계 진하게, 강조 상자는 합계 상자 바로 밑에 붙여 한 덩어리로 */
+.cu-sum-tag{display:inline-block;margin-left:6px;vertical-align:1px;border-radius:6px;background:#fdeee2;color:#9a3a05;font-size:12px;font-style:normal;font-weight:700;padding:2px 7px;white-space:nowrap}
+.cu-sum-tag.is-in{background:#e8f3ec;color:#15803d}
+.cu-support-note.is-strong b{color:#9a3a05}
+.cu-support-note.is-strong b small{margin-right:5px;font-size:var(--t1);font-weight:700;letter-spacing:0;color:#9a3a05}
+.cu-cost:has(+ .cu-support-note.is-strong){border-bottom-left-radius:0;border-bottom-right-radius:0}
+.cu-cost + .cu-support-note.is-strong{margin-top:-1px;border-top-left-radius:0;border-top-right-radius:0;border-top-color:#d8ebf9}
+/* #672: PC 상세가 길어져 스크롤해도 맨 위 제목(이름·번호·버튼)은 고정. 상세 펼침(접기 머리)이 있을 땐 그 머리가 대신 고정 */
+@media(min-width:901px){
+  .cu-record>.cu-profile{position:sticky;top:-18px;z-index:3;margin:-18px -22px 0;padding:18px 22px 10px;background:#fff}
+  .cu-record:has(.cu-inline)>.cu-profile{position:static;margin:0;padding:0 0 10px}
+  .cu-record>.cu-old-bar + .cu-profile{margin-top:0;padding-top:12px}
+}
+@media(min-width:901px) and (max-width:1020px){
+  .cu-record>.cu-profile{top:-16px;margin:-16px -16px 0;padding:16px 16px 10px}
+}
