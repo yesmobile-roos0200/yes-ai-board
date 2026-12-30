@@ -353,3 +353,7 @@ body.cu-lock{overflow:hidden}
   .cu-split{height:max(460px,calc(100dvh - var(--cu-split-top,420px) - 18px))}
   .cu-record{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ced6e1 transparent}
 }
+
+/* 2026-12-30 검색 결과가 '약정 만료'·금액 조건에 가려졌을 때 알림 */
+.cu-hidden{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 8px;padding:8px 12px;border:1px solid #f3d9b5;border-radius:10px;background:#fff8ee;color:#8a5a12;font-size:var(--t1,13px)}
+.cu-hidden .ln-btn{min-height:30px}

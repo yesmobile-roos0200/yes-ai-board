@@ -407,14 +407,14 @@
         return d.length >= 3 && d.length === tk.replace(/[\s\-]/g, '').length && (tel.includes(d) || customerNo.startsWith(d));
       });
     }
-    function findRows() {
+    function findRows(all) {
       const tokens = st.q.trim().split(/\s+/).filter(Boolean);
       let list = data.customers.slice();
       if (tokens.length) {
         const whole = squash(st.q);
         list = list.filter((r) => rowMatches(r, tokens) || (tokens.length > 1 && rowMatches(r, [whole])));
       }
-      if (st.soon) list = list.filter(isSoon);
+      if (st.soon && !all) list = list.filter(isSoon);
       return list.sort((a, b) => (a.개통일 < b.개통일 ? 1 : a.개통일 > b.개통일 ? -1 : 0));
     }
     /* 검색칸은 한 번만 만들고 결과 부분만 다시 그린다.
@@ -584,6 +584,9 @@
         return !limited || amounts[filters.metric]<=limit;
       });
       if (limited) list.sort((a,b)=>values.get(a)[filters.metric]-values.get(b)[filters.metric]);
+      /* 2026-12-30 검색은 942건 전체에서 찾는다. '약정 만료 60일 안'·금액 상한이 켜져 있으면 그 안에서만 보이니, 가려진 건수를 알려 준다 */
+      const hidden = st.q.trim() && (st.soon || limited) ? findRows(true).length - list.length : 0;
+      const hiddenHtml = hidden > 0 ? `<p class="cu-hidden">${[st.soon ? '약정 만료 60일 안' : '', limited ? '금액 조건' : ''].filter(Boolean).join(' · ')} 때문에 검색 결과 ${hidden}건이 가려져 있어요 <button type="button" class="ln-btn" data-cu-showall>전체에서 보기</button></p>` : '';
 
       if (desktop?.matches && !tableView && list.length) {
         const summary = document.createElement('p');
@@ -592,6 +595,7 @@
           (filters.include?'포함':'제외') + (limited?' · '+won(limit)+' 이하 · 계산 불가 건 제외':'');
         paintSplit(box, list, values, limited);
         box.prepend(summary);
+        if (hiddenHtml) summary.insertAdjacentHTML('afterend', hiddenHtml);
         fitSplit();
         return;
       }
@@ -612,7 +616,7 @@
           <td class="cu-go"><button type="button" class="ln-btn cu-open" data-cu-open="${esc(r.id)}">상세 <span aria-hidden="true">›</span></button></td>
         </tr>`;
       }).join('');
-      box.innerHTML = `<p class="cu-count">${list.length}건${st.q.trim() ? ` · '${esc(st.q.trim())}' 검색` : ''} · ${limited?'낮은 금액 순 · 계산 불가 건 제외':'최신 개통일 순'} · 금액은 ${metricLabel} 예상액${filters.include?'(추가지원금 포함)':''}</p>
+      box.innerHTML = hiddenHtml + `<p class="cu-count">${list.length}건${st.q.trim() ? ` · '${esc(st.q.trim())}' 검색` : ''} · ${limited?'낮은 금액 순 · 계산 불가 건 제외':'최신 개통일 순'} · 금액은 ${metricLabel} 예상액${filters.include?'(추가지원금 포함)':''}</p>
         ${list.length ? `<div class="cu-tablewrap"><table class="cu-table cu-find">
           <thead><tr><th>구분</th><th>고객명</th><th>연락처</th><th>통신사</th><th>단말(요금제)</th><th>개통일</th><th class="cu-price">${metricLabel}</th><th><span class="cu-vh">상세</span></th></tr></thead>
           <tbody>${body}</tbody></table></div>` : '<p class="cu-empty">조건에 맞는 고객이 없어요. <br><button type="button" class="ln-btn" data-clear-find>조건 모두 지우기</button></p>'}`;
@@ -970,6 +974,11 @@
       const open = e.target.closest('[data-cu-open]');
       if (open) { renderDetail(open.dataset.cuOpen); return; }
       if (e.target.closest('[data-cu-soon]')) { st.soon = !st.soon; renderFind(); return; }
+      if (e.target.closest('[data-cu-showall]')) {
+        st.soon = false; filters.limit = '';
+        const lim = host.querySelector('[data-cf="limit"]'); if (lim) lim.value = '';
+        renderFind(); return;
+      }
       const mb = e.target.closest('[data-cu-month]');
       if (mb) {
         const [y, m] = st.month.split('-').map(Number);
