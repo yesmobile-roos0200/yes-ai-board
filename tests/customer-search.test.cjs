@@ -18,7 +18,8 @@ const rows=[
   {id:3,'고객명':'라마 바사',phone:'010-3333-4444',customer_no:'54321'},
   {id:4,'고객명':'TESTNAME ALPHA',phone:'010-5555-6666',customer_no:'990101'},
   {id:5,'고객명':'홍길(엄마)',phone:'010-7777-8888',customer_no:'880808',seller_raw:'명국',seller_group:'명국'},
-  {id:6,'고객명':'선약손님',phone:'010-9999-0000',customer_no:'770707','할인유형':'선택약정','할부원금':400000,'월정액':400000,'개통일':'2026-06-01'}
+  {id:6,'고객명':'선약손님',phone:'010-9999-0000',customer_no:'770707','할인유형':'선택약정','할부원금':400000,'월정액':400000,'개통일':'2026-06-01'},
+  {id:7,'고객명':'제트손님',phone:'010-4545-6767',customer_no:'550505','할인유형':'선택약정','요금제':'ZEM플랜 베스트','개통일':'2026-08-13','출고가':319000,'추가공시지원':319000}
 ].map(o=>({...base,...o}));
 const wiredSale={'NO':900,'개통일':'2026-11-10','고객명':'유선손님','customer_no':'660606','phone':'010-1212-3434','개통요금제':null,'상품':'유선',
   '통신사':'SKT','거래처':'GS컴퍼니','모델명':'광랜인터넷 와이파이','가입유형':'신규','할인유형':null,'상태':'정상',seller_raw:'이종훈',seller_group:'이종훈'};
@@ -57,4 +58,10 @@ test('유선 판매(02)도 고객 조회에서 찾음',async()=>{
   const {count,box}=await setup();
   assert.equal(count('유선손님'),1); assert.match(box.innerHTML,/계산 제외/);
   assert.equal(count('1212'),1); assert.equal(count('광랜'),1); assert.equal(count('유선'),1);
+});
+test('월정액 빠진 선택약정은 요금제 이름으로 채움(ZEM플랜 베스트 26,000)',async()=>{
+  const {count,box}=await setup();
+  assert.equal(count('제트손님'),1); assert.doesNotMatch(box.innerHTML,/월정액 확인 필요/);
+  // 선택약정 반환금 29,565(제로노트 원본 화면과 같음) + 추가지원금 위약금 319,000
+  assert.match(box.innerHTML,/348,565원/);
 });
