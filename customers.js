@@ -993,7 +993,7 @@
           <td class="cu-name"><b>${esc(r.고객명)}</b>${tag}<span class="cu-sub">${esc(r['고객번호'] || '—')}</span></td>
           <td class="cu-tel">${esc(r.연락처)}</td>
           <td>${esc(r.통신사)}</td>
-          <td class="cu-dev">${esc(r.모델명)}<span class="cu-sub">${esc(r.요금제)}</span></td>
+          <td class="cu-dev"><span class="cu-tco">${esc(r.통신사)} · </span>${esc(r.모델명)}<span class="cu-sub">${esc(r.요금제)}</span></td>
           <td class="cu-day"><span class="cu-date">${esc(r.개통일)}</span><span class="cu-age">${usedLabel(r.개통일,filters.date)}</span>${dd}</td>
           <td class="cu-price cu-num">${estimate ? '<b data-metric="'+metricName()+'">'+won(estimate[filters.metric])+'</b>' :
             '<span class="cu-sub">'+unavailable(r)+'</span>'}</td>

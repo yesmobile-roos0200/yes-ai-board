@@ -515,3 +515,11 @@ body.cu-lock{overflow:hidden}
 .cu-bill b{font-size:20px;font-weight:800;color:var(--c-ink)}
 .cu-bill b.is-warn{font-size:var(--t2);color:#b9490a}
 .cu-bill small{flex-basis:100%;color:var(--c-sub);font-size:var(--t1)}
+
+/* 2026-12-30 폰 카드: 'KT M mobile'처럼 긴 통신사 이름이 'N일 사용'과 겹쳐서 통신사는 단말 줄 앞으로(PC는 그대로) */
+.cu-tco{display:none}
+@media(max-width:900px){
+  .cu-find .cu-tco{display:inline}
+  .cu-find td:nth-child(4){display:none}
+  .cu-find .cu-day{justify-self:end;margin-right:0}
+}
