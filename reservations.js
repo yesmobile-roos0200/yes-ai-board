@@ -291,7 +291,8 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       const title=short(r), model=r.model?.trim();
       const device=model&&!compact(title).includes(compact(model))?model:'';
       const sheet=r.hasSheet||r.post?.category==='견적서'||/견적서(?:\s*첨부|\s*전달|\s*안내)/.test(r.post?.title||'');
-      const amount=r.report?'':r.price!=null?'안내 '+money(r.price):sheet?'견적서 있음':r.quoted?'견적 안내':r.terms?'안내 조건 있음':'';
+      // 2026-12-30 종훈: 견적서 칩 안에선 전부 견적서라 '견적서 있음' 줄을 안 띄운다(다른 칩은 그대로).
+      const amount=r.report?'':r.price!=null?'안내 '+money(r.price):sheet?(!q&&mode==='견적서'?'':'견적서 있음'):r.quoted?'견적 안내':r.terms?'안내 조건 있음':'';
       const look=nextLook(r), due=contact(r), check=reminders(r);
       const info=[amount, expired(r)&&amount?'유효기간 지남':'', r.quoted&&amount?date(r.quoted)+' 안내':''].filter(Boolean);
       const auto=autoDate(r);
