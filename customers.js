@@ -486,8 +486,25 @@
       ];
       row.innerHTML = `<div class="ln-filters cu-tabs" role="tablist" aria-label="고객관리">${tabs.map((t) =>
         `<button type="button" class="ln-filter${st.tab === t.k ? ' active' : ''}" data-cu-tab="${t.k}" role="tab" aria-selected="${st.tab === t.k}" title="${esc(t.t)}">${esc(t.l)}</button>`).join('')}</div>`;
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(stickNav);
     }
 
+    /* 2026-12-30 뮤즈 #666: 스크롤하면 고객 조회·판매수익·거래처별정산 탭 줄이 상단바 밑에 반쯤 가려졌다.
+       메뉴 묶음(#tabs)을 음수 top 으로 붙여 메뉴 그리드는 위로 지나가고 탭 줄만 상단바 바로 밑에 남게 한다(CSS :has 와 짝).
+       검색칸은 그 탭 줄 바로 밑에 붙는다 — 높이가 폰·PC 가 달라서 재서 넣는다 */
+    function stickNav() {
+      const bar = document.querySelector('.topbar');
+      const nav = row && row.closest ? row.closest('#tabs') : null;
+      const tb = bar ? bar.offsetHeight : 0;
+      if (!nav || !row || row.hidden || !row.getBoundingClientRect) {
+        if (host.style) host.style.setProperty('--cu-top', tb + 'px');
+        return;
+      }
+      const n = nav.getBoundingClientRect(), r = row.getBoundingClientRect();
+      nav.style.setProperty('--cu-nav-top', Math.round(tb - (r.top - n.top)) + 'px');
+      if (host.style) host.style.setProperty('--cu-top', Math.round(tb + (n.bottom - r.top)) + 'px');
+    }
+    if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', () => stickNav());
     /* 제로노트 실자료 머리말 — 무엇을 보고 있는지(백업 기준일) 한 줄 */
     function banner(kind) {
       const n = kind === 'sales' ? data.sales.length : kind === 'settle' ? data.settle.length : data.customers.length;
@@ -708,7 +725,7 @@
             const value = values.get(r);
             return `<button type="button" class="cu-pick${r.재개통?' is-old':''}" data-pick="${i}" aria-pressed="${r===picked}" aria-controls="cu-record">
               <span class="cu-pick-line"><span><b>${esc(r.고객명)}</b>${statusTag(r)}</span><span>${esc(r.연락처)}</span></span>
-              <span class="cu-pick-line"><span>${r.구분==='유선'?'<span class="cu-kind is-wired">유선</span>':''}${esc(r.통신사)} · ${esc(r.모델명)}</span><span class="cu-pick-day">${esc(r.개통일)}</span></span>
+              <span class="cu-pick-line"><span>${r.구분==='유선'?'<span class="cu-kind is-wired">유선</span>':'<span class="cu-kind">무선</span>'}${esc(r.통신사)} · ${esc(r.모델명)}</span><span class="cu-pick-day">${esc(r.개통일)}</span></span>
               <span class="cu-pick-line"><span>${isSoon(r)?`<span class="cu-dd">만료 D-${contract(r,filters.date).left}</span>`:''}</span>
               <strong>${value?won(value[filters.metric]):r.구분==='유선'&&r.sale&&r.sale.고객지원?'지원 '+won(r.sale.고객지원):unavailable(r)}</strong></span>
             </button>`;
@@ -758,8 +775,7 @@
         <div id="cu-results"></div>`;
         host.querySelector('#cu-q').value = st.q;
         /* 검색칸은 상단바 바로 밑에 붙는다 — 상단바 높이가 폰·PC 가 달라서 재서 넣는다 */
-        const bar = document.querySelector('.topbar');
-        if (host.style) host.style.setProperty('--cu-top', (bar ? bar.offsetHeight : 0) + 'px');
+        stickNav();
       }
       const layout = host.querySelector('[data-layout]');
       layout.textContent = tableView ? '분할 보기' : '표로 보기';

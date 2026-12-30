@@ -3845,3 +3845,7 @@ body:not(.is-monthly-view):has(#view-issues:not([hidden])) #tabs.is-pp.has-subro
 #reservations.rc-quotes .rc-card em.sold{background:#dff3ea;color:#16594a;border-color:#7fb8a2}
 #reservations.rc-quotes .rc-card em.alert{background:#fff1e3;color:#8a3d06;border-color:#e9b98c}
 #reservations.rc-quotes .rc-card em.done{background:#eceef1;color:#4b5563;border-color:#b9c0ca}
+/* 2026-12-30 뮤즈 #666: 고객예약 상태 탭 — 누르는 높이·옆 여백 넉넉히, 건수 숫자 조금 크고 진하게 */
+#rc-modes>button,#reservations #rc-modes>button{height:48px;padding:0 18px}
+#rc-modes>button b{font-size:13.5px;color:#4a5160}
+@media (max-width:640px){#rc-modes>button,#reservations #rc-modes>button{height:46px;padding:0 12px}#rc-modes>button b{font-size:12.5px}}

@@ -397,3 +397,5 @@ body.cu-lock{overflow:hidden}
 .cb-inputs label{color:#3a4152}
 .cu-pick-day{color:var(--c-ink);font-weight:700;white-space:nowrap}
 
+/* 2026-12-30 뮤즈 #666 · 종훈: 스크롤해도 고객관리 탭 줄은 상단바 밑에 남는다(메뉴 그리드만 위로 지나감, 위치는 customers.js stickNav) + 탭 줄 아래 구분선 */
+#tabs:has(#nav-cust-row:not([hidden])){position:sticky;top:var(--cu-nav-top,-9999px);z-index:20;border-bottom:1px solid #dde2ea}
