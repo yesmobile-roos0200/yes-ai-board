@@ -162,6 +162,12 @@
     return (eligible(r) && calc && calc.term(r.개통일, r.약정기간, today)) || {left: Infinity};
   }
 
+  /* 2026-12-30 개통일부터 기준일까지 쓴 날 (계산 칸 '사용일수'와 같은 셈: 기준일 당일은 빼고 센다) */
+  function usedLabel(start, asOf) {
+    const p = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '') ? Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) : NaN;
+    const d = Math.round((p(asOf) - p(start)) / 864e5);
+    return !Number.isFinite(d) ? '' : d < 0 ? '개통 전' : d + '일 사용';
+  }
   function contractInputs(r) {
     const plan = r.할인유형 === '선택약정';
     return {type:plan?'선택약정':'지원금', start:r.개통일, months:r.약정기간,
@@ -444,7 +450,7 @@
         <div class="cu-model"><b>${esc(r.모델명)}</b><span class="cu-sub">${esc(r.개통모델)}</span></div>
       </div>
       <dl class="cu-facts">
-        ${pair('개통일',r.개통일)}${pair('가입유형',r.구분+' · '+ r.가입유형)}
+        ${pair('개통일',r.개통일 ? r.개통일 + (usedLabel(r.개통일, filters.date) ? ' · ' + usedLabel(r.개통일, filters.date) : '') : '')}${pair('가입유형',r.구분+' · '+ r.가입유형)}
         ${pair('요금제',r.요금제)}${pair('월정액',won(r.월정액))}
         ${pair('할인유형',r.할인유형)}${pair('약정 만료',expiry)}
         ${pair('할부원금',won(r.할부원금))}${pair('할부기간',installments)}
@@ -462,6 +468,13 @@
       </div>`;
     }
 
+    /* 2026-12-30 PC A안: 분할 상자를 화면 아래 끝까지 채운다 — 상자 윗선 위치를 재서 CSS 높이 계산에 넘긴다 */
+    function fitSplit() {
+      const split = host.querySelector('.cu-split');
+      if (!split || !host.style || !split.getBoundingClientRect) return;
+      host.style.setProperty('--cu-split-top', Math.round(split.getBoundingClientRect().top + (window.scrollY || 0)) + 'px');
+    }
+    window.addEventListener?.('resize', () => { if (st.tab === 'find') fitSplit(); });
     function paintSplit(box, list, values, limited) {
       const picked = list.find(r=>r.id===selectedId) || list[0];
       selectedId = picked.id;
@@ -578,6 +591,7 @@
           (filters.include?'포함':'제외') + (limited?' · '+won(limit)+' 이하 · 계산 불가 건 제외':'');
         paintSplit(box, list, values, limited);
         box.prepend(summary);
+        fitSplit();
         return;
       }
       const body = list.map((r) => {
@@ -631,7 +645,7 @@
       sheet.innerHTML = `<div class="cu-sheet">
         <div class="cu-sheet-head">
           <div><b class="cu-sheet-name">${esc(r.고객명)}</b>${r.상태 !== '정상' ? `<span class="cu-st is-${r.상태 === '취소' ? 'cancel' : 'back'}">${esc(r.상태)}</span>` : ''}
-            <span class="cu-sub">${esc(r.통신사)} · ${esc(r.모델명)} · ${esc(r.개통일)} 개통</span></div>
+            <span class="cu-sub">${esc(r.통신사)} · ${esc(r.모델명)} · ${esc(r.개통일)} 개통${usedLabel(r.개통일, opts.today ? opts.today() : ymd(new Date())) ? ' · ' + esc(usedLabel(r.개통일, opts.today ? opts.today() : ymd(new Date()))) : ''}</span></div>
           <button type="button" class="cu-x" data-cu-close aria-label="닫기"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
         </div>
         <div class="cu-contact">

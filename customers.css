@@ -295,7 +295,7 @@ body.cu-lock{overflow:hidden}
   .cu-listhead{padding:10px 16px;border-bottom:1px solid var(--c-line);color:var(--c-sub);font-size:var(--t1)}
   .cu-listhead b{font-size:var(--t2);color:var(--c-ink)}
   .cu-listhead span{color:var(--c-link);margin-left:3px}
-  .cu-choices{position:relative;flex:1 1 auto;height:0;min-height:400px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ced6e1 transparent}
+  .cu-choices{position:relative;flex:1 1 auto;height:0;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ced6e1 transparent}
   .cu-pick{display:block;width:100%;padding:11px 15px;border:0;border-bottom:1px solid var(--c-line);background:#fff;text-align:left;cursor:pointer;color:var(--c-sub);font-size:var(--t1);line-height:1.5;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
   .cu-pick:last-child{border-bottom:0}
   .cu-pick:hover{background:var(--c-soft)}
@@ -340,4 +340,14 @@ body.cu-lock{overflow:hidden}
   .cu-cost div{padding:0 9px}
   .cu-cost dd{font-size:18px}
   .cu-cost div:last-child dd{font-size:21px}
+}
+
+/* 2026-12-30 PC A안 (종훈 선택): 고객관리에서만 빠른 메뉴를 한 줄(10칸)로 줄이고, 분할 상자를 화면 아래 끝까지 채운다.
+   --cu-split-top 은 customers.js fitSplit() 이 잰 상자 윗선. 폰(900px 이하)은 그대로. */
+@media(min-width:901px){
+  body:has(#view-customers:not([hidden])) .pp-grid{grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin:8px 0}
+  body:has(#view-customers:not([hidden])) .pp-tile{flex-direction:row;height:40px;gap:6px;font-size:12.5px;border-radius:9px}
+  body:has(#view-customers:not([hidden])) .pp-tile-ico svg{width:17px;height:17px}
+  .cu-split{height:max(460px,calc(100dvh - var(--cu-split-top,420px) - 18px))}
+  .cu-record{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ced6e1 transparent}
 }
