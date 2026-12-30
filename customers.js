@@ -702,7 +702,7 @@
       selectedId = picked.id;
       box.innerHTML = `<div class="cu-split">
         <div class="cu-directory">
-          <div class="cu-listhead"><b>고객 목록${st.q.trim()||st.soon||limited?` <span>${list.length}건</span>`:''}</b>${limited?'낮은 금액 순':'최신 개통일 순'}</div>
+          <div class="cu-listhead"><b>고객 목록${st.q.trim()||st.soon||limited?` <span>${list.length}건</span>`:''}</b>${limited?'낮은 금액 순':st.soon?'만료 임박 순':'최신 개통일 순'}</div>
           <div class="cu-choices" role="group" aria-label="개통 기록">
           ${list.map((r,i)=>{
             const value = values.get(r);
@@ -805,6 +805,8 @@
         return !limited || amounts[filters.metric]<=limit;
       });
       if (limited) list.sort((a,b)=>values.get(a)[filters.metric]-values.get(b)[filters.metric]);
+      /* 2026-12-30 종훈: '약정 만료 60일 안'을 켜면 만료까지 제일 적게 남은 순 */
+      else if (st.soon) list.sort((a,b)=>contract(a,filters.date).left-contract(b,filters.date).left);
       /* 2026-12-30 검색은 942건 전체에서 찾는다. '약정 만료 60일 안'·금액 상한이 켜져 있으면 그 안에서만 보이니, 가려진 건수를 알려 준다 */
       const hidden = st.q.trim() && (st.soon || limited) ? findRows(true).length - list.length : 0;
       const hiddenHtml = hidden > 0 ? `<p class="cu-hidden">${[st.soon ? '약정 만료 60일 안' : '', limited ? '금액 조건' : ''].filter(Boolean).join(' · ')} 때문에 검색 결과 ${hidden}건이 가려져 있어요 <button type="button" class="ln-btn" data-cu-showall>전체에서 보기</button></p>` : '';
