@@ -307,8 +307,9 @@
   function mountBalance(box, r, today, esc, field, options) {
     if (r.구분 === '유선') return mountWired(box, r, today, esc, field, options);
     if (!eligible(r) || !calc || !calc.term(r.개통일, r.약정기간, today)) {
-      box.textContent = eligible(r) && ![12,24].includes(r.약정기간) ? '약정기간 확인 필요' : '계산 제외';
-      box.insertAdjacentHTML('beforeend',supportNote(r.추가지원금기록 ? r.추가공시지원 : null));
+      /* 2026-12-30 종훈: 위약금 없는 알뜰폰은 '계산 제외'·추가지원금 줄 없이 빈칸 */
+      box.textContent = !eligible(r) ? '' : ![12,24].includes(r.약정기간) ? '약정기간 확인 필요' : '계산 제외';
+      if (eligible(r) || r.추가공시지원 > 0) box.insertAdjacentHTML('beforeend',supportNote(r.추가지원금기록 ? r.추가공시지원 : null));
       return;
     }
     const plan = r.할인유형 === '선택약정';
@@ -806,7 +807,7 @@
         ${pair('잔여 할부금',won(a.principal))}${pair(penalty,won(a.base))}
         ${pair('예상 합계',won(a.total))}
       </dl>` : (eligible(r) ? `<p class="cu-no-calc">${unavailable(r)}</p>` : '')}
-      ${supportNote(r.추가지원금기록 ? r.추가공시지원 : null, a?.extra, filters.include)}
+      ${eligible(r) || r.추가공시지원 > 0 ? supportNote(r.추가지원금기록 ? r.추가공시지원 : null, a?.extra, filters.include) : ''}
       ${notes(r)}${related(r)}
       <details class="cu-private cu-history"${r.할부원금?' open':''}><summary>가입 · 할부 조건</summary>${bill}<dl class="cu-facts">
         ${pair('가입유형',r.구분+' · '+r.가입유형)}${pair('할인유형',r.할인유형)}
