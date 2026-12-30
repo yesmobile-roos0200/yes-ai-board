@@ -64,11 +64,11 @@ function dataset(){
   return {customers,sales,settle:settles,vendors};
 }
 
-function fixture(load){
+function fixture(load,opts={}){
   const host=element(),row=element(),box=host.querySelector('#cu-results');
   let rows=[];
   host.querySelectorAll=()=>rows;
-  const app=window.createCustomers({host,row,today:()=>TODAY,load:load===undefined?async()=>dataset():load});
+  const app=window.createCustomers({...opts,host,row,today:()=>TODAY,load:load===undefined?async()=>dataset():load});
   const tick=()=>new Promise(r=>setTimeout(r,0));
   const edit=(field,value)=>host.dispatch('input',{dataset:{cf:field},value,checked:value});
   const search=value=>host.dispatch('input',{id:'cu-q',value});
@@ -81,7 +81,7 @@ function fixture(load){
   const total=k=>host.querySelector('[data-sum="'+k+'"]').textContent;
   const select=(key,value)=>{rows=[];return host.dispatch('change',{closest:s=>s==='[data-cu-sel]'?{dataset:{cuSel:key},value}:null,value});};
   const month=val=>{rows=[];return host.dispatch('click',{closest:s=>s==='[data-cu-month]'?{dataset:{cuMonth:val}}:null});};
-  return {app,host,box,tick,edit,search,show,fill,read,total,select,month};
+  return {app,host,box,tick,edit,search,show,fill,read,total,select,month,lines:()=>rows};
 }
 
 test('고객번호 앞자리 0 보존 · 연락처 검색 · 한도 경계 · 기준일과 유통망 · 조건 확인',async()=>{
@@ -180,4 +180,72 @@ test('세션·권한 오류와 체험 화면에서는 실자료 대신 안내를
   b.app.show('find'); await b.tick();
   assert.match(b.host.innerHTML,/체험 화면/);
   assert.doesNotMatch(b.host.innerHTML,/가짜 샘플|테스트/);
+});
+
+test('정산 입력은 메뉴 재진입·새로고침에도 유지하고 다른 계정에는 보여 주지 않는다',async t=>{
+  const storage=new Map();
+  window.sessionStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+  t.after(()=>{delete window.sessionStorage;});
+  const opts={account:()=>'fixture-account',draftKey:'fixture-tab'};
+  const a=fixture(undefined,opts);
+  await a.show();
+  a.fill(0,'received','0'); a.fill(0,'gr','-10,000');
+  assert.doesNotMatch(storage.get(opts.draftKey),/지원금예시|고객명|연락처|phone/);
+  a.app.reset(); await a.show();
+  assert.match(a.host.innerHTML,/value="-10,000"/);
+  a.select('settleSeller','명국'); await a.show();
+  assert.doesNotMatch(a.host.innerHTML,/value="-10,000"/);
+  a.fill(0,'received','123,456');
+  a.select('settleSeller','전체');
+  const b=fixture(undefined,opts);
+  await b.show();
+  assert.match(b.host.innerHTML,/value="-10,000"/);
+  assert.match(b.host.innerHTML,/value="0"/);
+  b.select('settleSeller','명국'); await b.show();
+  assert.match(b.host.innerHTML,/value="123,456"/);
+  const other=fixture(undefined,{...opts,account:()=>'other-account'});
+  await other.show();
+  assert.doesNotMatch(other.host.innerHTML,/value="123,456"|value="-10,000"/);
+  assert.equal(storage.size,0);
+});
+
+test('정산 상태를 걸러도 전체 합계는 유지하고 0원과 미확인은 나눈다',async()=>{
+  const {show,fill,host,total,lines}=fixture();
+  await show();
+  fill(0,'received','0'); fill(1,'received','99999999');
+  const sums=total('delta');
+  const filter=state=>host.dispatch('click',{closest:s=>s==='[data-ledger-filter]'?{dataset:{ledgerFilter:state}}:null});
+  for (const [state,n] of [['pending',2],['short',1],['over',1],['match',0],['all',4]]) {
+    filter(state);
+    assert.equal(lines().filter(line=>!line.hidden).length,n);
+    assert.equal(total('delta'),sums);
+  }
+});
+
+test('수동으로 고른 판매자는 수익과 정산에 함께 적용한다',async()=>{
+  const {app,tick,select,show,host}=fixture();
+  app.show('sales'); await tick();
+  select('seller','명국'); await show();
+  assert.match(host.innerHTML,/value="명국" selected/);
+  select('settleSeller','전체'); app.show('sales');
+  assert.match(host.innerHTML,/value="전체" selected/);
+});
+
+test('이전 개통 건은 만료 임박 배지를 표시하지 않는다',async()=>{
+  const d=dataset();
+  d.customers=[customer({id:1,고객명:'사례',phone:'00000001',개통일:'2025-01-12'}),customer({id:2,고객명:'사례',phone:'00000001'})];
+  const {app,tick,search,box}=fixture(async()=>d);
+  app.show('find'); await tick(); search('사례');
+  assert.match(box.innerHTML,/이전 개통|재개통/);
+  assert.doesNotMatch(box.innerHTML,/class="cu-dd"/);
+});
+
+test('기존 금액을 바꿀 때 쉼표를 제거해도 전체 선택과 커서 위치를 유지한다',()=>{
+  const {host}=fixture();
+  for (const [start,end,expected] of [[0,6,[0,6]],[3,3,[2,2]],[1,5,[1,4]]]) {
+    let selection=[start,end];
+    host.dispatch('beforeinput',{dataset:{deposit:'received'},value:'12,000',selectionStart:start,selectionEnd:end,
+      setSelectionRange:(a,b)=>{selection=[a,b];}});
+    assert.deepEqual(selection,expected);
+  }
 });

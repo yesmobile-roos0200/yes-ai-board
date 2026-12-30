@@ -1426,6 +1426,7 @@
   }
 
   async function enter(session) {
+    if (!session || (state.session && state.session.user?.id !== session.user?.id)) clearCustomerSession();
     state.session = session || null;
     if (!session) {
       state.member = false; resetTileCounts();
@@ -3610,6 +3611,11 @@
      화면·계산은 customers.js 가 맡는다. 실자료는 Supabase xeronote_* 표에서 읽는다.
      표마다 RLS 로 종훈 계정(auth.uid)만 SELECT 할 수 있고, 공개 게시판 표(ai_board_*)·board-api 와는 분리돼 있다. */
   var cust = null;
+  const LEDGER_DRAFT = 'yes-core:ledger:tab:v1';
+  function clearCustomerSession() {
+    try { window.sessionStorage.removeItem(LEDGER_DRAFT); } catch (_) {}
+    cust?.clearSession?.();
+  }
   async function fetchXeronote(name) {
     const out = [];
     for (let from = 0; ; from += 1000) {
@@ -3633,6 +3639,7 @@
     showView('customers');
     if (!cust && window.createCustomers) {
       cust = window.createCustomers({ host: $('#cust-body'), row: $('#nav-cust-row'), esc, today: todayKstYmd,
+        account: () => state.session?.user?.id, draftKey: LEDGER_DRAFT,
         load: (DEMO || !db) ? null : loadXeronoteData });
     }
     if (cust) cust.show(tab || '');
@@ -6816,6 +6823,7 @@
   function forceLogin() {
     toast('로그인이 만료됐습니다. 다시 로그인해 주세요.');
     db.auth.signOut().catch(() => {});
+    clearCustomerSession();
     state.session = null;
     state.member = false; resetTileCounts();
     visitReading=null;
@@ -7340,6 +7348,7 @@
   async function doLogout() {
     if (DEMO) { leaveDemo(); return; }
     await db.auth.signOut().catch(() => {});
+    clearCustomerSession();
     state.session = null;
     state.member = false; resetTileCounts();
     visitReading=null;
@@ -7510,6 +7519,7 @@
 
     db.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
+        clearCustomerSession();
         state.session = null;
         state.member = false; resetTileCounts();
         state.loaded = false;

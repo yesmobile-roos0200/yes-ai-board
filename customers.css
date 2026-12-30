@@ -93,6 +93,24 @@
 .cu-k,.cu-no{white-space:nowrap;color:var(--c-sub)}
 .cu-day .cu-dd{margin-left:8px}
 .cu-find .cu-price{text-align:right}
+.cu-age{display:none}
+.cu-find tr{scroll-margin-top:calc(var(--cu-top,95px) + 68px)}
+.cu-find .is-old .cu-price b{color:var(--c-sub);font-weight:400}
+.cu-find .is-old,.cu-pick.is-old{background:#f8f9fc}
+.cu-plan{margin-top:6px;color:var(--c-sub)}
+.cu-sheet-head .cu-sub{word-break:keep-all}
+.cu-sheet .cu-calc{margin-top:14px}
+.cu-history,.cu-info{margin:10px 0 0;border-bottom:none}
+.cu-history+.cu-history,.cu-sec+.cu-sec{margin-top:0}
+.cu-history .cu-link b{display:block;font-weight:500}
+.cu-calc .cu-history .cu-link{height:auto;background:none;border:none;border-bottom:1px solid var(--c-line);padding:8px 0}
+.cu-calc .cu-memo p{font-size:var(--t2);color:var(--c-ink);margin:0}
+.cu-calc .cu-memo p+p{margin-top:8px}
+.cu-sheet .cb-total b{color:#a33e08}
+.cu-sheet .cb-total{border-color:var(--c-line)}
+.cu-modal .cu-sheet .cu-acts{width:auto;gap:4px}
+.cu-modal .cu-acts .ln-btn{flex:none;min-width:44px;min-height:44px;padding:0 6px;font-size:14px;background:var(--c-soft);border-color:transparent}
+.cu-sheet .cu-contact{column-gap:6px}
 .cu-price b,.cu-net{font-weight:700}
 .cu-go{text-align:right}
 .cu-open span{margin-left:4px}
@@ -114,6 +132,19 @@
 .cu-settle [data-state=over]{color:var(--c-warn)}
 .cu-settle [data-state=match]{color:var(--c-ok)}
 .cu-settle [data-state=pending]{color:var(--c-sub);font-weight:400}
+/* 정산 상태는 목록만 거르고 상단과 합계는 같은 조회 범위를 유지한다. */
+.cu-body .cu-align{margin-left:auto;padding:4px 8px;min-height:40px;color:var(--c-link);font-size:var(--t1);font-weight:600;background:none;border:none;cursor:pointer}
+.cu-ledger-filters,.cu-ledger-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cu-ledger-filters{margin:12px 0 6px}
+.cu-ledger-filters button{min-height:44px;border:1px solid var(--c-line);border-radius:10px;background:white;padding:0 12px;font-size:var(--t2);color:var(--c-sub);cursor:pointer}
+.cu-ledger-filters b{color:var(--c-ink);margin-left:4px}
+.cu-ledger-filters :is([data-ledger-filter=short],[data-ledger-filter=invalid]) b{color:var(--c-bad)}
+.cu-ledger-filters [data-ledger-filter=over] b{color:var(--c-warn)}
+.cu-ledger-filters [data-ledger-filter=match] b{color:var(--c-ok)}
+.cu-ledger-filters button[aria-pressed=true]{background:var(--c-link-bg);border-color:var(--c-link);color:var(--c-link);font-weight:700}
+.cu-ledger-meta{justify-content:space-between;font-size:var(--t1);color:var(--c-sub);margin-bottom:10px}
+.cu-settle tbody [data-ledger][hidden],.cu-ledger-filters [hidden]{display:none}
+.cu-body [data-ledger-empty]:not([hidden]) + .cu-tablewrap{display:none}
 .cu-explain{margin-top:12px;font-size:var(--t1);line-height:1.7;color:var(--c-sub);word-break:keep-all}
 
 /* ---------- 접는 줄 (모든 곳 같은 모양) ---------- */
@@ -194,7 +225,11 @@ body.cu-lock{overflow:hidden}
   .cu-stick{position:sticky;top:var(--cu-top,47px);z-index:5;margin:-8px 0 2px;padding:8px 0;background:#fff}
   .cu-findbar .cu-tools{margin:0 0 12px}
   .cu-limits{display:none}
-  .cu-limits.is-open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cu-limits.is-open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .cu-limits .cu-toggle{grid-column:1/-1;white-space:normal;grid-row:3;margin-right:74px;font-size:14px;word-break:keep-all}
+  .cu-limits .cu-toggle input{flex:none}
+  .cu-limits .ln-filter{grid-column:2;grid-row:3;justify-self:end;padding:0 10px}
+  .cu-limits :is(select,input:not([type=checkbox])){min-width:0;max-width:100%}
   .cu-tools .ln-sel{flex:1 1 40%;max-width:none;min-width:0}
   .cu-seg{flex:1 1 auto}
   .cu-seg button{flex:1 1 0;padding:0 8px}
@@ -214,18 +249,26 @@ body.cu-lock{overflow:hidden}
   .cu-table tbody td{padding:0;border:0}
 
   /* 고객: 왼쪽 = 누구(이름·번호·단말) / 오른쪽 = 언제·어디·얼마 */
-  .cu-find tbody tr{grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:14px 16px}
+  .cu-find tbody tr{grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:10px 14px;align-items:center}
+  .cu-find .cu-date,.cu-find .cu-name .cu-sub,.cu-find .cu-dev .cu-sub{display:none}
+  .cu-find .cu-age{display:inline}
+  .cu-find .cu-price b::before{content:attr(data-metric);display:block;color:var(--c-sub);font-size:var(--t1);font-weight:400}
+  .cu-find .cu-price b{line-height:1.5;color:var(--c-navy);font-size:var(--t3)}
+  .cu-find .cu-price .cu-sub{white-space:normal;word-break:keep-all}
+  .cu-find .cu-day:has(.cu-dd) .cu-age{display:none}
   .cu-find tbody tr:active{background:var(--c-soft)}
   .cu-find :is(.cu-k,.cu-go){display:none}
   .cu-find .cu-name{grid-area:1/1;overflow-wrap:anywhere}
   .cu-find .cu-name b{font-size:var(--t3)}
   .cu-find .cu-sub{display:inline;margin-left:6px}
-  .cu-find .cu-tel{grid-area:2/1}
+  .cu-find .cu-tel{grid-area:2/1;font-size:14px;overflow-wrap:anywhere}
   .cu-find .cu-dev{grid-area:3/1;font-size:var(--t1);line-height:22px;color:var(--c-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .cu-find .cu-day{grid-area:1/2;display:flex;flex-direction:row-reverse;align-items:center;gap:6px;font-size:var(--t1);color:var(--c-sub)}
   .cu-find .cu-day .cu-dd{margin:0}
-  .cu-find td:nth-child(4){grid-area:2/2;font-size:var(--t1);line-height:24px;text-align:right;color:var(--c-sub)}
-  .cu-find .cu-price{grid-area:3/2}
+  .cu-find td:nth-child(4){grid-area:1/2;align-self:start;justify-self:end;font-size:var(--t1);line-height:24px;color:var(--c-sub)}
+  .cu-find .cu-day{justify-self:start;margin-right:54px}
+  .cu-find .cu-day .cu-dd{padding:0 4px}
+  .cu-find .cu-price{grid-area:2/2/4/3}
   .cu-find .cu-price .cu-sub{margin:0}
 
   /* 판매수익 */
@@ -266,8 +309,7 @@ body.cu-lock{overflow:hidden}
   .cu-modal{align-items:stretch;padding:0}
   .cu-sheet{max-width:none;height:fit-content;min-height:100%;padding:0 16px 32px;border-radius:0}
   .cu-sheet-head{top:0;margin:0 -16px 14px;padding:12px 8px 12px 16px;border-radius:0}
-  .cu-acts{width:100%}
-  .cu-acts .ln-btn{flex:1 1 0;min-height:48px;padding:0 6px}
+
   .cu-grid{grid-template-columns:minmax(0,1fr)}
   .cb-bar label{width:100%}
   .cb-bar input{flex:1 1 auto}
@@ -292,41 +334,48 @@ body.cu-lock{overflow:hidden}
   .cu-split{display:grid;grid-template-columns:35% minmax(0,1fr);background:#fff;border:1px solid var(--c-line);border-radius:12px;overflow:hidden;font-variant-numeric:tabular-nums}
   .cu-directory{border-right:1px solid var(--c-line);display:flex;flex-direction:column;min-width:0}
   .cu-listhead,.cu-pick-line,.cu-profile,.cu-record-actions,.cu-phone{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-  .cu-listhead{padding:10px 16px;border-bottom:1px solid var(--c-line);color:var(--c-sub);font-size:var(--t1)}
+  .cu-listhead{padding:7px 12px;border-bottom:1px solid var(--c-line);color:var(--c-sub);font-size:var(--t1)}
   .cu-listhead b{font-size:var(--t2);color:var(--c-ink)}
   .cu-listhead span{color:var(--c-link);margin-left:3px}
   .cu-choices{position:relative;flex:1 1 auto;height:0;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ced6e1 transparent}
-  .cu-pick{display:block;width:100%;padding:11px 15px;border:0;border-bottom:1px solid var(--c-line);background:#fff;text-align:left;cursor:pointer;color:var(--c-sub);font-size:var(--t1);line-height:1.5;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .cu-pick{display:block;width:100%;padding:4px 12px;border:0;border-bottom:1px solid var(--c-line);background:#fff;text-align:left;cursor:pointer;color:var(--c-sub);font-size:var(--t1);line-height:1.5;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
   .cu-pick:last-child{border-bottom:0}
   .cu-pick:hover{background:var(--c-soft)}
   .cu-pick[aria-pressed=true]{background:var(--c-link-bg);box-shadow:inset 3px 0 var(--c-link)}
   .cu-body .cu-pick:focus-visible{outline-offset:-3px}
-  .cu-pick-line{row-gap:2px}
-  .cu-pick-line+.cu-pick-line{margin-top:3px}
+  .cu-pick-line{row-gap:0;line-height:1.3}
+  .cu-pick-line+.cu-pick-line{margin-top:0}
+  .cu-pick-line:nth-child(2){flex-wrap:nowrap}
+  .cu-pick-model{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .cu-pick-line strong{white-space:nowrap}
+  .cu-listhead small{font-size:var(--t1)}
+  .cu-pick .cu-re{font-size:12px;margin-left:4px;padding:1px 4px}
   .cu-pick-line:first-child,.cu-pick-line strong{color:var(--c-ink);font-size:var(--t2)}
   .cu-pick-line b{font-size:var(--t3)}
   .cu-pick-line span:last-child{white-space:nowrap}
   .cu-record{min-width:0;padding:18px 22px;overflow-wrap:anywhere}
-  .cu-profile{padding-bottom:15px;border-bottom:1px solid var(--c-line)}
+  .cu-profile{padding-bottom:10px;border-bottom:1px solid var(--c-line)}
   .cu-profile h3{margin:0 0 5px;font-size:var(--t4);line-height:1.35;color:var(--c-navy)}
   .cu-carrier{vertical-align:3px;display:inline-block;border-radius:6px;background:var(--c-link-bg);color:var(--c-link);font-size:var(--t1);padding:3px 8px}
   .cu-phone{justify-content:flex-start;column-gap:16px;font-size:var(--t3)}
   .cu-phone span{color:var(--c-sub);font-size:var(--t1)}
   .cu-phone b{font-size:var(--t2);color:var(--c-ink);margin-left:4px}
-  .cu-model{text-align:right;font-size:var(--t3)}
+  .cu-model{flex-basis:100%;font-size:var(--t2);font-weight:700}
   .cu-facts{margin:16px 0;display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
   .cu-facts div{display:grid;grid-template-columns:72px 1fr;align-items:baseline}
   .cu-record :is(.cu-facts,.cu-cost) dt{font-size:var(--t1);color:var(--c-sub)}
   .cu-record :is(.cu-facts,.cu-cost) dd{margin:0;font-weight:700;line-height:1.5;word-break:keep-all}
   .cu-cost{display:grid;grid-template-columns:1fr 1fr 1.1fr;align-items:end;margin:0;background:#eff7fd;border:1px solid #d8ebf9;border-radius:12px;padding:15px 0}
   .cu-cost div{padding:0 13px;min-width:0}
-  .cu-cost.is-4{grid-template-columns:1fr 1fr 1fr 1.4fr}
-  .cu-cost dd{white-space:nowrap}
+  .cu-cost.is-4{grid-template-columns:1fr 1fr 1fr 1.3fr}
+  .cu-cost dd{overflow-wrap:anywhere}
   .cu-cost div+div{border-left:1px solid #d2e4f2}
   .cu-cost dd{margin-top:4px;font-size:20px;letter-spacing:-.5px;color:var(--c-navy)}
   .cu-cost div:last-child dd{font-size:var(--t4);line-height:1.25;color:#b9490a}
   .cu-cost+.cu-sub{margin:8px 0 0}
   /* 2026-12-30 유선 상세: 고객 지원 금액을 크게, 위약금 칸은 작게 */
+  .cu-cost.is-4:not(.is-wired) div{padding-inline:8px}
+  .cu-cost.is-4:not(.is-wired) div:not(:last-child) dd{font-size:17px}
   .cu-cost.is-wired{grid-template-columns:1.2fr 1fr 1fr}
   .cu-cost.is-wired.is-4{grid-template-columns:1.1fr 1fr 1fr 1fr}
   .cu-cost.is-wired div:first-child dd{font-size:var(--t4);line-height:1.25;color:#b9490a}
@@ -337,8 +386,8 @@ body.cu-lock{overflow:hidden}
   .cu-record-notes{margin-top:16px;padding-top:14px;border-top:1px solid var(--c-line)}
   .cu-record-notes p{white-space:pre-line;margin:0 0 8px}
   .cu-record-notes b{display:block;margin-bottom:3px}
-  .cu-record-actions{justify-content:flex-end;margin-top:16px}
-  .cu-record-actions .ln-btn:last-child{background:var(--c-link-bg);border-color:#c4e0f1}
+  .cu-record-actions{justify-content:flex-end;margin:0}
+  .cu-record-actions .ln-btn:last-child{background:var(--c-navy);border-color:var(--c-navy);color:white}
   .cu-record-actions .ln-btn:hover{border-color:var(--c-link)}
 }
 @media(min-width:901px) and (max-width:1020px){
@@ -354,7 +403,7 @@ body.cu-lock{overflow:hidden}
 /* 2026-12-30 PC A안 (종훈 선택): 분할 상자를 화면 아래 끝까지 채운다. (메뉴 한 줄 줄이기는 종훈 요청으로 뺌 — 5×2 그대로)
    --cu-split-top 은 customers.js fitSplit() 이 잰 상자 윗선. 폰(900px 이하)은 그대로. */
 @media(min-width:901px){
-  .cu-split{height:max(460px,calc(100dvh - var(--cu-split-top,420px) - 18px))}
+  .cu-split{height:max(354px,calc(100dvh - var(--cu-split-top,420px) - 10px))}
   .cu-record{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ced6e1 transparent}
 }
 
@@ -385,7 +434,7 @@ body.cu-lock{overflow:hidden}
 /* 2026-12-30 재개통 표시: 같은 이름·번호로 새로 개통한 예전 기록 */
 .cu-re{display:inline-block;margin-left:6px;vertical-align:1px;border-radius:6px;background:#eef1f5;color:#5b6475;font-size:var(--t1);font-weight:600;padding:2px 7px;white-space:nowrap}
 .cu-pick.is-old strong{color:var(--c-sub);font-weight:500}
-.cu-cost.is-old{opacity:.55}
+.cu-cost.is-old,.cu-cost.is-old div:last-child dd{background:var(--c-soft);color:var(--c-sub)}
 .cu-re-note{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#f4f6f9;color:#3f4657;font-size:var(--t1)}
 
 /* 2026-12-30 뮤즈 #665 반영(종훈 "추천대로"): 경고 배지 · 유선/무선 배지 · 회색 글씨 진하게 */
@@ -395,7 +444,7 @@ body.cu-lock{overflow:hidden}
 .cu-kind.is-wired{background:var(--c-link-bg);color:var(--c-link)}
 .cu-settle .cu-kind{margin:0 4px}
 .cb-inputs label{color:#3a4152}
-.cu-pick-day{color:var(--c-ink);font-weight:700;white-space:nowrap}
+.cu-pick-day{color:var(--c-sub);white-space:nowrap}
 
 /* 2026-12-30 뮤즈 #666 · 종훈: 스크롤해도 고객관리 탭 줄은 상단바 밑에 남는다(메뉴 그리드만 위로 지나감, 위치는 customers.js stickNav) + 탭 줄 아래 구분선 */
 #tabs:has(#nav-cust-row:not([hidden])){position:sticky;top:var(--cu-nav-top,-9999px);z-index:20;border-bottom:1px solid #dde2ea}
@@ -408,7 +457,31 @@ body.cu-lock{overflow:hidden}
   /* 뮤즈 #666 14:52, 종훈 '둘 다 고쳐': 펼친 자리에서도 누구 상세인지 + 접기 버튼이 위에 붙어 보이게 */
   .cu-inline-head{position:sticky;top:-18px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -22px;padding:10px 22px;background:#fff;border-bottom:1px solid var(--c-line)}
   .cu-inline-head b{font-size:var(--t3);color:var(--c-navy)}
+  .cu-inline-head b span{margin-left:6px;font-size:var(--t1);font-weight:400;color:var(--c-sub)}
   .cu-inline-head .ln-btn{min-height:40px;padding:0 18px}
   .cu-inline-head{box-shadow:0 1px 0 var(--c-line),0 -18px 0 #fff}
 }
 @media(min-width:901px) and (max-width:1020px){.cu-inline-head{top:-16px;margin:0 -16px;padding:10px 16px}}
+
+@media(max-width:900px){
+  .cu-ledger-filters{gap:4px}
+  .cu-ledger-filters button{flex:1 0 auto;padding:0 5px;font-size:var(--t1)}
+  .cu-ledger-filters b{margin-left:0}
+  .cu-tools:has(.cu-align){margin-bottom:4px}
+  .cu-body .cu-align{min-height:36px}
+}
+
+@media(min-width:901px) and (max-width:1020px){
+  .cu-table.cu-settle :is(th,td){padding-inline:5px;font-size:14px}
+  .cu-table.cu-settle input{width:98px;padding-inline:5px}
+  .cu-body .cu-table.cu-settle .ln-btn{padding-inline:8px}
+}
+@media(max-width:359px){
+  .cu-limits.is-open{grid-template-columns:minmax(0,1fr)}
+  .cu-limits .cu-toggle,.cu-limits .ln-filter{grid-column:1;grid-row:5}
+  .cu-search input::placeholder{font-size:14px}
+  .cu-sum{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .cu-sum .is-main{margin-bottom:0}
+  .cu-settle tbody tr{grid-template-columns:76px minmax(0,1fr) 86px;gap:6px;padding:12px 9px}
+  .cu-table.cu-settle .cu-recv .ln-btn{font-size:13px;padding-inline:4px}
+}
