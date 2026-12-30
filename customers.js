@@ -491,6 +491,7 @@
         const wiredRows = ((raw && raw.sales) || []).filter((x) => str0(x['상품']) === '유선').map(adaptWired);
         data.wired = wiredRows.length;
         data.customers = ((raw && raw.customers) || []).map(adaptCustomer).concat(wiredRows);
+        markReopen(data.customers);
         data.sales = ((raw && raw.sales) || []).map(adaptSale);
         data.settle = ((raw && raw.settle) || []).map(adaptSettle);
         /* 정산리스트(03)에는 유선/무선 칸이 없다 → 판매수익(02)의 유선 상품 모델명으로 가른다(겹치는 모델명 없음) */
@@ -568,9 +569,31 @@
       if (st.tab === 'find' && host.querySelector('#cu-q')) renderFind();
     });
 
+    /* 2026-12-30 종훈: 같은 이름 + 같은 번호로 새로 개통한 기록이 있으면 예전 기록에 '재개통 · 새 개통일' 표시.
+       번호만으로 묶으면 가족·명의 변경(5묶음)까지 섞여서 이름+번호로 본다. 무선·유선은 따로(유선이 무선을 덮지 않게).
+       같은 날 두 건이면 순서를 몰라 표시하지 않는다. 예전 기록은 약정 만료 60일 목록에서 빼고 금액은 흐리게(참고). */
+    function markReopen(rows) {
+      const groups = new Map();
+      for (const r of rows) {
+        const tel = digits(r.연락처);
+        if (!tel || !r.고객명 || !r.개통일) continue;
+        const key = r.구분 + '|' + r.고객명.replace(/\s+/g, '') + '|' + tel;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(r);
+      }
+      for (const list of groups.values()) {
+        if (list.length < 2) continue;
+        list.sort((a, b) => a.개통일 < b.개통일 ? -1 : a.개통일 > b.개통일 ? 1 : 0);
+        list.forEach((r, i) => {
+          const next = list.slice(i + 1).find((x) => x.개통일 > r.개통일);
+          if (next) r.재개통 = next.개통일;
+        });
+      }
+    }
+    const reTag = (r) => r.재개통 ? `<span class="cu-re" title="같은 이름·번호로 ${esc(r.재개통)}에 새로 개통한 기록이 있어요">재개통 · ${esc(r.재개통.slice(2))}</span>` : '';
     function statusTag(r) {
-      return r.상태 === '정상' ? '' :
-        `<span class="cu-st is-${r.상태 === '취소' ? 'cancel' : 'back'}">${esc(r.상태)}</span>`;
+      return (r.상태 === '정상' ? '' :
+        `<span class="cu-st is-${r.상태 === '취소' ? 'cancel' : 'back'}">${esc(r.상태)}</span>`) + reTag(r);
     }
     function unavailable(r) {
       if (!eligible(r)) return '계산 제외';
@@ -633,7 +656,8 @@
         ${pair('할인유형',r.할인유형)}${pair('약정 만료',expiry)}
         ${pair('할부원금',won(r.할부원금))}${pair('할부기간',installments)}
       </dl>
-      ${a ? `<dl class="cu-cost${a.extra&&filters.include?' is-4':''}">
+      ${r.재개통 ? `<p class="cu-re-note">같은 이름·번호로 ${esc(r.재개통)}에 새로 개통한 기록이 있어요. 이 기록의 금액은 참고만 하세요.</p>` : ''}
+      ${a ? `<dl class="cu-cost${a.extra&&filters.include?' is-4':''}${r.재개통?' is-old':''}">
         ${pair('잔여 할부금',won(a.principal))}${pair(penalty,won(a.base))}
         ${a.extra&&filters.include?pair('유통망 위약금',won(a.extra)):''}
         ${pair('할부금 + 위약금',won(a.total))}
@@ -663,7 +687,7 @@
           <div class="cu-choices" role="group" aria-label="개통 기록">
           ${list.map((r,i)=>{
             const value = values.get(r);
-            return `<button type="button" class="cu-pick" data-pick="${i}" aria-pressed="${r===picked}" aria-controls="cu-record">
+            return `<button type="button" class="cu-pick${r.재개통?' is-old':''}" data-pick="${i}" aria-pressed="${r===picked}" aria-controls="cu-record">
               <span class="cu-pick-line"><span><b>${esc(r.고객명)}</b>${statusTag(r)}</span><span>${esc(r.연락처)}</span></span>
               <span class="cu-pick-line"><span>${esc(r.통신사)} · ${esc(r.모델명)}</span><span>${esc(r.개통일)}</span></span>
               <span class="cu-pick-line"><span>${isSoon(r)?`<span class="cu-dd">만료 D-${contract(r,filters.date).left}</span>`:''}</span>
@@ -735,7 +759,7 @@
       btn.setAttribute('aria-expanded', String(st.more));
       btn.innerHTML = `금액 조건${used ? ' 적용 중' : ''} <span aria-hidden="true">${st.more ? '▴' : '▾'}</span>`;
     }
-    const isSoon = (r) => { const c = contract(r, filters.date); return c.used >= 0 && c.left >= 0 && c.left <= 60; };
+    const isSoon = (r) => { if (r.재개통) return false; const c = contract(r, filters.date); return c.used >= 0 && c.left >= 0 && c.left <= 60; };
     function paintFind() {
       const box = host.querySelector('#cu-results');
       if (!box) return;
@@ -835,7 +859,7 @@
       sheet.setAttribute('aria-label', r.고객명 + ' 상세');
       sheet.innerHTML = `<div class="cu-sheet">
         <div class="cu-sheet-head">
-          <div><b class="cu-sheet-name">${esc(r.고객명)}</b>${r.상태 !== '정상' ? `<span class="cu-st is-${r.상태 === '취소' ? 'cancel' : 'back'}">${esc(r.상태)}</span>` : ''}
+          <div><b class="cu-sheet-name">${esc(r.고객명)}</b>${statusTag(r)}
             <span class="cu-sub">${esc(r.통신사)} · ${esc(r.모델명)} · ${esc(r.개통일)} 개통${usedLabel(r.개통일, opts.today ? opts.today() : ymd(new Date())) ? ' · ' + esc(usedLabel(r.개통일, opts.today ? opts.today() : ymd(new Date()))) : ''}</span></div>
           <button type="button" class="cu-x" data-cu-close aria-label="닫기"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
         </div>
