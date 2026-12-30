@@ -1369,11 +1369,23 @@
       render();
     });
     /* 입력칸은 그대로 두고 결과만 바꾼다 — 한글 조합 중에도(input) 바로 거르고, 조합이 끝나면(compositionend) 한 번 더 */
+    /* 2026-12-31 UX 점검 4번(종훈 '1~4번만'): 실자료처럼 목록이 크면 한 글자마다 통째로 다시 그리지 않고, 치는 게 0.15초 멈추면 그린다.
+       지울 때(빈칸)·검색 버튼(엔터)은 바로. 작은 목록(테스트 샘플)은 예전처럼 바로 그린다. */
+    let queryTimer = 0;
     const onQuery = (e) => {
       if (!e.target || e.target.id !== 'cu-q') return;
       if (st.q === e.target.value) return;
       st.q = e.target.value;
       selectedId = '';
+      clearTimeout(queryTimer);
+      if (data.customers.length > 300 && st.q.trim() && e.type === 'input') {
+        queryTimer = setTimeout(afterQuery, 150);
+        return;
+      }
+      afterQuery();
+    };
+    function afterQuery() {
+      queryTimer = 0;
       paintFind();
       // 검색창이 고정된 상태로 다시 찾으면 결과의 첫 줄부터 보인다.
       const stick = host.querySelector('.cu-stick');
@@ -1382,7 +1394,7 @@
         const delta = top - stick.getBoundingClientRect().bottom;
         if (!desktop?.matches && delta < 0) window.scrollBy(0,delta);
       }
-    };
+    }
     const metrics = {total:'할부금 + 위약금',penalty:'위약금',principal:'잔여 할부금'};
     function parseWon(raw, signed=false) {
       const v = raw.trim();

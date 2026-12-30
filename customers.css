@@ -541,3 +541,15 @@ body.cu-lock{overflow:hidden}
 @media(min-width:901px) and (max-width:1020px){
   .cu-record>.cu-profile{top:-16px;margin:-16px -16px 0;padding:16px 16px 10px}
 }
+
+/* 2026-12-31 UX 점검 1~3번 (종훈 '1~4번만') */
+/* 1: 지난 개통 회색 글자 대비 2.6 → 4.8 (빗금·'지난 개통' 표시는 그대로) */
+.cu-pick.is-old .cu-pick-line,.cu-pick.is-old b,.cu-find tr.is-old td,.cu-cost.is-old dd{color:#6b7385}
+/* 2·3: 폰(900px 이하) 누르는 곳 48px, 상세 전화·문자·복사 사이 8px */
+@media(max-width:900px){
+  #tabs .cu-tabs .ln-filter,.cu-body .ln-filter,.cu-body .ln-btn,.cu-modal .ln-btn,.cu-tools .ln-sel,.cu-seg button,.cu-link{min-height:48px}
+  .cu-tools .ln-sel,.cu-seg button{height:48px}
+  .cu-modal .cu-acts .ln-btn{min-width:48px;min-height:48px}
+  .cu-x{width:48px;height:48px}
+  .cu-modal .cu-sheet .cu-acts{gap:8px}
+}
