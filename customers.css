@@ -406,8 +406,9 @@ body.cu-lock{overflow:hidden}
   .cu-inline{margin-top:20px;border-top:1px solid var(--c-line);font-size:var(--t2);color:var(--c-ink)}
   .cu-inline>.cu-sec:first-child,.cu-inline>.cu-calc:first-child{margin-top:16px}
   /* 뮤즈 #666 14:52, 종훈 '둘 다 고쳐': 펼친 자리에서도 누구 상세인지 + 접기 버튼이 위에 붙어 보이게 */
-  .cu-inline-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -22px;padding:10px 22px;background:#fff;border-bottom:1px solid var(--c-line)}
+  .cu-inline-head{position:sticky;top:-18px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -22px;padding:10px 22px;background:#fff;border-bottom:1px solid var(--c-line)}
   .cu-inline-head b{font-size:var(--t3);color:var(--c-navy)}
-  .cu-inline-head .ln-btn{min-height:36px}
+  .cu-inline-head .ln-btn{min-height:40px;padding:0 18px}
+  .cu-inline-head{box-shadow:0 1px 0 var(--c-line),0 -18px 0 #fff}
 }
-@media(min-width:901px) and (max-width:1020px){.cu-inline-head{margin:0 -16px;padding:10px 16px}}
+@media(min-width:901px) and (max-width:1020px){.cu-inline-head{top:-16px;margin:0 -16px;padding:10px 16px}}
