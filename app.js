@@ -3259,11 +3259,20 @@
     if (histN) histN.textContent = state.issues ? String(issueStoreDone().length) : '…';
   }
 
+  /* 2026-12-30 뮤즈 #670-1 (종훈 '셋 다 고쳐'): 탭을 옮기면 검색어를 비운다.
+     세 탭이 검색어를 같이 쓰던 것(12-19 #369) 때문에 없는 단어가 다른 탭까지 따라가 목록이 텅 비어 보였다.
+     같은 탭으로 돌아올 때(글 상세 → 목록)는 검색어를 그대로 둔다. */
+  function setArchTab(want) {
+    const tab = want === 'history' || want === 'daily' ? want : 'core';
+    if (tab !== archTabKey()) { state.archQ = ''; state.archHistQ = ''; }
+    state.archTab = tab;
+  }
+
   /* 결산·자료실 세 탭 이동 — 상단 그리드 아래 소제목 탭(#nav-arch-row)에서 부른다 (2026-12-07) */
   function selectArchMode(want) {
     const tab = want === 'history' || want === 'daily' ? want : 'core';
     if (tab === archTabKey()) { renderArchive(); return; }
-    state.archTab = tab;
+    setArchTab(tab);
     const target = `#/archive?tab=${tab}`;
     if (location.hash === target) renderArchive();
     else location.hash = target;
@@ -3409,6 +3418,9 @@
 
   function renderArchive() {
     applyArchTab();
+    $$('.arch-search').forEach((inp) => { if (inp.value !== (state.archQ || '')) inp.value = state.archQ || ''; });
+    const histInp = $('#arch-hist-search');
+    if (histInp && histInp.value !== (state.archHistQ || '')) histInp.value = state.archHistQ || '';
     const a = state.arch;
     if (!a) return;
     const posts = a.posts || [];
@@ -3416,9 +3428,6 @@
     const filter = state.archFilter || 'all';
     const qRaw = String(state.archQ || '').trim();
     const q = qRaw.toLowerCase().replace(/\s+/g, '');
-    $$('.arch-search').forEach((inp) => { if (inp.value !== (state.archQ || '')) inp.value = state.archQ || ''; });
-    const histInp = $('#arch-hist-search');
-    if (histInp && histInp.value !== (state.archHistQ || '')) histInp.value = state.archHistQ || '';
     /* 2026-12-01: 매일 쌓이는 브리핑·일일결산과 다시 찾아볼 돈·세무 자료를 갈라 둔다 */
     const daily = posts.filter(isDailyReportPost).filter((p) => archMatch(p, q));
     const core = posts.filter((p) => !isDailyReportPost(p)).filter((p) => archMatch(p, q));
@@ -5243,6 +5252,13 @@
     if (box) box.innerHTML = html;
     const empty = $('#arch-history-empty');
     if (empty) empty.hidden = rows.length > 0;
+    /* 2026-12-30 뮤즈 #670-2: 칩 켜짐 표시를 완료 기록 화면에서 직접 맞춘다.
+       예전엔 업무 화면(renderIssues)에서만 바꿔서 자료실에서는 '전체'가 계속 켜져 보였다. */
+    $$('#arch-hist-filters .ln-filter').forEach((b) => {
+      const on = b.dataset.archHistFilter === cat;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
     const foot = $('#arch-history-foot');
     if (foot) foot.textContent = `매장업무 완료 ${rows.length}건${cat !== '전체' ? ` · ${cat}` : ''}${q ? ` · ‘${q}’ 검색` : ''}`;
     const n = $('#arch-mode-hist-n');
@@ -5336,12 +5352,6 @@
       const n = $('.ln-n', b);
       if (n && key) n.textContent = String(counts[key] || 0);
     });
-    $$('#arch-hist-filters .ln-filter').forEach((b) => {
-      const on = b.dataset.archHistFilter === (state.archHistCat || '전체');
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-pressed', String(on));
-    });
-
     const view = issViewGet(), monthView = view === '월별';
     const vIss = $('#view-issues');
     if (vIss) vIss.classList.toggle('is-listview', view !== '월별');
@@ -5903,7 +5913,7 @@
     if (archView) {
       archView.addEventListener('click', (e) => {
         const hf = e.target.closest('[data-arch-hist-filter]');
-        if (hf) { state.archHistCat = hf.dataset.archHistFilter; renderArchive(); return; }
+        if (hf) { state.archHistCat = hf.dataset.archHistFilter; renderIssueHistory(); return; }
         const ed = e.target.closest('[data-iss-edit]');
         if (ed) { openIssueForm(ed.dataset.issEdit); return; }
       });
@@ -6635,6 +6645,18 @@
     const anchor = pos.id && document.querySelector('#post-rows [data-list-id="' + pos.id + '"]');
     window.scrollTo({ top: anchor ? scrollY + anchor.getBoundingClientRect().top - pos.y : pos.scroll, behavior: 'instant' });
   }
+  /* 2026-12-30 뮤즈 #670-3: 자료실도 목록과 같은 방식 — 연 글 자리 기억 → 돌아오면 그 자리로 */
+  let archReturn = null;
+  function restoreArchScroll(pos) {
+    if (!pos || state.view !== 'archive') return;
+    const anchor = pos.id && document.querySelector('#view-archive a.arch-link[href="#/p/' + pos.id + '"]');
+    window.scrollTo({ top: anchor ? scrollY + anchor.getBoundingClientRect().top - pos.y : pos.scroll, behavior: 'instant' });
+  }
+  function takeArchReturn(here) {
+    const pos = archReturn;
+    archReturn = null;
+    return pos && pos.hash === here ? pos : null;
+  }
   function takeListReturn(here) {
     const pos = listReturn;
     listReturn = null;
@@ -6708,15 +6730,17 @@
 
     /* #/archive = 결산·자료실 — 자료·결산 글 + 완료 기록(issues 완료) */
     if (path === '/archive' || path === '/archive/') {
-      const t = params.get('tab');
-      state.archTab = t === 'history' ? 'history' : t === 'daily' ? 'daily' : 'core';
+      setArchTab(params.get('tab'));
       await loadArchive();
+      /* 2026-12-30 뮤즈 #670-3: 글을 열었다가 '목록'으로 돌아오면 그 글이 있던 자리로 */
+      const back = takeArchReturn(here);
+      if (back) restoreArchScroll(back);
       return;
     }
 
     /* #/history = 러버블 완료 기록 주소 — 결산·자료실 › 완료 기록으로 연결 (2026-11-28) */
     if (path === '/history' || path === '/history/') {
-      state.archTab = 'history';
+      setArchTab('history');
       await loadArchive();
       return;
     }
@@ -6947,7 +6971,7 @@
       if (btn.closest('#nav-grid')) markTileSeen(nav);
       const before = location.hash;
       if (nav === 'archive') {
-        state.archTab = 'core';
+        setArchTab('core');
         if (location.hash !== '#/archive') { location.hash = '#/archive'; return; }
         loadArchive(true);
         return;
@@ -7037,6 +7061,11 @@
         state.archOpen = Object.assign({}, state.archOpen, { [det.dataset.archMonth]: det.open });
       }, true);
       archView.addEventListener('click', (e) => {
+        const link = e.target.closest('a.arch-link');
+        if (link && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+          const m = /^#\/p\/(\d+)/.exec(link.getAttribute('href') || '');
+          if (m) archReturn = { hash: location.hash || '#/archive', scroll: scrollY, id: m[1], y: link.getBoundingClientRect().top };
+        }
         const more = e.target.closest('[data-arch-more]');
         if (!more) return;
         const ul = more.closest('.arch-rows');
