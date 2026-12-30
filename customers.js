@@ -391,8 +391,9 @@
     /* 2026-12-29 검색 고침: 띄어쓰기로 나눈 낱말이 모두 맞아야 나오고(순서 상관없음), 띄어쓰기·하이픈은 무시한다.
        숫자 3자리 이상은 연락처·고객번호도 본다 — '1074'·'0000-1074'·'01000001074' 다 같은 번호. */
     const squash = (t) => String(t || '').toLowerCase().replace(/[\s\-_.()·]/g, '');
+    /* 2026-12-30 판매자 칸은 검색에서 뺐다 — 실자료는 판매자가 거의 다 이종훈이라 '이종훈' 검색에 고객 대부분이 걸렸다. */
     function rowMatches(r, tokens) {
-      const text = squash([r.고객명, r.구분, r.통신사, r.개통모델, r.모델명, r.요금제, r.변경요금제, r.거래처, r.판매자, r.가입유형, r.상태].join(' '));
+      const text = squash([r.고객명, r.구분, r.통신사, r.개통모델, r.모델명, r.요금제, r.변경요금제, r.거래처, r.가입유형, r.상태].join(' '));
       const tel = digits(r.연락처), customerNo = digits(r['고객번호']);
       return tokens.every((tk) => {
         if (text.includes(squash(tk))) return true;
