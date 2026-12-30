@@ -48,7 +48,8 @@
       요금제: str0(r['요금제']),
       /* 2026-12-30 제로노트 내보내기부터 월정액 칸에 할부원금 값이 들어 있다(0 아닌 건 전부). 같으면 모르는 값으로 둔다 — 종훈 선택 */
       월정액: num0(r['월정액']) > 0 && num0(r['월정액']) === num0(r['할부원금']) ? 0 : num0(r['월정액']),
-      월정액확인: num0(r['월정액']) > 0 && num0(r['월정액']) === num0(r['할부원금']),
+      /* 백업의 월정액 칸은 0 이거나 할부원금 복사값뿐이다(942건 중 맞는 값 0건, 12-30 확인) → 둘 다 '확인 필요' */
+      월정액확인: num0(r['월정액']) <= 0 || num0(r['월정액']) === num0(r['할부원금']),
       월약정할인: num0(r['월약정할인']),
       변경요금제: str0(r['변경요금제']),
       변경등록일: str0(r['변경등록일']),
@@ -227,6 +228,7 @@
           <label>약정기간<select name="months"><option value="24">24개월 · 730일</option><option value="12" ${r.약정기간===12?'selected':''}>12개월 · 365일</option></select></label>
           ${input('carrier','이통사 지원금 (원)',r.공시지원금)}
           ${input('network','추가지원금 (원)',r.추가공시지원)}
+          ${input('fee','월정액 (원, 넣으면 25% 자동)','')}
           ${input('monthly','선약 월 할인액 (원)',contractInputs(r).monthly)}
           ${input('principal','할부원금 (원)',r.할부원금)}
           ${input('count','할부개월 (일시불 0)',r.할부개월,60)}
@@ -247,7 +249,7 @@
         <p>제로노트 고객관리(01)에는 약정기간·할부 이율이 없어 <b>24개월·연 5.9%</b>로 가정했어요. 다르면 '계산 조건 바꿔 보기'에서 바꿔 주세요.</p>\n        <p>일반 무선 해지 기준이며 요금제 변경 차액정산은 제외해요. 최종 금액은 통신사에서 확인하세요.</p>
       </details>`;
     if (needFee(r)) {
-      box.querySelector('.cb-head').insertAdjacentHTML('afterend', '<p class="cb-warn">제로노트 원본의 월정액이 할부원금 값으로 잘못 들어와 있어서 선약 월 할인액을 몰라요. 아래 \'계산 조건 바꿔 보기\'에서 선약 월 할인액을 넣으면 계산돼요.</p>');
+      box.querySelector('.cb-head').insertAdjacentHTML('afterend', '<p class="cb-warn">제로노트 백업에 월정액이 빠져 있어서(0원이거나 할부원금 값) 선약 월 할인액을 몰라요. 아래 \'계산 조건 바꿔 보기\'에서 월정액을 넣으면 25%로 계산돼요.</p>');
       box.querySelector('.cb-edit').open = true;
     }
     const el = name => box.querySelector(`[name="${name}"]`);
@@ -273,6 +275,7 @@
       const isPlan = el('kind').value === '선택약정';
       el('months').disabled = !isPlan;
       if (!isPlan) el('months').value = '24';
+      el('fee').parentElement.hidden = !isPlan;
       for (const k of ['accrued','monthly','carrier']) {
         el(k).disabled = k==='carrier' ? isPlan : !isPlan;
         el(k).parentElement.hidden = el(k).disabled;
@@ -323,6 +326,7 @@
     }
     function resetActual() { el('paid').value = ''; el('accrued').value = ''; }
     box.addEventListener('input', e=>{
+      if (e.target.name === 'fee' && el('fee').value !== '' && !el('fee').validity.badInput) el('monthly').value = Math.round(el('fee').valueAsNumber * 0.25);
       if (!['paid','accrued','include'].includes(e.target.name)) resetActual();
       render();
     });
@@ -552,7 +556,7 @@
         ${pair('할부금 + 위약금',won(a.total))}
       </dl>
       <p class="cu-sub">${esc(filters.date)} 기준 예상액 · 추가지원금 ${a.extra?(filters.include?'합계에 포함':'합계에서 뺌'):'없음'} · 실제 청구액은 통신사·계약서 확인 필요</p>` :
-      `<p class="cu-no-calc">${unavailable(r)} · ${!eligible(r)?'정상 상태의 통신 3사 무선 약정만 계산해요.':needFee(r)?'원본 월정액이 잘못 들어와 선약 할인액을 몰라요. 상세 · 계산에서 월 할인액을 넣으면 계산돼요.':'상세에서 개통일과 약정 조건을 확인하세요.'}</p>`}
+      `<p class="cu-no-calc">${unavailable(r)} · ${!eligible(r)?'정상 상태의 통신 3사 무선 약정만 계산해요.':needFee(r)?'백업에 월정액이 빠져 선약 할인액을 몰라요. 상세 · 계산에서 월정액을 넣으면 계산돼요.':'상세에서 개통일과 약정 조건을 확인하세요.'}</p>`}
       <div class="cu-record-notes">${memo.length ? memo.map(([k,v])=>`<p><b>${k}</b>${esc(v)}</p>`).join('') : '<p><b>상담 메모</b>등록된 메모가 없어요.</p>'}</div>
       <div class="cu-record-actions">
         ${digits(r.연락처)?`<button type="button" class="ln-btn" data-cu-copy="${esc(r.연락처)}">번호 복사</button>`:''}
