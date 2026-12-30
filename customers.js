@@ -789,7 +789,7 @@
       </dl>` : (eligible(r) ? `<p class="cu-no-calc">${unavailable(r)}</p>` : '')}
       ${supportNote(r.추가지원금기록 ? r.추가공시지원 : null, a?.extra, filters.include)}
       ${notes(r)}${related(r)}
-      <details class="cu-private cu-history"><summary>가입 · 할부 조건</summary><dl class="cu-facts">
+      <details class="cu-private cu-history"${r.할부원금?' open':''}><summary>가입 · 할부 조건</summary><dl class="cu-facts">
         ${pair('가입유형',r.구분+' · '+r.가입유형)}${pair('할인유형',r.할인유형)}
         ${pair('할부원금',won(r.할부원금))}${pair('할부기간',installments)}
       </dl></details>`;
