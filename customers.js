@@ -116,7 +116,10 @@
   function adaptWired(s) {
     const c = adaptCustomer({ ...s, '개통모델': s['모델명'], '요금제': s['개통요금제'] || '', '상품구분': '유선',
       '출고가': 0, '공시지원금': 0, '할부원금': 0, '할부개월': 0, '월정액': 0, '월약정할인': 0 });
-    return { ...c, id: 'w' + s['NO'], 구분: '유선', 모델명: str0(s['모델명']), 상태: str0(s['상태']) || '정상' };
+    /* 상세에 보일 판매 내역(02 판매수익 칸 그대로). 순이익 = 총수익 − 고객지원 − VAT (제로노트 원본 45건 모두 맞음) */
+    const sale = { 총수익: num0(s['총수익']), 리베이트SUM: num0(s['리베이트SUM']), 고객지원: num0(s['고객지원']),
+      현금지원: num0(s['현금지원']), VAT: num0(s['VAT']), 순이익: num0(s['순이익']) };
+    return { ...c, id: 'w' + s['NO'], 구분: '유선', 모델명: str0(s['모델명']), 상태: str0(s['상태']) || '정상', sale };
   }
   function adaptSettle(r) {
     return {
@@ -198,7 +201,8 @@
   }
   function mountBalance(box, r, today, esc, field, options) {
     if (!eligible(r) || !calc || !calc.term(r.개통일, r.약정기간, today)) {
-      box.textContent = eligible(r) && ![12,24].includes(r.약정기간) ?
+      box.textContent = r.구분 === '유선' ? '위약금 계산 제외 · 유선 위약금은 아직 계산하지 않아요. 대납 내역은 메모에서 봐요.' :
+        eligible(r) && ![12,24].includes(r.약정기간) ?
         '약정기간 확인 필요 · 기간이 비어 있거나 0개월이면 만료로 간주하지 않아요.' :
         '계산 제외 · 할부금과 위약금은 정상 상태의 SKT·KT·LG U+ 무선 약정만 추정해요.';
       return;
@@ -488,7 +492,41 @@
       if (![12,24].includes(r.약정기간)) return '약정기간 확인 필요';
       return r.개통일 > filters.date ? '개통 전' : '조건 확인';
     }
+    /* 2026-12-30 유선 판매 상세(종훈 요청): 상품·거래처·지원 금액. 위약금은 아직 계산 제외(유선 계산식은 따로 얹을 자리) */
+    function wiredRecord(r) {
+      const w = r.sale || {};
+      const pair = (key, value) => `<div><dt>${key}</dt><dd>${esc(value || '—')}</dd></div>`;
+      const memo = [['상담 메모',r.상담메모],['판매 메모',r.판매메모]].filter(([,v])=>v);
+      const used = r.개통일 ? r.개통일 + (usedLabel(r.개통일, filters.date) ? ' · ' + usedLabel(r.개통일, filters.date) : '') : '';
+      const extra = w.고객지원 - w.현금지원;
+      return `<div class="cu-profile">
+        <div><h3>${esc(r.고객명)}${statusTag(r)} <span class="cu-carrier">${esc(r.통신사)}</span></h3>
+          <div class="cu-phone">${esc(r.연락처 || '연락처 없음')}<span>고객번호 <b>${esc(r.고객번호 || '—')}</b></span></div>
+        </div>
+        <div class="cu-model"><b>${esc(r.모델명)}</b><span class="cu-sub">유선 판매</span></div>
+      </div>
+      <dl class="cu-facts">
+        ${pair('개통일',used)}${pair('가입유형','유선 · '+r.가입유형)}
+        ${pair('상품',r.모델명)}${pair('통신사',r.통신사)}
+        ${pair('거래처',r.거래처)}${pair('판매자',r.판매자)}
+      </dl>
+      <dl class="cu-cost is-wired">
+        ${pair('고객 지원',won(w.고객지원))}${pair('위약금 대납',r.위약금수납?won(r.위약금수납):'따로 기록 없음')}${pair('위약금 계산','계산 제외')}
+      </dl>
+      <p class="cu-sub">${extra > 0 ? '현금지원 ' + won(w.현금지원) + ' + 그 외 ' + won(extra) + ' · ' : ''}제로노트에 위약금 대납 칸이 비어 있어서 대납 내역은 메모에서 봐요</p>
+      <div class="cu-record-notes">${memo.length ? memo.map(([k,v])=>`<p><b>${k}</b>${esc(v)}</p>`).join('') : '<p><b>상담 메모</b>등록된 메모가 없어요.</p>'}</div>
+      <details class="cu-private cu-wired-private"><summary>정산 · 순이익<small>손님 앞에서는 접어 두기</small></summary>
+        <dl class="cu-facts">${pair('순이익',won(w.순이익))}${pair('총수익',won(w.총수익))}
+          ${pair('기본리베이트',won(r.기본리베이트))}${pair('추가정책',won(r.추가정책))}
+          ${r.차감정책?pair('차감정책',won(r.차감정책)):''}${pair('VAT',won(w.VAT))}</dl>
+      </details>
+      <div class="cu-record-actions">
+        ${digits(r.연락처)?`<button type="button" class="ln-btn" data-cu-copy="${esc(r.연락처)}">번호 복사</button>`:''}
+        <button type="button" class="ln-btn" data-cu-open="${esc(r.id)}">상세 보기</button>
+      </div>`;
+    }
     function previewRecord(r, a) {
+      if (r.구분 === '유선') return wiredRecord(r);
       const c = contract(r, filters.date);
       const expiry = c.end ? c.end + (c.left > 0 ? ' · D-' + c.left : ' · 만료') : '—';
       const installments = !r.할부원금 ? '할부 없음' : !r.할부개월 ? '기간 확인' :
@@ -542,7 +580,7 @@
               <span class="cu-pick-line"><span><b>${esc(r.고객명)}</b>${statusTag(r)}</span><span>${esc(r.연락처)}</span></span>
               <span class="cu-pick-line"><span>${esc(r.통신사)} · ${esc(r.모델명)}</span><span>${esc(r.개통일)}</span></span>
               <span class="cu-pick-line"><span>${isSoon(r)?`<span class="cu-dd">만료 D-${contract(r,filters.date).left}</span>`:''}</span>
-              <strong>${value?won(value[filters.metric]):unavailable(r)}</strong></span>
+              <strong>${value?won(value[filters.metric]):r.구분==='유선'&&r.sale&&r.sale.고객지원?'지원 '+won(r.sale.고객지원):unavailable(r)}</strong></span>
             </button>`;
           }).join('')}
           </div>
@@ -679,6 +717,14 @@
       const val = v == null || v === '' || v === 0 ? '—' : v;
       return `<div class="cu-f${cls ? ' ' + cls : ''}"><dt>${esc(k)}</dt><dd>${esc(val)}</dd></div>`;
     }
+    function wiredSections(r, sec, grid) {
+      const w = r.sale || {};
+      return `${sec('유선 상품', [['상품', r.모델명], ['통신사', r.통신사], ['가입유형', '유선 · ' + r.가입유형], ['개통일', r.개통일]])}
+        ${sec('기본', [['고객번호', r['고객번호'], '', true], ['구분', r.구분], ['상태', r.상태], ['거래처', r.거래처], ['판매자', r.판매자]])}
+        <details class="cu-sec cu-private"><summary>정산 · 순이익<small>손님 앞에서는 접어 두기</small></summary>
+          ${grid([['순이익', won(w.순이익), 'is-sum'], ['총수익', won(w.총수익)], ['고객지원', won(w.고객지원)], ['기본리베이트', won(r.기본리베이트)], ['추가정책', won(r.추가정책)], ['차감정책', won(r.차감정책)], ['VAT', won(w.VAT)]])}
+        </details>`;
+    }
     function renderDetail(id) {
       today = opts.today ? opts.today() : ymd(new Date());
       const r = data.customers.find((x) => x.id === id);
@@ -710,16 +756,17 @@
           <b>${esc(r.연락처 || '연락처 없음')}</b>
           ${tel ? `<span class="cu-acts"><a class="ln-btn cu-call is-main" href="tel:${tel}">전화</a><a class="ln-btn cu-call" href="sms:${tel}">문자</a><button type="button" class="ln-btn" data-cu-copy="${esc(r.연락처)}">번호 복사</button></span>` : ''}
         </div>
+        ${r.구분 === '유선' ? sec('지원 금액', [['고객 지원', won((r.sale || {}).고객지원), 'is-sum', true], ['현금지원', won((r.sale || {}).현금지원), '', true], ['위약금 대납', r.위약금수납 ? won(r.위약금수납) : '따로 기록 없음', '', true]]) : ''}
         ${memo.length ? `<div class="cu-memo">${memo.map(([k, v]) => `<p><b>${k}</b>${esc(v)}</p>`).join('')}</div>` : ''}
         ${others.length ? `<section class="cu-sec"><h3>같은 이름·번호 다른 기록 ${others.length}건</h3><ul class="cu-others">${others.map((o) =>
           `<li><button type="button" class="cu-link" data-cu-open="${esc(o.id)}">${esc(o.고객명)} · ${esc(o.연락처)} · ${esc(o.통신사)} ${esc(o.모델명)} · ${esc(o.개통일)}</button></li>`).join('')}</ul></section>` : ''}
         <section class="cu-calc"></section>
-        ${sec('개통·요금', [['개통모델', `${r.모델명} (${r.개통모델})`], ['가입유형', r.가입유형], ['요금제', r.요금제], ['월정액', feeText(r)], ['변경요금제', r.변경요금제], ['결합유형', r.결합유형], ['휴대폰보험', r.휴대폰보험], ['부가서비스', r.부가서비스], ['복지할인', r.복지할인], ['청구할인카드', r.청구할인카드]])}
+        ${r.구분 === '유선' ? wiredSections(r, sec, grid) : `${sec('개통·요금', [['개통모델', `${r.모델명} (${r.개통모델})`], ['가입유형', r.가입유형], ['요금제', r.요금제], ['월정액', feeText(r)], ['변경요금제', r.변경요금제], ['결합유형', r.결합유형], ['휴대폰보험', r.휴대폰보험], ['부가서비스', r.부가서비스], ['복지할인', r.복지할인], ['청구할인카드', r.청구할인카드]])}
         ${sec('할인·지원금', [['할인유형', r.할인유형], ['출고가', won(r.출고가)], ['공시지원금', won(r.공시지원금)], ['추가공시지원', won(r.추가공시지원)], ['할부원금', won(r.할부원금)], ['할부개월', r.할부개월 + '개월'], ['월약정할인', won(r.월약정할인)], ['단말할부지원', won(r.단말할부지원)], ['현금지원', won(r.현금지원)], ['현금지원약속일', r.현금지원약속일]])}
         ${sec('기본', [['고객번호', r['고객번호'], '', true], ['구분', r.구분], ['상태', r.상태], ['거래처', r.거래처], ['판매자', r.판매자]])}
         <details class="cu-sec cu-private"><summary>정산 · 순이익<small>손님 앞에서는 접어 두기</small></summary>
           ${grid([['순이익', won(m.net), 'is-sum'], ['총수익', won(m.rebate)], ['고객지원', won(m.support)], ['기본리베이트', won(r.기본리베이트)], ['추가정책', won(r.추가정책)], ['중고폰회수', won(r.중고폰회수)], ['차감정책', won(r.차감정책)], ['선납금', won(m.prepaid)], ['번호이동수수료', won(m.port)], ['고객에게받은돈', won(r.고객에게받은돈)]])}
-        </details>
+        </details>`}
       </div>`;
       mountBalance(sheet.querySelector('.cu-calc'), r, opts.today ? opts.today() : ymd(new Date()), esc, field, st.tab==='find'?{...filters}:{...filters,date:today});
       const from = document.querySelector('.cu-modal') ? st.from : document.activeElement;

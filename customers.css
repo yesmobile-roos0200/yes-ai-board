@@ -326,6 +326,12 @@ body.cu-lock{overflow:hidden}
   .cu-cost dd{margin-top:4px;font-size:20px;letter-spacing:-.5px;color:var(--c-navy)}
   .cu-cost div:last-child dd{font-size:var(--t4);line-height:1.25;color:#b9490a}
   .cu-cost+.cu-sub{margin:8px 0 0}
+  /* 2026-12-30 유선 상세: 고객 지원 금액을 크게, 위약금 칸은 작게 */
+  .cu-cost.is-wired{grid-template-columns:1.2fr 1fr 1fr}
+  .cu-cost.is-wired div:first-child dd{font-size:var(--t4);line-height:1.25;color:#b9490a}
+  .cu-cost.is-wired div:not(:first-child) dd{font-size:var(--t2);color:var(--c-ink);white-space:normal}
+  .cu-wired-private{margin-top:14px}
+  .cu-wired-private .cu-facts{margin:4px 0 14px}
   .cu-no-calc{background:var(--c-soft);padding:14px;color:var(--c-sub);border-radius:10px}
   .cu-record-notes{margin-top:16px;padding-top:14px;border-top:1px solid var(--c-line)}
   .cu-record-notes p{white-space:pre-line;margin:0 0 8px}
