@@ -3837,3 +3837,10 @@ body:not(.is-monthly-view):has(#view-issues:not([hidden])) #tabs.is-pp.has-subro
  #reservations #rc-modes>button{padding:0 4.5px;font-size:13px}
  #reservations #rc-modes>button b{font-size:11px}
 }
+/* 2026-12-30 뮤즈 #653, 종훈 '반영해': 견적서 칩 안은 상태가 섞여 보이니 상태 배지만 더 또렷하게(테두리·굵게·조금 크게). 다른 칩은 그대로 */
+#reservations.rc-quotes .rc-card em{font-size:13px;font-weight:800;padding:4px 9px;border:1px solid #c3ccd8;background:#f1f3f6;color:#3b4656}
+#reservations.rc-quotes .rc-card em.wait{background:#e2f0fc;color:#075f99;border-color:#8fc0e6}
+#reservations.rc-quotes .rc-card em.active{background:#e6f0fb;color:#1f4f7c;border-color:#83afd4}
+#reservations.rc-quotes .rc-card em.condition{background:#efebfa;color:#563f80;border-color:#ac9bce}
+#reservations.rc-quotes .rc-card em.sold{background:#dff3ea;color:#16594a;border-color:#7fb8a2}
+#reservations.rc-quotes .rc-card em.alert{background:#fff1e3;color:#8a3d06;border-color:#e9b98c}
