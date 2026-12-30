@@ -115,6 +115,7 @@
       usim지원: num0(r['usim지원']),
       위약금수납: num0(r['위약금수납']),
       추가공시지원: num0(r['추가공시지원']),
+      추가지원금기록: str0(r['추가공시지원']).trim() !== '' && Number.isFinite(Number(r['추가공시지원'])),
       할부수납: num0(r['할부수납']),
       단말할부지원: num0(r['단말할부지원']),
       고객에게받은돈: num0(r['고객에게받은돈']),
@@ -292,10 +293,21 @@
     box.addEventListener('input', render);
     render();
   }
+  // 추가지원금은 원금과 예상 위약금을 구분하고, 합계 포함 여부와 무관하게 표시한다.
+  function supportNote(amount, estimate, include) {
+    const known = Number.isSafeInteger(amount) && amount >= 0;
+    const calculated = known && Number.isSafeInteger(estimate) && estimate >= 0;
+    const value = !calculated ? '확인 필요' : amount ? '추정 ' + won(estimate) : '0원';
+    const info = [known ? '지원금 ' + won(amount) : '지원금 미기재',
+      amount > 0 ? '산식 미확정' : '', calculated ? (include ? '합계 포함' : '합계 제외') : ''].filter(Boolean);
+    return `<div class="cu-support-note"><span>추가지원금 위약금</span>
+      <span class="cu-support-info">${info.join(' · ')}</span><b>${value}</b></div>`;
+  }
   function mountBalance(box, r, today, esc, field, options) {
     if (r.구분 === '유선') return mountWired(box, r, today, esc, field, options);
     if (!eligible(r) || !calc || !calc.term(r.개통일, r.약정기간, today)) {
       box.textContent = eligible(r) && ![12,24].includes(r.약정기간) ? '약정기간 확인 필요' : '계산 제외';
+      box.insertAdjacentHTML('beforeend',supportNote(r.추가지원금기록 ? r.추가공시지원 : null));
       return;
     }
     const plan = r.할인유형 === '선택약정';
@@ -325,12 +337,12 @@
           ${input('paid','납부한 회차 (선택)','',60)}
           ${input('accrued','선약 누적 할인액 (원, 선택)','')}
         </div>
-        <label class="cb-check"><input type="checkbox" name="include" ${options.include?'checked':''}> 유통망(추가지원금) 위약금도 합계에 포함</label>
+        <label class="cb-check"><input type="checkbox" name="include" ${options.include?'checked':''}> 추가지원금 위약금 합계에 포함</label>
         <button type="button" data-reset>처음 조건으로 초기화</button>
       </details>
       <details class="cb-schedule"><summary>월별 잔액 · 위약금 표</summary><div data-schedule></div></details>
       <details><summary>계산 기준 · 주의사항</summary>
-        <p>이통사 지원금은 180일까지 전액, 이후에는 지원금 × 잔여일수 ÷ (전체 약정일수 − 180)으로 계산해요. 추가지원금(제로노트 '추가공시지원')도 같은 방식으로 추정해요. 공개된 통신사 공식 산식은 없고 계약서 조건을 따르니, 조건이 다르면 금액을 바꾸거나 합계에서 빼 주세요.</p>
+        <p>이통사 지원금은 180일까지 전액, 이후에는 지원금 × 잔여일수 ÷ (전체 약정일수 − 180)으로 계산해요. 추가지원금 위약금은 산식이 확정되지 않아 같은 방식으로 추정해요. 기본 합계에서는 제외하고, ‘합계에 포함’을 선택하면 추정액을 더해요.</p>
         <p>선택약정은 24개월이면 180일, 12개월이면 90일까지 누적 할인액 전액이에요. 이후 누적액에 잔여일수 ÷ (약정일수 − 해당 기준일수)를 곱해요. 누적 할인액은 초기에 늘 수 있어요.</p>
         <p>선약 월 할인액 기본값은 월정액의 25%예요. ${options.method==='cycle'?'개통일 기준으로 지난 개월 수에 남은 구간의 일수 비율을 더해요. 월말은 해당 월 마지막 날로 보정해요.':'달력 월별로 사용일수를 해당 월 일수로 나눠 합쳐요.'} 실제 할인 누계가 있으면 직접 입력하세요. 요금제 변경, 정지, 유예, 특약은 자동 반영되지 않아요.</p>
         <p>할부는 개통 다음 달 같은 날(없으면 월말)부터 원리금 균등 납부로 가정해요. 무이자는 연 0%를 입력하세요. 잔액은 미래 이자를 뺀 원금이에요. 실제 납부일과 반올림 방식에 따라 다를 수 있어요.</p>
@@ -347,6 +359,7 @@
     const detail = box.querySelector('.cb-schedule');
     const optional = k => el(k).value === '' && !el(k).validity.badInput ? undefined : el(k).valueAsNumber;
     let params;
+    let supportEntered = r.추가지원금기록;
     function showSchedule() {
       if (!detail.open || !params) return;
       const p = params;
@@ -372,6 +385,7 @@
       const p = {type:el('kind').value, start:el('start').value, months:Number(el('months').value),
         principal:n('principal'), count:n('count'), rate:n('rate'), carrier:isPlan?0:n('carrier'),
         monthly:isPlan?n('monthly'):0, network:n('network'), includeNetwork:el('include').checked, method:options.method};
+      const amount = supportEntered || p.network !== 0 ? p.network : null;
       const date = el('asOf').value;
       const c = calc.calculate(p,date,{paid:optional('paid'),accrued:isPlan?optional('accrued'):undefined});
       params = c ? p : null;
@@ -383,6 +397,7 @@
       if (!c) {
         more.textContent = '';
         out.textContent = date < p.start ? '개통일 이후 날짜를 선택하세요.' : '날짜·금액·할부개월과 납부 회차를 확인하세요. 할부원금이 있으면 할부개월이 필요해요.';
+        out.insertAdjacentHTML('beforeend',supportNote(amount));
         return;
       }
       const a = c.installment;
@@ -393,10 +408,10 @@
       const moreOpen = !!more.querySelector('details')?.open;   // 기준일을 바꿔도 펼친 상태 유지
       const back = isPlan ? '선택약정 반환금' : '공시지원금 위약금';
       out.innerHTML = `<div class="cb-total"><span>${date===today?'오늘':esc(date)} 예상 합계</span><b>${won(c.total)}</b></div>
+        ${supportNote(amount,c.network,p.includeNetwork)}
         <dl class="cu-grid cb-key">
           ${field('잔여 할부금',won(a.balance))}
           ${field(back,won(c.carrier+c.refund))}
-          ${p.network?field(p.includeNetwork?'유통망 위약금 (합계 포함)':'참고 · 유통망 위약금 (미청구)',won(c.network),p.includeNetwork?'':'is-note'):''}
           ${field('약정 만료',(c.left>0?'D-'+num(c.left)+' · ':'만료됨 · ')+c.end)}
         </dl>
         <p>${p.type} ${p.months}개월 · ${phase}</p>`;
@@ -406,7 +421,6 @@
           ${field('납부 / 전체',p.principal ? a.paid+' / '+p.count+'회' : '할부 없음')}
           ${field('월 납부액 (이자 포함)',won(a.remaining?a.payment:0))}
           ${field(back,won(c.carrier+c.refund))}
-          ${field('유통망 위약금'+(p.includeNetwork?' (합계 포함)':' (미청구 · 합계 제외)'),won(c.network))}
           ${field(isPlan?'선약 누적 할인액':'이통사 지원금',won(isPlan?c.accrued:p.carrier))}
         </dl>
         <p>${p.principal?'연 '+p.rate+'% · '+a.remaining+'회 남음 · ':''}${optional('paid')!=null||(isPlan&&optional('accrued')!=null)?'직접 입력 반영':'자동 추정'}${isPlan?(options.method==='cycle'?' · 개통일 기준 추정':' · 달력 월 기준 추정'):''}</p></details>`;
@@ -414,6 +428,7 @@
     }
     function resetActual() { el('paid').value = ''; el('accrued').value = ''; }
     box.addEventListener('input', e=>{
+      if (e.target.name === 'network') supportEntered = true;
       if (e.target.name === 'fee' && el('fee').value !== '' && !el('fee').validity.badInput) el('monthly').value = Math.round(el('fee').valueAsNumber * 0.25);
       if (!['paid','accrued','include'].includes(e.target.name)) resetActual();
       render();
@@ -768,13 +783,11 @@
         ${pair('개통일',r.개통일 ? r.개통일 + (usedLabel(r.개통일, filters.date) ? ' · ' + usedLabel(r.개통일, filters.date) : '') : '')}${pair('약정 만료',expiry)}
         ${pair('요금제',r.요금제)}${r.월정액확인?'<div><dt>월정액</dt><dd><span class="cu-warn-tag">확인 필요</span></dd></div>':pair('월정액',feeText(r))}
       </dl>
-      ${a ? `<dl class="cu-cost${a.extra&&filters.include?' is-4':''}${r.재개통?' is-old':''}">
+      ${a ? `<dl class="cu-cost${r.재개통?' is-old':''}">
         ${pair('잔여 할부금',won(a.principal))}${pair(penalty,won(a.base))}
-        ${a.extra&&filters.include?pair('유통망 위약금',won(a.extra)):''}
         ${pair('예상 합계',won(a.total))}
-      </dl>
-      ${a.extra&&!filters.include?`<p class="cu-sub">합계 제외 · 유통망 위약금 ${won(a.extra)}</p>`:''}` :
-      (eligible(r) ? `<p class="cu-no-calc">${unavailable(r)}</p>` : '')}
+      </dl>` : (eligible(r) ? `<p class="cu-no-calc">${unavailable(r)}</p>` : '')}
+      ${supportNote(r.추가지원금기록 ? r.추가공시지원 : null, a?.extra, filters.include)}
       ${notes(r)}${related(r)}
       <details class="cu-private cu-history"><summary>가입 · 할부 조건</summary><dl class="cu-facts">
         ${pair('가입유형',r.구분+' · '+r.가입유형)}${pair('할인유형',r.할인유형)}
@@ -848,7 +861,7 @@
           <label>비교 항목<select data-cf="metric">${Object.entries(metrics).map(([k,v])=>`<option value="${k}" ${k===filters.metric?'selected':''}>${v}</option>`).join('')}</select></label>
           <label>금액 상한 (원)<input type="text" data-cf="limit" inputmode="numeric" placeholder="전체 금액" value="${esc(filters.limit)}" maxlength="15"></label>
           <label>선약 할인 추정<select data-cf="method"><option value="cycle">개통일 기준</option><option value="calendar" ${filters.method==='calendar'?'selected':''}>달력 월 기준</option></select></label>
-          <label class="cu-toggle"><input type="checkbox" data-cf="include" ${filters.include?'checked':''}>유통망 위약금 합계에 포함</label>
+          <label class="cu-toggle"><input type="checkbox" data-cf="include" ${filters.include?'checked':''}>추가지원금 위약금 합계에 포함</label>
           <button type="button" class="ln-filter" data-clear-find>초기화</button>
         </div>
         <div id="cu-results"></div>`;
@@ -910,7 +923,7 @@
       const hiddenHtml = hidden > 0 ? `<p class="cu-hidden">${[st.soon ? '약정 만료 60일 안' : '', limited ? '금액 조건' : ''].filter(Boolean).join(' · ')} 때문에 검색 결과 ${hidden}건이 가려져 있어요 <button type="button" class="ln-btn" data-cu-showall>전체에서 보기</button></p>` : '';
 
       if (desktop?.matches && !tableView && list.length) {
-        const note = [filters.date!==today?filters.date+' 기준':'',filters.include?'유통망 위약금 포함':'', limited?won(limit)+' 이하':''].filter(Boolean).join(' · ');
+        const note = [filters.date!==today?filters.date+' 기준':'',filters.include?'추가지원금 위약금 포함':'', limited?won(limit)+' 이하':''].filter(Boolean).join(' · ');
         paintSplit(box, list, values, limited);
         if (hiddenHtml) box.insertAdjacentHTML('afterbegin', hiddenHtml);
         if (note) box.insertAdjacentHTML('afterbegin', `<p class="cu-count">${esc(note)}</p>`);
@@ -935,7 +948,7 @@
         </tr>`;
       }).join('');
       const summary = [st.q.trim()||st.soon||limited ? list.length+'건' : '', filters.date!==today ? filters.date+' 기준':'',
-        limited ? metricLabel+' '+won(limit)+' 이하' : '',filters.include?'유통망 위약금 포함':''].filter(Boolean).join(' · ');
+        limited ? metricLabel+' '+won(limit)+' 이하' : '',filters.include?'추가지원금 위약금 포함':''].filter(Boolean).join(' · ');
       box.innerHTML = hiddenHtml + `${summary?`<p class="cu-count">${esc(summary)}</p>`:''}
         ${list.length ? `<div class="cu-tablewrap"><table class="cu-table cu-find">
           <thead><tr><th>구분</th><th>고객명</th><th>연락처</th><th>통신사</th><th>단말(요금제)</th><th>개통일</th><th class="cu-price">${metricLabel}</th><th><span class="cu-vh">상세</span></th></tr></thead>
@@ -980,7 +993,7 @@
         <section class="cu-calc"></section>
         ${into ? '' : notes(r)+related(r)}
         ${r.구분 === '유선' ? wiredSections(r, sec, grid) : `${sec('개통·요금', [['개통모델', r.개통모델 && r.개통모델 !== r.모델명 ? `${r.모델명} (${r.개통모델})` : r.모델명], ['가입유형', r.가입유형], ['요금제', r.요금제], ['월정액', feeText(r), r.월정액확인 ? 'is-warn' : ''], ['변경요금제', r.변경요금제], ['결합유형', r.결합유형], ['휴대폰보험', r.휴대폰보험], ['부가서비스', r.부가서비스], ['복지할인', r.복지할인], ['청구할인카드', r.청구할인카드]])}
-        ${sec('할인·지원금', [['할인유형', r.할인유형], ['출고가', won(r.출고가)], ['공시지원금', won(r.공시지원금)], ['추가공시지원', won(r.추가공시지원)], ['할부원금', won(r.할부원금)], ['할부개월', r.할부개월 + '개월'], ['월약정할인', won(r.월약정할인)], ['단말할부지원', won(r.단말할부지원)], ['현금지원', won(r.현금지원)], ['현금지원약속일', r.현금지원약속일]])}
+        ${sec('할인·지원금', [['할인유형', r.할인유형], ['출고가', won(r.출고가)], ['공시지원금', won(r.공시지원금)], ['추가지원금', r.추가지원금기록 ? won(r.추가공시지원) : '미기재', '', true], ['할부원금', won(r.할부원금)], ['할부개월', r.할부개월 + '개월'], ['월약정할인', won(r.월약정할인)], ['단말할부지원', won(r.단말할부지원)], ['현금지원', won(r.현금지원)], ['현금지원약속일', r.현금지원약속일]])}
         ${sec('기본', [['고객번호', r['고객번호'], '', true], ['구분', r.구분], ['상태', r.상태], ['거래처', r.거래처], ['판매자', r.판매자]])}
         <details class="cu-sec cu-private"><summary>정산 · 순이익</summary>
           ${grid([['순이익', won(m.net), 'is-sum'], ['총수익', won(m.rebate)], ['고객지원', won(m.support)], ['기본리베이트', won(r.기본리베이트)], ['추가정책', won(r.추가정책)], ['중고폰회수', won(r.중고폰회수)], ['차감정책', won(r.차감정책)], ['선납금', won(m.prepaid)], ['번호이동수수료', won(m.port)], ['고객에게받은돈', won(r.고객에게받은돈)]])}
@@ -1198,7 +1211,7 @@
         ${groups.length ? `<div class="cu-tablewrap"><table class="cu-table cu-settle">
           <thead><tr><th>거래처</th><th>리베이트</th><th>총선납금액</th><th>번이 수수료</th><th>월 GR ±</th><th>입금 예정</th><th>실제 입금</th><th>차액</th></tr></thead>
           ${sumRow('tbody', 'cu-sumtop')}<tbody>${body}</tbody>${sumRow('tfoot', '')}</table></div>` : '<p class="cu-empty">이 달에 조건에 맞는 정산 기록이 없어요. 다른 달이나 판매자를 골라 보세요.</p>'}
-        <details class="cu-explain"><summary>계산 방식</summary>입금 예정 = 리베이트 − 총선납금액 − 번이 수수료 + 월 GR · 제로노트 거래처별정산 화면과 같은 식이에요. 총선납금액은 가입비·유심·택배·퀵·악세서리·추가공시·단말할부지원에 '반영'으로 표시된 위약금·할부수납·선입금을 더한 값이고, 판매자 기본은 원본처럼 전체이고, 판매자는 판매수익의 실제 판매자(거래처 이름과 무관)예요. 판매수익의 고객지원·세액과 별도<br>
+        <details class="cu-explain"><summary>계산 방식</summary>입금 예정 = 리베이트 − 총선납금액 − 번이 수수료 + 월 GR · 제로노트 거래처별정산 화면과 같은 식이에요. 총선납금액은 가입비·유심·택배·퀵·악세서리·추가지원금·단말할부지원에 '반영'으로 표시된 위약금·할부수납·선입금을 더한 값이고, 판매자 기본은 원본처럼 전체이고, 판매자는 판매수익의 실제 판매자(거래처 이름과 무관)예요. 판매수익의 고객지원·세액과 별도<br>
           차액 = 실제 입금 − 입금 예정 · 실제 입금과 차액 합계에는 입력한 건만 포함해요. 미입금은 0을 입력하세요.<br>
           월 GR과 입금액은 월·판매자·거래처·통신사·유무선별로 이 탭에서만 보관해요. 탭을 닫거나 로그아웃하면 지워져요. 입금 상태를 걸러도 합계는 선택한 월과 판매자 등 전체 조회 범위 기준이에요.</details>`;
       if (groups.length) updateLedger();
