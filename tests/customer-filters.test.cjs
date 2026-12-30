@@ -88,7 +88,7 @@ test('고객번호 앞자리 0 보존 · 연락처 검색 · 한도 경계 · �
   app.show('find'); await tick();
   search('001234'); assert.match(box.innerHTML,/지원금예시/);
   search('0000-7002'); assert.match(box.innerHTML,/선약예시/);
-  search('선약예시'); edit('limit','34,596'); assert.doesNotMatch(box.innerHTML,/data-cu-open/);
+  search('선약예시'); edit('include',false); edit('limit','34,596'); assert.doesNotMatch(box.innerHTML,/data-cu-open/);
   edit('limit','34597'); assert.match(box.innerHTML,/34,597원/);
   edit('include',true); assert.doesNotMatch(box.innerHTML,/data-cu-open/);
   edit('metric','principal'); edit('limit','0'); assert.match(box.innerHTML,/data-cu-open/);

@@ -320,6 +320,8 @@ body.cu-lock{overflow:hidden}
   .cu-record dd{margin:0;font-weight:700;line-height:1.5;word-break:keep-all}
   .cu-cost{display:grid;grid-template-columns:1fr 1fr 1.1fr;align-items:end;margin:0;background:#eff7fd;border:1px solid #d8ebf9;border-radius:12px;padding:15px 0}
   .cu-cost div{padding:0 13px;min-width:0}
+  .cu-cost.is-4{grid-template-columns:1fr 1fr 1fr 1.4fr}
+  .cu-cost dd{white-space:nowrap}
   .cu-cost div+div{border-left:1px solid #d2e4f2}
   .cu-cost dd{margin-top:4px;font-size:20px;letter-spacing:-.5px;color:var(--c-navy)}
   .cu-cost div:last-child dd{font-size:var(--t4);line-height:1.25;color:#b9490a}
