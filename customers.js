@@ -353,15 +353,17 @@
 
     const filters = {date:today,metric:'total',limit:'',include:true,method:'cycle'};
     const deposits = new Map(); // 탭 이동 시 유지하고 화면 초기화 시 폐기
+    /* 2026-12-30 뮤즈 #634: 탭 숫자가 무엇을 세는지 — 판매수익·정산은 고른 달 기준이라 달을 붙인다 */
+    const mon = () => st.month ? Number(st.month.slice(5, 7)) + '월' : '';
     function paintRow() {
       const ready = loadState === 'ready';
       const tabs = [
-        { k: 'find', l: '고객 조회', n: ready ? data.customers.length : '…' },
-        { k: 'sales', l: '판매수익', n: ready ? monthRows().length : '…' },
-        { k: 'settle', l: '거래처별정산', n: ready ? settleGroups().length : '…' }
+        { k: 'find', l: '고객 조회', n: ready ? data.customers.length + '명' : '…', t: '전체 고객 개통 기록' },
+        { k: 'sales', l: '판매수익', n: ready ? mon() + ' ' + monthRows().length + '건' : '…', t: '고른 달·판매자의 판매 건수' },
+        { k: 'settle', l: '거래처별정산', n: ready ? mon() + ' ' + settleGroups().length + '곳' : '…', t: '고른 달의 거래처·통신사 묶음 수' }
       ];
       row.innerHTML = `<div class="ln-filters cu-tabs" role="tablist" aria-label="고객관리">${tabs.map((t) =>
-        `<button type="button" class="ln-filter${st.tab === t.k ? ' active' : ''}" data-cu-tab="${t.k}" role="tab" aria-selected="${st.tab === t.k}">${esc(t.l)} <span class="ln-n">${t.n}</span></button>`).join('')}</div>`;
+        `<button type="button" class="ln-filter${st.tab === t.k ? ' active' : ''}" data-cu-tab="${t.k}" role="tab" aria-selected="${st.tab === t.k}" title="${esc(t.t)}">${esc(t.l)} <span class="ln-n">${t.n}</span></button>`).join('')}</div>`;
     }
 
     /* 제로노트 실자료 머리말 — 무엇을 보고 있는지(백업 기준일) 한 줄 */
@@ -724,7 +726,7 @@
           <b>${y}년 ${m}월</b>
           <button type="button" class="cu-mbtn" data-cu-month="1" aria-label="다음 달">›</button>
         </div>
-        <select class="ln-sel cu-seller" data-cu-sel="seller" aria-label="판매자">${SELLERS.map((x) => `<option value="${esc(x)}"${st.seller === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>
+        <label class="cu-lab">판매자 <select class="ln-sel cu-seller" data-cu-sel="seller" aria-label="판매자">${SELLERS.map((x) => `<option value="${esc(x)}"${st.seller === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
         <select class="ln-sel" data-cu-sel="telco" aria-label="통신사"><option value="">통신사 전체</option>${telcos.map((t) => `<option${st.telco === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>
         <select class="ln-sel" data-cu-sel="vendor" aria-label="거래처"><option value="">거래처 전체</option>${vendors.map((v) => `<option${st.vendor === v ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>
       </div>`;
@@ -835,16 +837,18 @@
           <td class="cu-num" data-label="차액" data-delta></td>
         </tr>`;
       }).join('');
+      /* 2026-12-30 뮤즈 #634: PC는 합계를 표 맨 위(cu-sumtop)에, 폰은 지금처럼 맨 아래(tfoot)에 보여 준다 */
+      const sumRow = (tag, cls) => `<${tag}${cls ? ' class="' + cls + '"' : ''}><tr>
+          <td>합계 · ${all.n}건</td><td class="cu-num">${num(all.rebate)}</td><td class="cu-num">${num(-all.prepaid || 0)}</td>
+          <td class="cu-num">${num(-all.port || 0)}</td>
+          ${['gr', 'expected', 'received', 'delta'].map((k) => `<td class="cu-num" data-sum="${k}"></td>`).join('')}
+          </tr></${tag}>`;
       host.innerHTML = `${banner('settle')}${monthBar(data.settle)}
         <div class="cu-recon" aria-live="polite"></div>
         <p class="cu-count">${groups.length}개 거래처·통신사 조합 · ${all.n}건 · 원 단위${st.seller === '전체' ? '' : st.seller === '미지정' ? ' · 판매정산리스트(03)에는 판매자 컬럼이 없어 미지정 건은 없어요' : st.seller === '이종훈' ? ' · 단서 없는 거래처(이종훈 몫)' : ' · 거래처 이름 힌트 ' + esc(st.seller)}</p>
         ${groups.length ? `<div class="cu-tablewrap"><table class="cu-table cu-settle">
           <thead><tr><th>거래처</th><th>리베이트</th><th>단말할부지원</th><th>번이 수수료</th><th>월 GR ±</th><th>입금 예정</th><th>실제 입금</th><th>차액</th></tr></thead>
-          <tbody>${body}</tbody><tfoot><tr>
-          <td>합계 · ${all.n}건</td><td class="cu-num">${num(all.rebate)}</td><td class="cu-num">${num(-all.prepaid || 0)}</td>
-          <td class="cu-num">${num(-all.port || 0)}</td>
-          ${['gr', 'expected', 'received', 'delta'].map((k) => `<td class="cu-num" data-sum="${k}"></td>`).join('')}
-          </tr></tfoot></table></div>` : '<p class="cu-empty">이 달에 조건에 맞는 정산 기록이 없어요. 다른 달이나 판매자를 골라 보세요.</p>'}
+          ${sumRow('tbody', 'cu-sumtop')}<tbody>${body}</tbody>${sumRow('tfoot', '')}</table></div>` : '<p class="cu-empty">이 달에 조건에 맞는 정산 기록이 없어요. 다른 달이나 판매자를 골라 보세요.</p>'}
         <details class="cu-explain"><summary>계산 방식</summary>입금 예정 = 리베이트 − 단말할부지원 − 번이 수수료 + 월 GR(가정) · 제로노트 판매정산리스트(03)의 정산금액과 같은 식이에요(988건 중 983건 일치, 5건은 원본 자체 추가 차감). 판매수익의 고객지원·세액과 별도<br>
           차액 = 실제 입금 − 입금 예정 · 실제 입금과 차액 합계에는 입력한 건만 포함해요. 미입금은 0을 입력하세요.<br>
           월 GR과 입금액은 월·판매자 범위·거래처·통신사별로 임시 보관해요. 새로고침하면 지워져요.</details>`;
@@ -879,7 +883,11 @@
         if (delta<0) short++; else if (delta>0) over++;
       });
       const sum=k=>((k==='gr'||k==='expected')?badGr:invalid||!checked)?'—':num(totals[k]);
-      for (const k in totals) host.querySelector('[data-sum="'+k+'"]').textContent=sum(k);
+      for (const k in totals) {
+        const sel = '[data-sum="'+k+'"]', v = sum(k);
+        host.querySelector(sel).textContent = v;
+        for (const el of host.querySelectorAll(sel) || []) el.textContent = v;
+      }
       host.querySelector('.cu-recon').innerHTML=`<dl class="cu-sum">
         <div class="is-main"><dt>입금 예정</dt><dd>${sum('expected')}</dd></div>
         <div><dt>입금 확인</dt><dd>${checked} / ${groups.length}곳</dd></div>
