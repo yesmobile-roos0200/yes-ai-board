@@ -484,7 +484,7 @@
         { k: 'settle', l: '거래처별정산', n: ready ? mon() + ' ' + settleGroups().length + '곳' : '…', t: '고른 달의 거래처·통신사 묶음 수' }
       ];
       row.innerHTML = `<div class="ln-filters cu-tabs" role="tablist" aria-label="고객관리">${tabs.map((t) =>
-        `<button type="button" class="ln-filter${st.tab === t.k ? ' active' : ''}" data-cu-tab="${t.k}" role="tab" aria-selected="${st.tab === t.k}" title="${esc(t.t)}">${esc(t.l)} <span class="ln-n">${t.n}</span></button>`).join('')}</div>`;
+        `<button type="button" class="ln-filter${st.tab === t.k ? ' active' : ''}" data-cu-tab="${t.k}" role="tab" aria-selected="${st.tab === t.k}" title="${esc(t.t)}">${esc(t.l)}</button>`).join('')}</div>`;
     }
 
     /* 제로노트 실자료 머리말 — 무엇을 보고 있는지(백업 기준일) 한 줄 */
