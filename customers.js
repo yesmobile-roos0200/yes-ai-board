@@ -1559,7 +1559,15 @@
        PC 상세 칸이 아래로 더 있으면 아래 끝을 흐리게(.is-more) 해서 더 내릴 수 있다는 걸 보여 준다 */
     const markMore = () => {
       const rec = host.querySelector('#cu-record');
-      if (!rec || !rec.classList) return;
+      if (!rec || !rec.classList || typeof rec.appendChild !== 'function' || typeof rec.querySelector !== 'function') return;
+      /* 뮤즈 #676 14:23 · 종훈 '둘 다 고쳐': 흐림을 진하게 + 화살표는 누르면 아래로 내려가는 진짜 버튼 */
+      let wrap = rec.querySelector(':scope > .cu-more-wrap');
+      if (!wrap && document.createElement) {
+        wrap = document.createElement('div');
+        wrap.className = 'cu-more-wrap';
+        wrap.innerHTML = '<button type="button" class="cu-more" data-cu-more aria-label="아래로 더 보기" tabindex="-1"></button>';
+      }
+      if (wrap && rec.lastElementChild !== wrap) rec.appendChild(wrap);
       rec.classList.toggle('is-more', rec.scrollHeight - rec.clientHeight - rec.scrollTop > 6);
     };
     let moreFrame = 0;
@@ -1569,7 +1577,12 @@
     host.addEventListener('toggle', queueMore, true);
     if (typeof MutationObserver === 'function') new MutationObserver(queueMore).observe(host, { childList: true, subtree: true });
     window.addEventListener?.('resize', queueMore);
-    host.addEventListener('click', () => { queueMore(); setTimeout(() => { try { markMore(); } catch (_) {} }, 450); });
+    host.addEventListener('click', (e) => {
+      const more = e.target.closest && e.target.closest('[data-cu-more]');
+      const rec = more && more.closest('#cu-record');
+      if (rec) rec.scrollBy({ top: Math.round(rec.clientHeight * 0.7), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      queueMore(); setTimeout(() => { try { markMore(); } catch (_) {} }, 450);
+    });
     const scroller = (el) => {
       for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
         const y = getComputedStyle(p).overflowY;
