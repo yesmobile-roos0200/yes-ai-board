@@ -579,4 +579,17 @@ body.cu-lock{overflow:hidden}
 .cu-caret{display:inline-block;width:6px;height:6px;margin-left:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-3px) rotate(45deg)}
 .cu-caret.is-up{transform:translateY(1px) rotate(-135deg)}
 /* 월 할부금 옆 내역은 흐린 글씨로 같은 줄 */
-.cu-facts .cu-wide small{margin-left:10px;font-size:var(--t1);font-weight:500;color:var(--c-sub)}
+/* 12-31 뮤즈 1134: 내역 뒤 오른쪽이 비어 보임 → 금액은 왼쪽, 내역은 줄 오른쪽 끝에 붙임(좁으면 다음 줄) */
+.cu-facts .cu-wide dd{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:12px}
+.cu-facts .cu-wide small{margin-left:auto;text-align:right;font-size:var(--t1);font-weight:500;color:var(--c-sub)}
+/* 12-31 뮤즈 1134: 날짜 칸 글자는 늘 연-월-일 — 달력 칸 글자는 숨기고 위에 겹쳐 씀 */
+.cu-ymd{position:relative;display:block;--ymd-top:0px}
+.cb-bar .cu-ymd{display:inline-block;flex:1 1 auto}
+.cu-limits .cu-ymd,.cb-inputs .cu-ymd{--ymd-top:4px}
+.cu-ymd>input{width:100%;color:transparent}
+.cu-ymd>input::-webkit-datetime-edit{color:transparent}
+.cu-ymd::after{content:attr(data-ymd);position:absolute;left:11px;right:40px;top:var(--ymd-top);bottom:0;display:flex;align-items:center;font-size:16px;font-weight:500;color:var(--c-ink);pointer-events:none;white-space:nowrap;overflow:hidden}
+/* 회선 화면 맨 위 제목 (#689) */
+.ln-titlebar{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:4px 0 8px}
+.ln-title{margin:0;font-size:22px;font-weight:800;letter-spacing:-.4px;color:#01113c}
+.ln-titlebar .ln-home{margin:0;min-height:36px;color:#5b6472;font-size:14px;font-weight:600}

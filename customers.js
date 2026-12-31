@@ -20,6 +20,13 @@
   const num0 = (v) => (v == null || v === '' ? 0 : Number(v) || 0);
   const str0 = (v) => (v == null ? '' : String(v));
   function ymd(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+  /* 2026-12-31 뮤즈 #676(종훈 '둘 다 반영'): 날짜 칸이 브라우저 언어 따라 12/31/2026 처럼 보임 →
+     달력 칸은 그대로 두고, 보이는 글자만 늘 연-월-일(2026-12-31)로 겹쳐 쓴다. */
+  const dateBox = (input, value) => `<span class="cu-ymd" data-ymd="${String(value == null ? '' : value).replace(/[^0-9-]/g, '')}">${input}</span>`;
+  function syncYmd(inp) { const b = inp && inp.parentElement; if (b && b.classList && b.classList.contains('cu-ymd')) b.dataset.ymd = inp.value || ''; }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    ['input', 'change'].forEach((t) => document.addEventListener(t, (e) => { if (e.target && e.target.type === 'date') syncYmd(e.target); }, true));
+  }
 
   /* ---------- 제로노트 실자료 → 화면 모양 ----------
      표 컬럼(2026-12-30 병합 백업 그대로)을 화면이 쓰는 이름으로 옮겨 담는다. 값은 손대지 않는다. */
@@ -307,7 +314,7 @@
   function mountWired(box, r, today, esc, field, options) {
     box.innerHTML = `<div class="cb-head"><h3>예상 해지 비용</h3></div>
       <div data-output aria-live="polite"></div>
-      <div class="cb-bar"><label>기준일 <input type="date" name="asOf" aria-label="계산 기준일" value="${esc(options.date)}"></label></div>
+      <div class="cb-bar"><label>기준일 ${dateBox(`<input type="date" name="asOf" aria-label="계산 기준일" value="${esc(options.date)}">`, options.date)}</label></div>
       <details class="cb-edit" open><summary>계산 조건</summary>
         <div class="cb-inputs">
           <label>약정기간<select name="years"><option value="3">3년</option><option value="2">2년</option><option value="1">1년</option></select></label>
@@ -366,7 +373,7 @@
     box.innerHTML = `<div class="cb-head"><h3>예상 교체 비용</h3></div>
       <div data-output aria-live="polite"></div>
       <div class="cb-bar">
-        <label>기준일 <input type="date" name="asOf" aria-label="계산 기준일" value="${esc(options.date)}"></label>
+        <label>기준일 ${dateBox(`<input type="date" name="asOf" aria-label="계산 기준일" value="${esc(options.date)}">`, options.date)}</label>
         <button type="button" data-jump="today">오늘</button>
         <button type="button" data-jump="first">반환율 감소일</button>
         <button type="button" data-jump="end">약정 만료</button>
@@ -374,7 +381,7 @@
       <div data-more></div>
       <details class="cb-edit"><summary>계산 조건 바꿔 보기</summary>
         <div class="cb-inputs">
-          <label>개통일<input name="start" type="date" value="${esc(r.개통일)}"></label>
+          <label>개통일${dateBox(`<input name="start" type="date" value="${esc(r.개통일)}">`, r.개통일)}</label>
           <label>약정 종류<select name="kind"><option>지원금</option><option ${plan?'selected':''}>선택약정</option></select></label>
           <label>약정기간<select name="months"><option value="24">24개월 · 730일</option><option value="12" ${r.약정기간===12?'selected':''}>12개월 · 365일</option></select></label>
           ${input('carrier','이통사 지원금 (원)',r.공시지원금)}
@@ -499,6 +506,7 @@
       const t = calc.term(el('start').value, Number(el('months').value),today);
       if (!t) return;
       el('asOf').value = j==='today'?today:j==='first'?calc.plus(el('start').value,t.hold+1):j==='end'?t.end:j;
+      syncYmd(el('asOf'));
       resetActual();
       if (detail.contains(b)) detail.open=false;
       render();
@@ -928,7 +936,7 @@
           <button type="button" class="ln-filter cu-layout-btn" data-layout aria-controls="cu-results"></button>
         </div></div>
         <div class="cu-limits" id="cu-limits">
-          <label>기준일<input type="date" data-cf="date" value="${esc(filters.date)}"></label>
+          <label>기준일${dateBox(`<input type="date" data-cf="date" value="${esc(filters.date)}">`, filters.date)}</label>
           <label>비교 항목<select data-cf="metric">${Object.entries(metrics).map(([k,v])=>`<option value="${k}" ${k===filters.metric?'selected':''}>${v}</option>`).join('')}</select></label>
           <label>금액 상한 (원)<input type="text" data-cf="limit" inputmode="numeric" placeholder="전체 금액" value="${esc(filters.limit)}" maxlength="15"></label>
           <label>선약 할인 추정<select data-cf="method"><option value="cycle">개통일 기준</option><option value="calendar" ${filters.method==='calendar'?'selected':''}>달력 월 기준</option></select></label>

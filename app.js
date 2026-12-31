@@ -1751,7 +1751,12 @@
     tabEl.innerHTML = PP_TABS.map((d) => {
       const on = ppTabOn(d.key);
       /* #636 뮤즈: 회선은 글 거르기가 아니라 다른 화면으로 가는 칸이라 › 를 붙여 구분한다 */
-      if (d.go) return `<button type="button" class="pp-tab is-go${on ? ' on' : ''}" data-nav="${esc(d.key)}" title="${esc(d.label)} 화면으로 이동">${esc(d.label)}<span class="pp-tab-go" aria-hidden="true">›</span></button>`;
+      /* 2026-12-31 #689 뮤즈(종훈 '둘 다 반영'): 메인에서도 회선 챙길 일(지난 일 + 30일 안)이 보이게 옆 탭과 같은 배지 */
+      if (d.go) {
+        const n = d.key === 'lines' ? (hc.lines || 0) : 0;
+        const nb = n ? `<span class="pp-tab-n${hc.linesOver ? ' is-new' : ''}" title="챙길 일 (지난 일 ${hc.linesOver || 0} · 30일 안 ${n - (hc.linesOver || 0)})">${n > 99 ? '99+' : n}</span>` : '';
+        return `<button type="button" class="pp-tab is-go${on ? ' on' : ''}" data-nav="${esc(d.key)}" title="${esc(d.label)} 화면으로 이동">${esc(d.label)}${nb}<span class="pp-tab-go" aria-hidden="true">›</span></button>`;
+      }
       return `<button type="button" class="pp-tab${on ? ' on' : ''}" data-nav="${esc(d.key)}" role="tab" aria-selected="${on}">${esc(d.label)}${badgeOf(d.key)}</button>`;
     }).join('');
     /* 말머리 선택 — 탭 바 오른쪽. 목록의 지금 말머리를 그대로 보여 준다. */
@@ -2997,7 +3002,10 @@
     state.homeRequestIds = new Set(requests.map(p => p.id));
     const visitItems = buildVisitItems(d.visitExtra).filter(v=>v.diff<=14);
     if (!d.visitExtra.incomplete) tileCounts.고객예약 = todayVisits(visitItems);
+    const lsum = state.lines ? lineSummary() : null;
     state.homeCounts = {
+      lines: lsum ? lsum.due : 0,
+      linesOver: lsum ? lsum.over : 0,
       decide: requests.length,
       unread: unread,
       today: homePostsFor('today', posts, byPost).filter((p) => !isQuietPost(p, byPost.get(p.id))).length,
@@ -3086,6 +3094,24 @@
     }
     renderFreshBanner();
     buildTabs();   /* 탭 옆 배지를 새 숫자로 다시 그린다 */
+    warmLinesBadge();
+  }
+
+  /* 2026-12-31 #689: 회선 화면을 아직 안 열었어도 홈 '회선' 배지용으로 회선 목록을 한 번만 조용히 읽는다(몇 줄뿐) */
+  function warmLinesBadge() {
+    if (state.lines || state.linesWarm) return;
+    state.linesWarm = true;
+    Promise.all([
+      db.from('lines').select('*').order('created_at', { ascending: false }),
+      db.from('line_addons').select('*').order('created_at', { ascending: false })
+    ]).then(([resL, resA]) => {
+      if (resL.error || resA.error || state.lines) return;
+      state.lines = { lines: resL.data || [], addons: resA.data || [], at: new Date() };
+      state.linesDirty = false;
+      const s = lineSummary();
+      state.homeCounts = Object.assign({}, state.homeCounts, { lines: s.due, linesOver: s.over });
+      buildTabs();
+    }).catch(() => {});
   }
 
   /* ---------- 2026-12-12 개선 3: 돌아오면 자동 새로고침 + `새 글·새 댓글` 한 줄 ----------
