@@ -553,3 +553,14 @@ body.cu-lock{overflow:hidden}
   .cu-x{width:48px;height:48px}
   .cu-modal .cu-sheet .cu-acts{gap:8px}
 }
+
+/* 2026-12-31 뮤즈 #676 3개 (종훈 '3개 다') */
+/* 1: 지난 개통 행은 빗금 바탕이라 #6b7385도 4.2:1 → 이름·보조 줄(기종·날짜) 모두 6.4:1로. 빗금·'지난 개통' 표시는 그대로 */
+.cu-pick.is-old .cu-pick-line,.cu-pick.is-old .cu-pick-line span,.cu-pick.is-old b,.cu-pick.is-old strong,.cu-find tr.is-old td,.cu-find tr.is-old .cu-sub,.cu-find .is-old .cu-price b{color:#4f5768}
+.cu-cost.is-old dd{color:#565e70}
+/* 2: PC 상세 위 4칸(개통일·약정 만료·요금제·월정액)이 왼쪽에 몰리지 않게 오른쪽 칸을 오른쪽 끝에 붙임 */
+@media(min-width:901px){
+  .cu-record .cu-facts{grid-template-columns:minmax(0,auto) minmax(0,auto);justify-content:space-between}
+}
+/* 3: 위약금 없는 알뜰폰은 계산 칸이 비어 회색 빈 상자로 보이던 것 → 숨김 */
+.cu-calc:empty{display:none}
