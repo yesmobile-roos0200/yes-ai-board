@@ -573,3 +573,5 @@ body.cu-lock{overflow:hidden}
 @media(min-width:901px) and (max-width:1020px){
   .cu-more-wrap{bottom:-16px;margin:-76px -16px 0}
 }
+/* 2026-12-31 월 할부금 내역은 한 줄 전체 — 긴 글이 위 칸 정렬을 밀지 않게 */
+.cu-facts .cu-wide{grid-column:1/-1}

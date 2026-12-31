@@ -830,14 +830,14 @@
     /* 2026-12-31 종훈: 강조 상자 말고 가입유형·할부원금 칸들 밑에 같은 칸 모양으로 */
     function monthBill(r, a) {
       if (!(r.할부원금 > 0)) return '';
-      const cell = (key, value) => `<div><dt>${key}</dt><dd>${value}</dd></div>`;
+      const cell = (key, value, wide) => `<div${wide?' class="cu-wide"':''}><dt>${key}</dt><dd>${value}</dd></div>`;
       if (!(r.할부개월 > 0) || !calc) return cell('월 할부금','<span class="cu-warn-tag">기간 확인 필요</span>');
       const inst = (a && a.installment) || calc.loan(r.할부원금, r.할부개월, r.할부연율, calc.cycles(r.개통일, filters.date, r.할부개월));
       if (!inst) return '';
       if (!inst.remaining) return cell('월 할부금','할부 끝');
       const fee = Math.round(inst.balance * r.할부연율 / 1200);
       return cell('월 할부금',esc(won(inst.payment))) +
-        cell('내역',esc(`원금 ${num(inst.payment - fee)} + 수수료 ${num(fee)} · ${inst.paid + 1}/${r.할부개월}회 · 연 ${r.할부연율}%`));
+        cell('내역',esc(`원금 ${num(inst.payment - fee)} + 수수료 ${num(fee)} · ${inst.paid + 1}/${r.할부개월}회 · 연 ${r.할부연율}%`), true);
     }
     function previewRecord(r, a) {
       if (r.구분 === '유선') return wiredRecord(r);
