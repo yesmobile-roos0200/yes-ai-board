@@ -836,8 +836,9 @@
       if (!inst) return '';
       if (!inst.remaining) return cell('월 할부금','할부 끝');
       const fee = Math.round(inst.balance * r.할부연율 / 1200);
-      return cell('월 할부금',esc(won(inst.payment))) +
-        cell('내역',esc(`원금 ${num(inst.payment - fee)} + 수수료 ${num(fee)} · ${inst.paid + 1}/${r.할부개월}회 · 연 ${r.할부연율}%`), true);
+      /* 12-31 뮤즈: 월 할부금 줄 오른쪽이 비어 보임 → 금액 옆에 내역을 흐린 글씨로 같은 줄에 */
+      return cell('월 할부금',esc(won(inst.payment)) +
+        ` <small>${esc(`원금 ${num(inst.payment - fee)} + 수수료 ${num(fee)} · ${inst.paid + 1}/${r.할부개월}회 · 연 ${r.할부연율}%`)}</small>`, true);
     }
     function previewRecord(r, a) {
       if (r.구분 === '유선') return wiredRecord(r);
@@ -923,7 +924,7 @@
         </div>
         <div class="cu-tools">
           <button type="button" class="ln-filter" data-cu-soon aria-pressed="false">약정 만료 60일 안 <span class="ln-n" data-soon-n></span></button>
-          <button type="button" class="ln-filter cu-more" data-cu-more aria-expanded="false" aria-controls="cu-limits">금액 조건 <span aria-hidden="true">▾</span></button>
+          <button type="button" class="ln-filter cu-more" data-cu-more aria-expanded="false" aria-controls="cu-limits">금액 조건 <span class="cu-caret" aria-hidden="true"></span></button>
           <button type="button" class="ln-filter cu-layout-btn" data-layout aria-controls="cu-results"></button>
         </div></div>
         <div class="cu-limits" id="cu-limits">
@@ -954,7 +955,7 @@
       panel.classList.toggle('is-open', st.more);
       btn.classList.toggle('active', used);
       btn.setAttribute('aria-expanded', String(st.more));
-      btn.innerHTML = `금액 조건${used ? ' 적용 중' : ''} <span aria-hidden="true">${st.more ? '▴' : '▾'}</span>`;
+      btn.innerHTML = `금액 조건${used ? ' 적용 중' : ''} <span class="cu-caret${st.more ? ' is-up' : ''}" aria-hidden="true"></span>`;
     }
     const isSoon = (r) => { if (r.재개통) return false; const c = contract(r, filters.date); return c.used >= 0 && c.left >= 0 && c.left <= 60; };
     function metricName() {

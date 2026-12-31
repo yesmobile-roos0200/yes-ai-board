@@ -575,3 +575,8 @@ body.cu-lock{overflow:hidden}
 }
 /* 2026-12-31 월 할부금 내역은 한 줄 전체 — 긴 글이 위 칸 정렬을 밀지 않게 */
 .cu-facts .cu-wide{grid-column:1/-1}
+/* 2026-12-31 뮤즈: 금액 조건 ▾ 기호가 일부 글꼴에서 빈 네모 → CSS로 그린 꺾쇠 */
+.cu-caret{display:inline-block;width:6px;height:6px;margin-left:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-3px) rotate(45deg)}
+.cu-caret.is-up{transform:translateY(1px) rotate(-135deg)}
+/* 월 할부금 옆 내역은 흐린 글씨로 같은 줄 */
+.cu-facts .cu-wide small{margin-left:10px;font-size:var(--t1);font-weight:500;color:var(--c-sub)}
