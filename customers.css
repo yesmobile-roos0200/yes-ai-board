@@ -564,3 +564,12 @@ body.cu-lock{overflow:hidden}
 }
 /* 3: 위약금 없는 알뜰폰은 계산 칸이 비어 회색 빈 상자로 보이던 것 → 숨김 */
 .cu-calc:empty{display:none}
+
+/* 2026-12-31 뮤즈 #676 · 종훈 '고쳐': PC 상세 칸이 아래로 더 있으면 아래 끝을 흐리게 + 작은 아래 화살표 (맨 끝에 닿으면 사라짐) */
+@media(min-width:901px){
+  .cu-record.is-more::after{content:"";position:sticky;bottom:-18px;z-index:4;display:block;height:56px;margin:-56px -22px -18px;pointer-events:none;
+    background:no-repeat center bottom 12px/14px 14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 5l4 4 4-4' fill='none' stroke='%23656d7e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),linear-gradient(rgba(255,255,255,0),#fff 75%)}
+}
+@media(min-width:901px) and (max-width:1020px){
+  .cu-record.is-more::after{bottom:-16px;margin:-56px -16px -16px}
+}

@@ -1555,6 +1555,52 @@
       e.preventDefault();
       renderDetail(e.target.dataset.cuOpen);
     });
+    /* 2026-12-31 뮤즈 #676 · 종훈 '고쳐': 접힌 칸(가입·할부 조건 등)을 펼치면 펼친 내용이 보이게 살짝 내려 주고,
+       PC 상세 칸이 아래로 더 있으면 아래 끝을 흐리게(.is-more) 해서 더 내릴 수 있다는 걸 보여 준다 */
+    const markMore = () => {
+      const rec = host.querySelector('#cu-record');
+      if (!rec || !rec.classList) return;
+      rec.classList.toggle('is-more', rec.scrollHeight - rec.clientHeight - rec.scrollTop > 6);
+    };
+    let moreFrame = 0;
+    const nextFrame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (f) => setTimeout(f, 16);
+    const queueMore = () => { if (!moreFrame) moreFrame = nextFrame(() => { moreFrame = 0; markMore(); }); };
+    host.addEventListener('scroll', queueMore, true);
+    host.addEventListener('toggle', queueMore, true);
+    if (typeof MutationObserver === 'function') new MutationObserver(queueMore).observe(host, { childList: true, subtree: true });
+    window.addEventListener?.('resize', queueMore);
+    host.addEventListener('click', () => { queueMore(); setTimeout(() => { try { markMore(); } catch (_) {} }, 450); });
+    const scroller = (el) => {
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        const y = getComputedStyle(p).overflowY;
+        if ((y === 'auto' || y === 'scroll') && p.scrollHeight > p.clientHeight + 1) return p;
+      }
+      return null;
+    };
+    const reveal = (d) => {
+      if (!d.open || !d.isConnected) return;
+      const box = scroller(d), r = d.getBoundingClientRect();
+      let top, bottom;
+      if (box) {
+        const c = box.getBoundingClientRect();
+        const head = box.querySelector(':scope > .cu-profile, :scope .cu-inline-head, .cu-sheet-head');
+        const hb = head && getComputedStyle(head).position === 'sticky' ? head.getBoundingClientRect().bottom : c.top;
+        top = Math.max(c.top, hb) + 8; bottom = c.bottom - 12;
+      } else {
+        const tabs = document.querySelector('#tabs');
+        top = (tabs ? Math.max(0, tabs.getBoundingClientRect().bottom) : 0) + 8; bottom = window.innerHeight - 12;
+      }
+      const over = Math.min(r.bottom - bottom, r.top - top);
+      if (over <= 0) return;
+      const opt = { top: over, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' };
+      if (box) box.scrollBy(opt); else window.scrollBy(opt);
+    };
+    host.addEventListener('click', (e) => {
+      const sum = e.target.closest('summary');
+      const d = sum && sum.parentElement;
+      if (!d || d.tagName !== 'DETAILS' || d.open) return;
+      setTimeout(() => { try { reveal(d); } catch (_) {} }, 60);
+    });
     document.addEventListener('click', (e) => {
       const m = e.target.closest('.cu-modal');
       if (!m) return;
