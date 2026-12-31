@@ -827,15 +827,17 @@
     /* 2026-12-30 종훈: 할부 있으면 한 달에 청구되는 할부금(원금 + 할부수수료)을 같이.
        제로노트엔 수수료·월 납부액 칸이 없다 → 연 5.9% 원리금 균등으로 계산(통신 3사 방식). 달마다 내는 돈은 같고,
        그 안의 원금·수수료 비율만 달라져서 이번 달(개통일 기준 다음 회차) 몫으로 나눠 보여 준다 */
+    /* 2026-12-31 종훈: 강조 상자 말고 가입유형·할부원금 칸들 밑에 같은 칸 모양으로 */
     function monthBill(r, a) {
       if (!(r.할부원금 > 0)) return '';
-      if (!(r.할부개월 > 0) || !calc) return `<p class="cu-bill"><span>월 청구 할부금</span><b class="is-warn">기간 확인 필요</b></p>`;
+      const cell = (key, value) => `<div><dt>${key}</dt><dd>${value}</dd></div>`;
+      if (!(r.할부개월 > 0) || !calc) return cell('월 할부금','<span class="cu-warn-tag">기간 확인 필요</span>');
       const inst = (a && a.installment) || calc.loan(r.할부원금, r.할부개월, r.할부연율, calc.cycles(r.개통일, filters.date, r.할부개월));
       if (!inst) return '';
-      if (!inst.remaining) return `<p class="cu-bill"><span>월 청구 할부금</span><b>할부 끝</b></p>`;
+      if (!inst.remaining) return cell('월 할부금','할부 끝');
       const fee = Math.round(inst.balance * r.할부연율 / 1200);
-      return `<p class="cu-bill"><span>월 청구 할부금</span><b>${won(inst.payment)}</b>
-        <small>원금 ${num(inst.payment - fee)} + 수수료 ${num(fee)} · ${inst.paid + 1}/${r.할부개월}회차 · 연 ${r.할부연율}% 계산</small></p>`;
+      return cell('월 할부금',esc(won(inst.payment))) +
+        cell('내역',esc(`원금 ${num(inst.payment - fee)} + 수수료 ${num(fee)} · ${inst.paid + 1}/${r.할부개월}회 · 연 ${r.할부연율}%`));
     }
     function previewRecord(r, a) {
       if (r.구분 === '유선') return wiredRecord(r);
@@ -857,9 +859,9 @@
       </dl>` : (eligible(r) ? `<p class="cu-no-calc">${unavailable(r)}</p>` : '')}
       ${eligible(r) || r.추가공시지원 > 0 ? supportNote(r.추가지원금기록 ? r.추가공시지원 : null, a?.extra, filters.include) : ''}
       ${notes(r)}${related(r)}
-      <details class="cu-private cu-history"${r.할부원금?' open':''}><summary>가입 · 할부 조건</summary>${bill}<dl class="cu-facts">
+      <details class="cu-private cu-history"${r.할부원금?' open':''}><summary>가입 · 할부 조건</summary><dl class="cu-facts">
         ${pair('가입유형',r.구분+' · '+r.가입유형)}${pair('할인유형',r.할인유형)}
-        ${pair('할부원금',won(r.할부원금))}${pair('할부기간',installments)}
+        ${pair('할부원금',won(r.할부원금))}${pair('할부기간',installments)}${bill}
       </dl></details>`;
     }
 
