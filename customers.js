@@ -1595,10 +1595,10 @@
       const opt = { top: over, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' };
       if (box) box.scrollBy(opt); else window.scrollBy(opt);
     };
-    host.addEventListener('click', (e) => {
-      const sum = e.target.closest('summary');
+    document.addEventListener('click', (e) => {
+      const sum = e.target.closest && e.target.closest('summary');
       const d = sum && sum.parentElement;
-      if (!d || d.tagName !== 'DETAILS' || d.open) return;
+      if (!d || d.tagName !== 'DETAILS' || d.open || !(host.contains(d) || d.closest('.cu-modal'))) return;
       setTimeout(() => { try { reveal(d); } catch (_) {} }, 60);
     });
     document.addEventListener('click', (e) => {
