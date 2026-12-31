@@ -1565,7 +1565,7 @@
       if (!wrap && document.createElement) {
         wrap = document.createElement('div');
         wrap.className = 'cu-more-wrap';
-        wrap.innerHTML = '<button type="button" class="cu-more" data-cu-more aria-label="아래로 더 보기" tabindex="-1"></button>';
+        wrap.innerHTML = '<button type="button" class="cu-down" data-cu-down aria-label="아래로 더 보기" tabindex="-1"></button>';
       }
       if (wrap && rec.lastElementChild !== wrap) rec.appendChild(wrap);
       rec.classList.toggle('is-more', rec.scrollHeight - rec.clientHeight - rec.scrollTop > 6);
@@ -1578,7 +1578,7 @@
     if (typeof MutationObserver === 'function') new MutationObserver(queueMore).observe(host, { childList: true, subtree: true });
     window.addEventListener?.('resize', queueMore);
     host.addEventListener('click', (e) => {
-      const more = e.target.closest && e.target.closest('[data-cu-more]');
+      const more = e.target.closest && e.target.closest('[data-cu-down]');
       const rec = more && more.closest('#cu-record');
       if (rec) rec.scrollBy({ top: Math.round(rec.clientHeight * 0.7), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       queueMore(); setTimeout(() => { try { markMore(); } catch (_) {} }, 450);
