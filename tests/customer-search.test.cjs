@@ -19,7 +19,8 @@ const rows=[
   {id:4,'고객명':'TESTNAME ALPHA',phone:'010-5555-6666',customer_no:'990101'},
   {id:5,'고객명':'홍길(엄마)',phone:'010-7777-8888',customer_no:'880808',seller_raw:'명국',seller_group:'명국'},
   {id:6,'고객명':'선약손님',phone:'010-9999-0000',customer_no:'770707','할인유형':'선택약정','할부원금':400000,'월정액':400000,'개통일':'2026-06-01'},
-  {id:7,'고객명':'제트손님',phone:'010-4545-6767',customer_no:'550505','할인유형':'선택약정','요금제':'ZEM플랜 베스트','개통일':'2026-08-13','출고가':319000,'추가공시지원':319000}
+  {id:7,'고객명':'제트손님',phone:'010-4545-6767',customer_no:'550505','할인유형':'선택약정','요금제':'ZEM플랜 베스트','개통일':'2026-08-13','출고가':319000,'추가공시지원':319000},
+  {id:8,'고객명':'연말손님',phone:'010-4321-8765',customer_no:'660011','개통일':'2026-12-31','상담메모':'내년 초 재방문 예약','판매메모':'기존 고객 추천'}
 ].map(o=>({...base,...o}));
 const wiredSale={'NO':900,'개통일':'2026-11-10','고객명':'유선손님','customer_no':'660606','phone':'010-1212-3434','개통요금제':null,'상품':'유선',
   '통신사':'SKT','거래처':'GS컴퍼니','모델명':'광랜인터넷 와이파이','가입유형':'신규','할인유형':null,'상태':'정상',seller_raw:'이종훈',seller_group:'이종훈'};
@@ -86,4 +87,20 @@ test('할부 있으면 가입·할부 조건 맨 위에 월 청구 할부금(원
   const r=c.loan(741000,24,5.9,7);
   assert.equal(r.payment,32808);
   assert.equal(Math.round(r.balance*5.9/1200),2625);
+});
+
+// 2026-12-31 종훈 '4.해줘': 개통일·메모·상품구분 검색 추가
+test('개통일: 하이픈 있음/없음 · 월-일만 · 점 구분 모두 걸림',async()=>{
+  const {count}=await setup();
+  assert.equal(count('2026-12-31'),1);
+  assert.equal(count('20261231'),1);
+  assert.equal(count('12-31'),1);
+  assert.equal(count('2026.12.31'),1);
+  assert.equal(count('2026-12-30'),0);
+});
+test('상담메모·판매메모·상품구분도 검색에 걸림',async()=>{
+  const {count}=await setup();
+  assert.equal(count('재방문'),1);
+  assert.equal(count('추천'),1);
+  assert.equal(count('consult'),rows.filter(r=>r['상품구분']==='CONSULT').length);
 });

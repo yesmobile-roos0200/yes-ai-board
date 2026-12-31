@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  const BACKUP_DAY = '2026-12-30';   // 제로노트 병합 백업 기준일
+  const BACKUP_DAY = '2026-12-30';   // 제로노트 병합 백업 기준일 — 자료의 source_snapshot 을 못 읽었을 때만 쓰는 기본값(폴백)
   const BACKUP_FROM = '2024-07-01';  // 백업 첫 개통일
   const SELLERS = ['전체', '이종훈', '명국', '정재완', '미지정'];
   const DEFAULT_SELLER = '이종훈';
@@ -20,6 +20,26 @@
   const num0 = (v) => (v == null || v === '' ? 0 : Number(v) || 0);
   const str0 = (v) => (v == null ? '' : String(v));
   function ymd(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+  /* 2026-12-31 종훈 '4.해줘': 백업 기준일을 코드에 박지 않고 실제로 읽은 행의 최신 source_snapshot(YYYY-MM-DD)에서 뽑는다.
+     표마다 값이 다를 수 있어(증분 적재분만 새 날짜) 이미 불러온 고객·판매수익·정산·거래처 행을 모두 본다. 읽을 값이 없거나 날짜 꼴이 아니면 BACKUP_DAY 폴백. */
+  function snapDate(v) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(str0(v).trim());
+    if (!m) return '';
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? `${m[1]}-${m[2]}-${m[3]}` : '';
+  }
+  function latestSnapshot(...groups) {
+    let max = '';
+    for (const rows of groups) {
+      if (!Array.isArray(rows)) continue;
+      for (const r of rows) {
+        const s = r ? snapDate(r.source_snapshot) : '';
+        if (s > max) max = s;
+      }
+    }
+    return max || BACKUP_DAY;
+  }
+  window.YesLatestSnapshot = latestSnapshot; /* 테스트용 */
   /* 2026-12-31 뮤즈 #676(종훈 '둘 다 반영'): 날짜 칸이 브라우저 언어 따라 12/31/2026 처럼 보임 →
      달력 칸은 그대로 두고, 보이는 글자만 늘 연-월-일(2026-12-31)로 겹쳐 쓴다. */
   const dateBox = (input, value) => `<span class="cu-ymd" data-ymd="${String(value == null ? '' : value).replace(/[^0-9-]/g, '')}">${input}</span>`;
@@ -527,12 +547,13 @@
     let vendorVat = new Map();
     let loadState = 'idle';   // idle · loading · ready · error
     let loadError = '';
+    let backupDay = BACKUP_DAY;   // 불러온 행의 최신 source_snapshot (없으면 BACKUP_DAY)
     const vatRate = (r) => vendorVat.get(str0(r.거래처) + '|' + str0(r.통신사)) ?? 10;
     function latestMonth() {
       let m = '';
       for (const r of data.sales) if (r.개통일 && r.개통일.slice(0, 7) > m) m = r.개통일.slice(0, 7);
       if (!m) for (const r of data.settle) if (r.개통일 && r.개통일.slice(0, 7) > m) m = r.개통일.slice(0, 7);
-      return m || BACKUP_DAY.slice(0, 7);
+      return m || backupDay.slice(0, 7);
     }
     function latestOpened() {
       let d = '';
@@ -651,6 +672,7 @@
       Promise.resolve().then(() => opts.load()).then((raw) => {
         if (epoch !== loadEpoch) return;
         restoreDraft();
+        backupDay = latestSnapshot(raw && raw.customers, raw && raw.sales, raw && raw.settle, raw && raw.vendors);
         const wiredRows = ((raw && raw.sales) || []).filter((x) => str0(x['상품']) === '유선').map(adaptWired);
         data.wired = wiredRows.length;
         data.customers = ((raw && raw.customers) || []).map(adaptCustomer).concat(wiredRows);
@@ -702,7 +724,10 @@
       return false;
     }
     function rowMatches(r, tokens) {
-      const text = squash([r.고객명, r.구분, r.통신사, r.개통모델, r.모델명, r.요금제, r.변경요금제, r.거래처, r.가입유형, r.상태].join(' '));
+      /* 2026-12-31 종훈 '4.해줘': 개통일·상담메모·판매메모·상품구분도 검색 대상에 넣는다.
+         개통일은 '2026-12-31'·'20261231'·'12-31' 모두 squash 뒤 같은 글자라 다 걸린다. */
+      const text = squash([r.고객명, r.구분, r.통신사, r.개통모델, r.모델명, r.요금제, r.변경요금제, r.거래처, r.가입유형, r.상태,
+        r.상품구분, r.개통일, r.상담메모, r.판매메모].join(' '));
       const name = squash(r.고객명);
       const tel = digits(r.연락처), rawNo = digits(r['고객번호']);
       const customerNo = rawNo.length === 5 ? '0' + rawNo : rawNo;   // 원본에서 앞자리 0이 빠진 5자리 번호
@@ -927,7 +952,7 @@
         <div class="cu-findbar"><div class="cu-stick">
           <label class="cu-search">
             <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.6 3.6"/></svg>
-            <input type="search" id="cu-q" placeholder="이름 · 연락처 · 고객번호 · 기종 · 요금제" aria-label="고객 검색" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+            <input type="search" id="cu-q" placeholder="이름 · 연락처 · 고객번호 · 기종 · 요금제 · 개통일" aria-label="고객 검색" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
           </label>
         </div>
         <div class="cu-tools">
@@ -980,7 +1005,7 @@
         box.textContent='계산기를 불러오지 못했어요. 새로고침해 주세요.';
         return;
       }
-      if (!calc.term(BACKUP_DAY,24,filters.date) || Number.isNaN(limit)) {
+      if (!calc.term(backupDay,24,filters.date) || Number.isNaN(limit)) {
         box.innerHTML = '<p class="cu-empty">기준일과 금액을 확인하세요. 금액은 0 이상의 원 단위 숫자만 입력해 주세요.</p>';
         return;
       }
@@ -1656,6 +1681,7 @@
         Object.assign(data,{customers:[], sales:[], settle:[], vendors:[], wired:0});
         vendorVat.clear();
         loadState = 'idle';
+        backupDay = BACKUP_DAY;
         closeDetail(true);
         this.reset();
         row.innerHTML = '';
