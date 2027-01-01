@@ -723,14 +723,22 @@
       }
       return false;
     }
-    function rowMatches(r, tokens) {
+    /* 2027-01-01 종훈 '1~4번만'(3,507건으로 느려짐) 4번: 검색에 쓰는 글자는 줄마다 한 번만 만들어 둔다 — 한 글자 칠 때마다 전체를 다시 정리하지 않게 */
+    const searchIdx = new WeakMap();
+    function searchOf(r) {
+      let x = searchIdx.get(r);
+      if (x) return x;
       /* 2026-12-31 종훈 '4.해줘': 개통일·상담메모·판매메모·상품구분도 검색 대상에 넣는다.
          개통일은 '2026-12-31'·'20261231'·'12-31' 모두 squash 뒤 같은 글자라 다 걸린다. */
-      const text = squash([r.고객명, r.구분, r.통신사, r.개통모델, r.모델명, r.요금제, r.변경요금제, r.거래처, r.가입유형, r.상태,
-        r.상품구분, r.개통일, r.상담메모, r.판매메모].join(' '));
-      const name = squash(r.고객명);
-      const tel = digits(r.연락처), rawNo = digits(r['고객번호']);
-      const customerNo = rawNo.length === 5 ? '0' + rawNo : rawNo;   // 원본에서 앞자리 0이 빠진 5자리 번호
+      const rawNo = digits(r['고객번호']);
+      x = { text: squash([r.고객명, r.구분, r.통신사, r.개통모델, r.모델명, r.요금제, r.변경요금제, r.거래처, r.가입유형, r.상태,
+        r.상품구분, r.개통일, r.상담메모, r.판매메모].join(' ')), name: squash(r.고객명), tel: digits(r.연락처), rawNo,
+        customerNo: rawNo.length === 5 ? '0' + rawNo : rawNo };   // 원본에서 앞자리 0이 빠진 5자리 번호
+      searchIdx.set(r, x);
+      return x;
+    }
+    function rowMatches(r, tokens) {
+      const { text, name, tel, rawNo, customerNo } = searchOf(r);
       return tokens.every((tk) => {
         const q = squash(tk);
         if (text.includes(q) || jamoMatch(name, q)) return true;
@@ -875,7 +883,7 @@
     }
     function previewRecord(r, a) {
       if (r.구분 === '유선') return wiredRecord(r);
-      const c = contract(r, filters.date);
+      const c = termOf(r);
       const expiry = c.end ? c.end + (c.left > 0 ? ' · D-' + c.left : ' · 만료') : '—';
       const installments = !r.할부원금 ? '할부 없음' : !r.할부개월 ? '기간 확인' :
         r.할부개월 + '개월' + (a ? ' · 잔여 ' + a.remaining + '회' : '');
@@ -906,22 +914,32 @@
       host.style.setProperty('--cu-split-top', Math.round(split.getBoundingClientRect().top + (window.scrollY || 0)) + 'px');
     }
     window.addEventListener?.('resize', () => { if (st.tab === 'find') fitSplit(); });
+    const PAGE_ROWS = 100;
+    let shown = PAGE_ROWS, lastViewKey = '';
+    const moreRowsButton = (total) => total > shown
+      ? `<button type="button" class="ln-btn cu-morerows" data-cu-morerows>더 보기 <span>${num(Math.min(PAGE_ROWS, total - shown))}건 · 남은 ${num(total - shown)}건</span></button>` : '';
+    function updateMoreRows(btn, total) {
+      if (total <= shown) { btn.remove(); return; }
+      btn.querySelector('span').textContent = `${num(Math.min(PAGE_ROWS, total - shown))}건 · 남은 ${num(total - shown)}건`;
+    }
     function paintSplit(box, list, values, limited) {
-      const picked = list.find(r=>r.id===selectedId) || list[0];
+      const visible = list.slice(0, shown);
+      const picked = visible.find(r=>r.id===selectedId) || visible[0];
       selectedId = picked.id;
-      box.innerHTML = `<div class="cu-split">
-        <div class="cu-directory">
-          <div class="cu-listhead"><b>고객 목록${st.q.trim()||st.soon||limited?` <span>${list.length}건</span>`:''}</b><small>${metricName()} · ${limited?'낮은 금액 순':st.soon?'만료 임박 순':'최신순'}</small></div>
-          <div class="cu-choices" role="group" aria-label="개통 기록">
-          ${list.map((r,i)=>{
+      const pickHtml = (r,i)=>{
             const value = values.get(r);
             return `<button type="button" class="cu-pick${r.재개통?' is-old':''}" data-pick="${i}" tabindex="${r===picked?0:-1}" aria-pressed="${r===picked}" aria-controls="cu-record">
               <span class="cu-pick-line"><span><b>${esc(r.고객명)}</b>${statusTag(r)}</span><span>${esc(r.연락처)}</span></span>
               <span class="cu-pick-line"><span class="cu-pick-model">${r.구분==='유선'?'<span class="cu-kind is-wired">유선</span>':''}${esc(r.통신사)} · ${esc(r.모델명)}</span>
                 <strong>${value?won(value[filters.metric]):r.구분==='유선'&&r.sale&&r.sale.고객지원?'지원 '+won(r.sale.고객지원):unavailable(r)}</strong></span>
-              <span class="cu-pick-line cu-pick-day"><span>${esc(r.개통일)} · ${usedLabel(r.개통일,filters.date)}</span>${isSoon(r)?`<span class="cu-dd">만료 D-${contract(r,filters.date).left}</span>`:''}</span>
+              <span class="cu-pick-line cu-pick-day"><span>${esc(r.개통일)} · ${usedLabel(r.개통일,filters.date)}</span>${isSoon(r)?`<span class="cu-dd">만료 D-${termOf(r).left}</span>`:''}</span>
             </button>`;
-          }).join('')}
+      };
+      box.innerHTML = `<div class="cu-split">
+        <div class="cu-directory">
+          <div class="cu-listhead"><b>고객 목록${st.q.trim()||st.soon||limited?` <span>${list.length}건</span>`:''}</b><small>${metricName()} · ${limited?'낮은 금액 순':st.soon?'만료 임박 순':'최신순'}</small></div>
+          <div class="cu-choices" role="group" aria-label="개통 기록">
+          ${visible.map(pickHtml).join('')}${moreRowsButton(list.length)}
           </div>
         </div>
         <section class="cu-record" id="cu-record" aria-label="선택한 개통 기록" aria-live="polite">${previewRecord(picked,values.get(picked))}</section>
@@ -931,6 +949,14 @@
       if (active.offsetTop + active.offsetHeight > choices.clientHeight)
         choices.scrollTop = active.offsetTop - choices.clientHeight / 2;
       choices.onclick = e => {
+        const more = e.target.closest('[data-cu-morerows]');
+        if (more) {
+          const from = shown;
+          shown = Math.min(list.length, shown + PAGE_ROWS);
+          more.insertAdjacentHTML('beforebegin', list.slice(from, shown).map((r,j)=>pickHtml(r,from+j)).join(''));
+          updateMoreRows(more, list.length);
+          return;
+        }
         const button = e.target.closest('[data-pick]');
         if (!button || active === button) return;
         const r = list[Number(button.dataset.pick)];
@@ -990,7 +1016,25 @@
       btn.setAttribute('aria-expanded', String(st.more));
       btn.innerHTML = `금액 조건${used ? ' 적용 중' : ''} <span class="cu-caret${st.more ? ' is-up' : ''}" aria-hidden="true"></span>`;
     }
-    const isSoon = (r) => { if (r.재개통) return false; const c = contract(r, filters.date); return c.used >= 0 && c.left >= 0 && c.left <= 60; };
+    /* 2027-01-01 종훈 '1~4번만' 3번: 약정 기간·예상 금액은 기준일·조건이 같으면 다시 계산하지 않고 기억해 둔 값을 쓴다 */
+    const termCache = new WeakMap(), amtCache = new WeakMap();
+    function termOf(r) {
+      const k = filters.date;
+      let e = termCache.get(r);
+      if (!e || e.k !== k) { e = { k, v: contract(r, k) }; termCache.set(r, e); }
+      return e.v;
+    }
+    /* 2번: 예상 금액은 화면에 그리는 줄만 계산한다(금액 조건을 켜면 거르느라 전체를 계산) */
+    function amountsOf(r) {
+      const k = filters.date + '|' + filters.include + '|' + filters.method;
+      const e = amtCache.get(r);
+      if (e && e.k === k) return e.v;
+      const c = eligible(r) && !needFee(r) && calc.calculate({...contractInputs(r),includeNetwork:filters.include,method:filters.method},filters.date);
+      const v = c ? {total:c.total,principal:c.installment.balance,penalty:c.total-c.installment.balance,remaining:c.installment.remaining,base:c.carrier+c.refund,extra:c.network} : null;
+      amtCache.set(r, { k, v });
+      return v;
+    }
+    const isSoon = (r) => { if (r.재개통) return false; const c = termOf(r); return c.used >= 0 && c.left >= 0 && c.left <= 60; };
     function metricName() {
       return {total:'할부 + 위약금',penalty:'예상 위약금',principal:'잔여 할부금'}[filters.metric];
     }
@@ -1011,17 +1055,18 @@
       }
       const limited = limit!==null;
       const metricLabel = metrics[filters.metric];
-      const values = new Map();
+      const values = { get: amountsOf };
       const list = findRows().filter(r=>{
-        const c = eligible(r) && !needFee(r) && calc.calculate({...contractInputs(r),includeNetwork:filters.include,method:filters.method},filters.date);
-        if (!c) return !limited;
-        const amounts = {total:c.total,principal:c.installment.balance,penalty:c.total-c.installment.balance,remaining:c.installment.remaining,base:c.carrier+c.refund,extra:c.network};
-        values.set(r,amounts);
-        return !limited || amounts[filters.metric]<=limit;
+        if (!limited) return true;
+        const amounts = amountsOf(r);
+        return !!amounts && amounts[filters.metric]<=limit;
       });
       if (limited) list.sort((a,b)=>values.get(a)[filters.metric]-values.get(b)[filters.metric]);
       /* 2026-12-30 종훈: '약정 만료 60일 안'을 켜면 만료까지 제일 적게 남은 순 */
-      else if (st.soon) list.sort((a,b)=>contract(a,filters.date).left-contract(b,filters.date).left);
+      else if (st.soon) list.sort((a,b)=>termOf(a).left-termOf(b).left);
+      /* 1번: 처음 100줄만 그리고 '더 보기'로 100줄씩. 검색어·조건이 바뀌면 다시 100줄부터 */
+      const viewKey = [st.q, st.soon, filters.date, filters.metric, filters.limit, filters.include, filters.method, tableView, !!desktop?.matches].join('|');
+      if (viewKey !== lastViewKey) { lastViewKey = viewKey; shown = PAGE_ROWS; }
       /* 2026-12-30 검색은 942건 전체에서 찾는다. '약정 만료 60일 안'·금액 상한이 켜져 있으면 그 안에서만 보이니, 가려진 건수를 알려 준다 */
       const hidden = st.q.trim() && (st.soon || limited) ? findRows(true).length - list.length : 0;
       const hiddenHtml = hidden > 0 ? `<p class="cu-hidden">${[st.soon ? '약정 만료 60일 안' : '', limited ? '금액 조건' : ''].filter(Boolean).join(' · ')} 때문에 검색 결과 ${hidden}건이 가려져 있어요 <button type="button" class="ln-btn" data-cu-showall>전체에서 보기</button></p>` : '';
@@ -1034,8 +1079,8 @@
         fitSplit();
         return;
       }
-      const body = list.map((r) => {
-        const c = contract(r, filters.date);
+      const tableRow = (r) => {
+        const c = termOf(r);
         const estimate = values.get(r);
         const dd = !r.재개통 && c.used>=0 && c.left >= 0 && c.left <= 60 ? `<span class="cu-dd">만료 D-${c.left}</span>` : '';
         const tag = statusTag(r);
@@ -1050,13 +1095,21 @@
             '<span class="cu-sub">'+unavailable(r)+'</span>'}</td>
           <td class="cu-go"><button type="button" class="ln-btn cu-open" data-cu-open="${esc(r.id)}">상세 <span aria-hidden="true">›</span></button></td>
         </tr>`;
-      }).join('');
+      };
+      const body = list.slice(0, shown).map(tableRow).join('');
       const summary = [st.q.trim()||st.soon||limited ? list.length+'건' : '', filters.date!==today ? filters.date+' 기준':'',
         limited ? metricLabel+' '+won(limit)+' 이하' : '',filters.include?'추가지원금 위약금 포함':''].filter(Boolean).join(' · ');
       box.innerHTML = hiddenHtml + `${summary?`<p class="cu-count">${esc(summary)}</p>`:''}
         ${list.length ? `<div class="cu-tablewrap"><table class="cu-table cu-find">
           <thead><tr><th>구분</th><th>고객명</th><th>연락처</th><th>통신사</th><th>단말(요금제)</th><th>개통일</th><th class="cu-price">${metricLabel}</th><th><span class="cu-vh">상세</span></th></tr></thead>
-          <tbody>${body}</tbody></table></div>` : '<p class="cu-empty">조건에 맞는 고객이 없어요. <br><button type="button" class="ln-btn" data-clear-find>조건 모두 지우기</button></p>'}`;
+          <tbody>${body}</tbody></table></div>${moreRowsButton(list.length)}` : '<p class="cu-empty">조건에 맞는 고객이 없어요. <br><button type="button" class="ln-btn" data-clear-find>조건 모두 지우기</button></p>'}`;
+      const more = box.querySelector('[data-cu-morerows]');
+      if (more) more.onclick = () => {
+        const from = shown;
+        shown = Math.min(list.length, shown + PAGE_ROWS);
+        box.querySelector('.cu-find tbody').insertAdjacentHTML('beforeend', list.slice(from, shown).map(tableRow).join(''));
+        updateMoreRows(more, list.length);
+      };
     }
 
     function field(k, v, cls) {
