@@ -4592,7 +4592,7 @@
     });
   }
 
-  const MONTHLY_VIEW_VER = '20270101-2';
+  const MONTHLY_VIEW_VER = '20270101-3';
   /* ---------- 월간 (#/monthly) ----------
      2026-12-04 사장님 요청: 일정 옆 '월간' 탭. 읽기 전용 · 화면과 계산은 monthly-view.js 에 따로 둔다. */
   let monthlyScript = null;

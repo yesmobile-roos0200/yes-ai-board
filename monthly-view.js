@@ -15,7 +15,7 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20270101-2';
+  const VER = '20270101-3';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, todayEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
@@ -613,7 +613,7 @@
     const pm = prevMonthOf(d0.month), prev = findRow(T, pm), curRow = findRow(T, d0.month);
     const fixedNow = curRow ? Math.abs(n_(curRow['고정비용'])) : 0, varNow = curRow ? Math.abs(n_(curRow['변동지출'])) : 0;
     const bep = S.root.querySelector('.pf-bep');
-    if (bep && !fixedNow && bep.querySelector('.pf-bep-note')) {
+    if (bep && !d0.period && !fixedNow && bep.querySelector('.pf-bep-note')) {
       const hd = bep.querySelector('.pf-bep-head span'); if (hd) hd.textContent = '고정비 예정 (지난달 기준)';
       bep.querySelectorAll('.pf-bep-track, .pf-bep-foot').forEach(el => { el.hidden = true; el.style.display = 'none'; });
       const nt = bep.querySelector('.pf-bep-note'); if (nt) nt.textContent = '이달 고정비 입력 전 · 순이익에는 안 들어감';
@@ -639,17 +639,30 @@
     return coreLoading;
   }
   // 월액과 마감 원본은 유지하고, 미마감 당월 화면에서만 누적액을 한 번 반올림한다.
-  function fixedPeriod_(month, row, today, closed){
-    if (closed || month !== today.slice(0,7) || !row || !n_(row['고정비용'])) return null;
-    const full = Math.abs(n_(row['고정비용']));
+  // 당월 고정비가 아직 입력 전(0원)이면 전달(지난달) 확정 고정비로 일할 추정한다 — 복사본 시트 행에만 반영, 원본·DB는 건드리지 않는다.
+  function fixedPeriod_(month, row, today, closed, prevRow){
+    if (closed || month !== today.slice(0,7) || !row) return null;
+    const own = n_(row['고정비용']);
+    const source = own ? 'own' : 'prev';
+    const full = own ? Math.abs(own) : (prevRow ? Math.abs(n_(prevRow['고정비용'])) : 0);
+    if (!full) return null;
     const day = Number(today.slice(8,10)), days = daysIn(month);
     const amount = roundWon_(full * day / days);
-    const profit = n_(row['이달순이익'] || row['표준순이익']) + full - amount;
+    const base = n_(row['이달순이익'] || row['표준순이익']);
+    // 입력값 기준: 이달순이익에 월 고정비 전액이 이미 빠져 있어 전액을 더하고 누적액만 다시 뺀다.
+    // 전달 기준 추정: 이달순이익에 고정비가 아직 없으므로 누적액만 뺀다.
+    const profit = source === 'own' ? base + full - amount : base - amount;
     const values = {
       '고정비용': amount, '이달순이익': profit, '표준순이익': profit, '기준일수': day,
       '일일비용': roundWon_((amount + Math.abs(n_(row['변동지출']))) / day)
     };
-    return { month, day, days, full, amount, values };
+    return { month, day, days, full, amount, source, prevMonth: source === 'prev' ? prevMonthOf(month) : '', values };
+  }
+  function fixedPeriodLabel_(period){
+    if (!period) return '';
+    return period.source === 'prev'
+      ? '고정비 전달 기준 일할 추정 (' + period.day + '/' + period.days + '일)'
+      : '고정비 ' + period.day + '/' + period.days + '일 반영';
   }
 
   function displaySheets_(sheets, period){
@@ -666,16 +679,18 @@
 
   function fixedPeriodCard_(period){
     if (!period) return;
+    const est = period.source === 'prev';
     const card = S.root.querySelector('#summary .stat-card:nth-child(3) .stat-meta');
-    if (card) card.innerHTML = '월 ' + formatWon_(period.full) + '<div>' + period.day + '일 / ' + period.days + '일 반영</div>';
+    if (card) card.innerHTML = '월 ' + formatWon_(period.full) + '<div>' + (est ? '전달 기준 일할 추정 <span style="white-space:nowrap">(' + period.day + '/' + period.days + '일)</span>' : period.day + '일 / ' + period.days + '일 반영') + '</div>';
     const top = S.root.querySelector('#costTop .section-title');
-    if (top) top.textContent += ' · 입력액 기준';
+    if (top) top.textContent += est ? ' · 이번 달 고정비 입력 전' : ' · 입력액 기준';
   }
 
   function fixedProfitNote_(d, period){
     if (!period) return;
+    const est = period.source === 'prev';
     const label = S.root.querySelector('.pf-profit-label');
-    if (label) label.textContent = monthName_(S.month) + '순이익 · 고정비 ' + period.day + '/' + period.days + '일 반영';
+    if (label) label.textContent = monthName_(S.month) + '순이익 · ' + fixedPeriodLabel_(period);
     // 손익분기 기준선만 월 전액 기준으로 유지한다.
     const bep = S.root.querySelector('.pf-bep');
     if (!bep) return;
@@ -683,12 +698,19 @@
     const rate = Math.max(0, Math.min(1, revenue / period.full));
     const gap = period.full - revenue;
     const title = bep.querySelector('.pf-bep-head b'), bar = bep.querySelector('.pf-bep-track span'), foot = bep.querySelector('.pf-bep-foot');
-    if (!title || !bar || !foot) return;
-    title.textContent = formatWon_(period.full);
-    bep.classList.toggle('over',gap <= 0);
-    bar.style.width = (rate * 100) + '%';
-    foot.innerHTML = gap <= 0 ? '<span class="pf-bep-rate">고정비 넘어 +' + formatWon_(-gap) + '</span>'
-      : '<span class="pf-bep-rate">회수 ' + Math.round(rate*100) + '%</span><span class="pf-bep-left">남은 ' + formatWon_(gap) + '</span>';
+    if (title && bar && foot) {
+      title.textContent = formatWon_(period.full);
+      bep.classList.toggle('over',gap <= 0);
+      bar.style.width = (rate * 100) + '%';
+      foot.innerHTML = gap <= 0 ? '<span class="pf-bep-rate">고정비 넘어 +' + formatWon_(-gap) + '</span>'
+        : '<span class="pf-bep-rate">회수 ' + Math.round(rate*100) + '%</span><span class="pf-bep-left">남은 ' + formatWon_(gap) + '</span>';
+    }
+    if (est) {
+      const hd = bep.querySelector('.pf-bep-head span'); if (hd) hd.textContent = '월 고정비 기준선 · ' + period.prevMonth + ' 전달값';
+      let note = bep.querySelector('.pf-bep-note');
+      if (!note) { note = document.createElement('div'); note.className = 'pf-bep-note'; bep.appendChild(note); }
+      note.textContent = period.prevMonth + ' 확정 고정비 기준 일할 추정 (' + period.day + '/' + period.days + '일) · 이번 달 고정비 입력 전';
+    }
   }
 
   function getCore(period){
@@ -709,7 +731,9 @@
         if (m[1] === 'fixed' || m[1] === 'costAll') {
           const f = buildData(S.month)?.period;
           const body = S.root.getElementById('sheetBody');
-          if (f && body) body.insertAdjacentHTML('afterbegin','<div class="fixed-note">월 고정비 ' + formatWon_(f.full) + ' 중 ' + f.day + '/' + f.days + '일분 ' + formatWon_(f.amount) + ' 반영 · 아래는 월 입력액</div>');
+          if (f && body) body.insertAdjacentHTML('afterbegin', f.source === 'prev'
+            ? '<div class="fixed-note">' + f.prevMonth + ' 확정 고정비 ' + formatWon_(f.full) + ' 기준 ' + f.day + '/' + f.days + '일분 ' + formatWon_(f.amount) + ' 일할 추정 · 이번 달 고정비 입력 전</div>'
+            : '<div class="fixed-note">월 고정비 ' + formatWon_(f.full) + ' 중 ' + f.day + '/' + f.days + '일분 ' + formatWon_(f.amount) + ' 반영 · 아래는 월 입력액</div>');
         } });
     });
   }
@@ -743,7 +767,9 @@
     const snap = lastRow(T['월마감스냅샷'], month);
     const closed = state ? (state.closed || state.frozen || state.close?.closed || state.source === 'db_close' || state.source === 'frozen_row')
       : (S.close?.closed || /^(마감|마감완료|확정|closed)$/i.test(String(snap?.['마감상태'] || baseRow['마감상태'] || '').trim()));
-    const period = fixedPeriod_(month, baseRow, kstYmd(new Date()), closed);
+    /* 당월 고정비가 아직 입력 전(0원)이면 지난달(전달) 확정 고정비로 일할 추정한다 */
+    const prevForFixed = findRow(T['월별요약_표준'], prevMonthOf(month));
+    const period = fixedPeriod_(month, baseRow, kstYmd(new Date()), closed, prevForFixed);
     const row = period ? { ...baseRow, ...period.values } : baseRow;
     const totalProfit = n_(row['이달순이익'] || row['표준순이익']);
     const postpaidTotal = n_(row['후불수익']);
@@ -1881,7 +1907,7 @@
       if (core && findRow(S.data.tables['월별요약_표준'], month)) {
         const d = core.server.dashboard(month);
         // 상세 항목과 순위는 월 입력액, 손익 합계는 오늘까지의 누적액이다.
-        if (d0.period && d.costDetails) d.costDetails.fixedTotalText = formatWon_(d0.period.full);
+        if (d0.period && d0.period.source !== 'prev' && d.costDetails) d.costDetails.fixedTotalText = formatWon_(d0.period.full);
         paint('');
         if (S.tab === 'used') {
           let a = null; if (d0.isCur) { try { a = core.server.analysis(month); } catch (e) { console.warn('월간 분석', e); } }
@@ -1939,6 +1965,7 @@
     </section>`);
     refineHome(d);
     fixedPeriodCard_(d.period);
+    if (d.period) { const lab = S.root.querySelector('#content .hero .hero-label'); if (lab) lab.textContent = monthName_(d.month) + '순이익 · ' + fixedPeriodLabel_(d.period); }
     if (d.isCur) { try { await mountCompare(d.month); } catch (e) { console.warn('월간 비교', e); } }
     paintCloseBadge_();
     paintNav(d);
