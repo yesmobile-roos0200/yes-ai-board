@@ -15,7 +15,7 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20261229-13';
+  const VER = '20270101-1';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, todayEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
@@ -1414,13 +1414,17 @@
       (CL.err && st ? '<div class="mg-msg err">' + escapeHtml(CL.err) + '</div>' : '') + '</section>' +
       '<section class="section in-card mg-card"><div class="section-head"><div class="section-title">마감 기록</div><div class="in-sum">' + (rows ? list.length + '개월' : '없음') + '</div></div>' +
       (rows ? '<div class="mg-list">' + rows + '</div>' : '<div class="mg-note">아직 마감 기록이 없어.</div>') + '</section>' +
+      livingExpensesHtml_() +
       '<div class="mg-help">마감한 달은 고정돼. 값을 고치려면 마감을 풀고 고친 뒤 다시 마감해. 시트 쪽 마감(월초 자동 기록)은 세무자료로 그대로 남아. 종합·손익은 이제 DB 계산으로 바로 반영돼.</div>';
   }
   function renderManage(){
     if (S.month !== CL.month) { CL.loaded = false; CL.state = null; CL.list = null; CL.msg = ''; CL.err = ''; CL.mode = ''; CL.reason = ''; CL.month = S.month; }
+    if (LE.uid !== (S.uid || '')) leReset_();
+    if (!leOwner_() && (LE.rows || LE.loaded || LE.err)) { LE.rows = null; LE.loaded = false; LE.err = ''; LE.msg = ''; LE.editId = null; LE.delId = null; }
     if (!CL.loaded && !CL.loading && !CL.err) loadClose(true);
     paint(manageHtml_());
     bindManage();
+    if (leOwner_() && !LE.loading && !LE.loaded && !LE.err) leLoad(false);
   }
   function bindManage(){
     const R = S.root; if (!R) return;
@@ -1433,6 +1437,34 @@
     on('mg-retry', () => loadClose(true));
     const rs = R.getElementById('mg-reason') || R.getElementById('mg-memo');
     if (rs) rs.addEventListener('input', () => { CL.reason = rs.value; });
+    /* 생활비 (비공개) — 본인 계정일 때만 그려진다 */
+    if (leOwner_()) {
+      const form = R.getElementById('le-form');
+      if (form) form.addEventListener('submit', leSave);
+      const mo = R.getElementById('le-month'); if (mo) mo.addEventListener('input', () => { leForm_().month = mo.value; });
+      const it = R.getElementById('le-item'); if (it) it.addEventListener('change', () => { leForm_().item_type = it.value; });
+      const am = R.getElementById('le-amount');
+      if (am) am.addEventListener('input', () => {
+        const d = am.value.replace(/[^0-9]/g, ''), s = d ? Number(d).toLocaleString('ko-KR') : '';
+        if (am.value !== s) am.value = s;
+        leForm_().amount = d;
+      });
+      const me = R.getElementById('le-memo'); if (me) me.addEventListener('input', () => { leForm_().memo = me.value; });
+      on('le-retry', () => { LE.err = ''; LE.loaded = false; leLoad(true); });
+      on('le-cancel', () => { LE.editId = null; LE.form = null; LE.msg = ''; LE.err = ''; LE.delId = null; renderManage(); });
+      R.querySelectorAll('[data-le-edit]').forEach(b => b.addEventListener('click', () => {
+        if (LE.busy) return;
+        const id = b.getAttribute('data-le-edit'), x = (LE.rows || []).find(r => r.id === id); if (!x) return;
+        LE.editId = id; LE.delId = null; LE.msg = ''; LE.err = '';
+        LE.form = { month: String(x.month || ''), item_type: String(x.item_type || LE_TYPES[0]), amount: String(x.amount === null || x.amount === undefined ? '' : x.amount), memo: String(x.memo || '') };
+        renderManage();
+        const target = S.root && S.root.getElementById('le-amount');
+        if (target) { try { target.focus({ preventScroll: false }); target.select(); } catch (_) {} }
+      }));
+      R.querySelectorAll('[data-le-del]').forEach(b => b.addEventListener('click', () => { if (LE.busy) return; LE.delId = b.getAttribute('data-le-del'); LE.msg = ''; LE.err = ''; renderManage(); }));
+      R.querySelectorAll('[data-le-del-cancel]').forEach(b => b.addEventListener('click', () => { LE.delId = null; renderManage(); }));
+      R.querySelectorAll('[data-le-del-go]').forEach(b => b.addEventListener('click', () => { leDelete(b.getAttribute('data-le-del-go')); }));
+    }
   }
   async function closeApply_(action){
     if (CL.busy) return;
@@ -1452,6 +1484,158 @@
       CL.err = (e && e.message) || String(e);
       renderManage();
     }
+  }
+
+  /* ---------- 관리: 생활비 (비공개) · 2027-01-01 ----------
+     종훈 계정 전용(private_living_expenses, RLS owner-only). 다른 계정·체험 모드·비로그인에서는 부르지도 그리지도 않는다.
+     월간 계산·마감·기존 표는 건드리지 않고 이 카드만 따로 읽고 쓴다. */
+  const LE_OWNER = '0f482f90-64ad-4091-9a04-4c8978f974c3';
+  const LE_TYPES = ['생활비', '추가생활비', '출금'];
+  const LE = { uid: '', rows: null, loaded: false, loading: false, busy: false, err: '', msg: '', editId: null, delId: null, form: null };
+  function leOwner_(){ return !!S.db && !!S.uid && S.uid === LE_OWNER; }
+  function leForm_(){
+    if (!LE.form) LE.form = { month: curMonth(), item_type: LE_TYPES[0], amount: '', memo: '' };
+    return LE.form;
+  }
+  function leReset_(){
+    LE.uid = S.uid || ''; LE.rows = null; LE.loaded = false; LE.loading = false; LE.busy = false;
+    LE.err = ''; LE.msg = ''; LE.editId = null; LE.delId = null; LE.form = null;
+  }
+  function leRows_(rows){
+    const order = { '생활비': 0, '추가생활비': 1, '출금': 2 };
+    return (rows || []).slice().sort((a, b) =>
+      String(b.month).localeCompare(String(a.month)) ||
+      ((order[a.item_type] === undefined ? 9 : order[a.item_type]) - (order[b.item_type] === undefined ? 9 : order[b.item_type])) ||
+      String(b.created_at || '').localeCompare(String(a.created_at || '')));
+  }
+  async function leLoad(force){
+    if (!leOwner_()) return;
+    if (LE.loading) return LE.loading;
+    if (!force && LE.loaded && LE.uid === S.uid) return;
+    const uid = S.uid;
+    LE.loading = true; LE.err = '';
+    if (S.tab === 'manage') renderManage();
+    LE.loading = (async () => {
+      try {
+        const r = await S.db.from('private_living_expenses')
+          .select('id,month,item_type,amount,memo,source_sheet,created_at,updated_at')
+          .order('month', { ascending: false }).order('created_at', { ascending: false });
+        if (r && r.error) throw r.error;
+        if (uid !== S.uid) return;
+        LE.rows = Array.isArray(r && r.data) ? r.data : [];
+        LE.loaded = true; LE.uid = uid;
+      } catch (e) {
+        console.warn('생활비 불러오기', e);
+        if (uid !== S.uid) return;
+        LE.err = '생활비를 불러오지 못했어. 본인 계정으로 로그인했는지 확인해 줘.';
+        LE.rows = null; LE.loaded = false;
+      } finally {
+        LE.loading = false;
+        if (uid === S.uid && S.tab === 'manage') renderManage();
+      }
+    })();
+    return LE.loading;
+  }
+  async function leSave(ev){
+    if (ev) ev.preventDefault();
+    if (LE.busy || !leOwner_()) return;
+    const f = leForm_();
+    const month = String(f.month || '').trim();
+    const item = String(f.item_type || '').trim();
+    const rawAmt = String(f.amount || '').replace(/[^0-9]/g, '');
+    const amount = rawAmt === '' ? NaN : Number(rawAmt);
+    const memo = String(f.memo || '').trim().slice(0, 80);
+    if (!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(month)) { LE.err = '월을 2026-12 모양(YYYY-MM)으로 넣어 줘.'; LE.msg = ''; renderManage(); return; }
+    if (LE_TYPES.indexOf(item) < 0) { LE.err = '항목을 생활비·추가생활비·출금 중에서 골라 줘.'; LE.msg = ''; renderManage(); return; }
+    if (!Number.isSafeInteger(amount) || amount < 1 || amount > 999999999999) { LE.err = '금액을 1원 이상 원 단위 숫자로 넣어 줘.'; LE.msg = ''; renderManage(); return; }
+    LE.busy = true; LE.err = ''; LE.msg = '';
+    try {
+      const payload = { month: month, item_type: item, amount: amount, memo: memo, updated_at: new Date().toISOString() };
+      const t = S.db.from('private_living_expenses');
+      const r = LE.editId
+        ? await t.update(payload).eq('id', LE.editId).select('id').single()
+        : await t.insert(payload).select('id').single();
+      if (r && r.error) throw r.error;
+      LE.editId = null; LE.delId = null; LE.form = null; LE.msg = '저장했어';
+      LE.busy = false;
+      await leLoad(true);
+    } catch (e) {
+      console.warn('생활비 저장', e);
+      LE.busy = false; LE.err = '저장하지 못했어. 잠시 뒤 다시 시도해 줘.';
+      renderManage();
+    }
+  }
+  async function leDelete(id){
+    if (LE.busy || !leOwner_() || !id) return;
+    LE.busy = true; LE.err = ''; LE.msg = '';
+    try {
+      const r = await S.db.from('private_living_expenses').delete().eq('id', id).select('id');
+      if (r && r.error) throw r.error;
+      if (!Array.isArray(r && r.data) || !r.data.length) throw Error('삭제 결과를 확인하지 못했어');
+      if (LE.editId === id) { LE.editId = null; LE.form = null; }
+      LE.delId = null; LE.msg = '삭제했어'; LE.busy = false;
+      await leLoad(true);
+    } catch (e) {
+      console.warn('생활비 삭제', e);
+      LE.busy = false; LE.err = '삭제하지 못했어. 다시 시도해 줘.';
+      renderManage();
+    }
+  }
+  function leBadge_(t){
+    const i = LE_TYPES.indexOf(t);
+    return '<span class="le-badge t' + (i < 0 ? 9 : i) + '">' + escapeHtml(t) + '</span>';
+  }
+  function livingExpensesHtml_(){
+    if (!leOwner_()) return '';
+    const rows = LE.rows ? leRows_(LE.rows) : null;
+    let body;
+    if (!rows) {
+      body = LE.err
+        ? '<div class="mg-msg err">' + escapeHtml(LE.err) + '</div><div class="mg-actions"><button type="button" class="mg-btn ghost" id="le-retry">다시 불러오기</button></div>'
+        : '<div class="mg-note">생활비를 불러오는 중…</div>';
+    } else {
+      const tot = { all: 0, by: { '생활비': 0, '추가생활비': 0, '출금': 0 } };
+      rows.forEach(x => { const a = Number(x.amount) || 0; tot.all += a; if (tot.by[x.item_type] !== undefined) tot.by[x.item_type] += a; });
+      const sums = '<div class="le-sums"><span>전체 <b>' + formatWonClient_(tot.all) + '</b></span>' +
+        LE_TYPES.map(t => '<span>' + escapeHtml(t) + ' <b>' + formatWonClient_(tot.by[t]) + '</b></span>').join('') + '</div>';
+      const list = rows.length ? '<div class="le-list" role="table" aria-label="생활비 목록">' +
+        '<div class="le-head" aria-hidden="true"><span>월</span><span>항목</span><span>금액</span><span>메모</span><span></span></div>' +
+        rows.map(x => {
+          const id = escapeAttr(x.id), isDel = LE.delId === x.id, editing = LE.editId === x.id;
+          const acts = isDel
+            ? '<button type="button" class="le-act danger" data-le-del-go="' + id + '"' + (LE.busy ? ' disabled' : '') + '>삭제 확정</button><button type="button" class="le-act" data-le-del-cancel="' + id + '"' + (LE.busy ? ' disabled' : '') + '>취소</button>'
+            : '<button type="button" class="le-act" data-le-edit="' + id + '"' + (LE.busy ? ' disabled' : '') + '>' + (editing ? '고치는 중' : '수정') + '</button><button type="button" class="le-act del" data-le-del="' + id + '"' + (LE.busy ? ' disabled' : '') + '>삭제</button>';
+          const memo = String(x.memo || '').trim();
+          return '<div class="le-row' + (isDel ? ' is-del' : '') + (editing ? ' is-edit' : '') + '" role="row">' +
+            '<span class="le-month" role="cell">' + escapeHtml(x.month) + '</span>' +
+            '<span role="cell">' + leBadge_(x.item_type) + '</span>' +
+            '<span class="le-amt" role="cell">' + formatWonClient_(x.amount) + '</span>' +
+            '<span class="le-memo" role="cell">' + (memo ? escapeHtml(memo) : '—') + '</span>' +
+            '<span class="le-acts" role="cell">' + acts + '</span></div>';
+        }).join('') + '</div>'
+        : '<div class="mg-note">아직 생활비 기록이 없어. 아래에서 새로 넣어 줘.</div>';
+      const f = leForm_(), editing = !!LE.editId, dis = LE.busy ? ' disabled' : '';
+      const amountShown = f.amount === '' ? '' : Number(String(f.amount).replace(/[^0-9]/g, '') || 0).toLocaleString('ko-KR');
+      const form = '<form class="le-form" id="le-form" autocomplete="off">' +
+        '<div class="le-form-title">' + (editing ? '고치기 <small>목록에서 고른 기록을 바꿔</small>' : '새로 넣기') + '</div>' +
+        '<div class="le-form-grid">' +
+          '<label class="le-field"><span>월</span><input type="month" id="le-month" value="' + escapeAttr(f.month) + '" placeholder="2026-12" pattern="[0-9]{4}-[0-9]{2}"' + dis + '></label>' +
+          '<label class="le-field"><span>항목</span><select id="le-item"' + dis + '>' + LE_TYPES.map(t => '<option value="' + escapeAttr(t) + '"' + (f.item_type === t ? ' selected' : '') + '>' + escapeHtml(t) + '</option>').join('') + '</select></label>' +
+          '<label class="le-field"><span>금액 (원)</span><input type="text" id="le-amount" inputmode="numeric" autocomplete="off" placeholder="0" value="' + escapeAttr(amountShown) + '"' + dis + '></label>' +
+          '<label class="le-field wide"><span>메모</span><input type="text" id="le-memo" maxlength="80" autocomplete="off" placeholder="메모 (안 써도 돼)" value="' + escapeAttr(f.memo) + '"' + dis + '></label>' +
+        '</div>' +
+        '<div class="le-form-actions">' +
+          '<button type="submit" class="mg-btn" id="le-save"' + (LE.busy ? ' disabled' : '') + '>' + (editing ? '수정 저장' : '추가') + '</button>' +
+          (editing ? '<button type="button" class="mg-btn ghost" id="le-cancel"' + (LE.busy ? ' disabled' : '') + '>취소</button>' : '') +
+        '</div></form>';
+      body = sums + list + form +
+        (LE.msg ? '<div class="mg-msg">' + escapeHtml(LE.msg) + '</div>' : '') +
+        (LE.err ? '<div class="mg-msg err">' + escapeHtml(LE.err) + '</div>' : '');
+    }
+    const count = LE.rows ? LE.rows.length + '건' : (LE.loading ? '불러오는 중' : '');
+    return '<section class="section in-card mg-card le-card" id="le-card">' +
+      '<div class="section-head"><div class="section-title">생활비 <em>(비공개)</em></div><div class="in-sum">' + escapeHtml(count) + '</div></div>' +
+      body + '</section>';
   }
 
   /* 반원 게이지 — 왼쪽(0)=후불 끝, 오른쪽(1)=중고 끝, 바늘은 후불 비율 지점 */
@@ -1783,12 +1967,13 @@
       snapshot.querySelectorAll('.ym-goal').forEach(el=>el.remove());
       snapshot.querySelectorAll('.ym-toggle').forEach(el=>el.replaceWith(el.querySelector('.ym-name').textContent));
       snapshot.querySelectorAll('.yn-clip').forEach(el=>el.replaceWith(el.textContent));
-      localStorage.setItem(SNAP_KEY, JSON.stringify({ v: VER, day: kstYmd(new Date()), month: S.month, tab: S.tab, html: snapshot.outerHTML })); } catch (_) {}
+      snapshot.querySelectorAll('.le-card').forEach(el=>el.remove());   /* 생활비 비공개 카드는 저장 화면에 남기지 않는다 */
+      localStorage.setItem(SNAP_KEY, JSON.stringify({ v: VER, uid: S.uid || '', day: kstYmd(new Date()), month: S.month, tab: S.tab, html: snapshot.outerHTML })); } catch (_) {}
   }
   function showSnapOrSkeleton(){
     let snap = null;
     try { snap = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null'); } catch (_) {}
-    if (snap && snap.v === VER && snap.day === kstYmd(new Date()) && snap.html && snap.month === curMonth() && snap.tab === (S.tab || 'home')) {
+    if (snap && snap.v === VER && snap.uid === (S.uid || '') && snap.day === kstYmd(new Date()) && snap.html && snap.month === curMonth() && snap.tab === (S.tab || 'home')) {
       S.root.innerHTML = '<style>' + S.css + '</style>' + snap.html;
       S.root.querySelectorAll('.sheet-backdrop.open').forEach(el => el.classList.remove('open'));
       return;

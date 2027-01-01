@@ -2102,6 +2102,58 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
 .mg-msg{margin-top:10px;padding:9px 11px;border-radius:12px;background:#ECFDF3;color:#166534;font-size:12.5px;font-weight:800;line-height:1.45}
 .mg-msg.err{background:#FFF3F1;color:#B42318}
 .mg-help{margin:2px 2px 0;font-size:11.5px;font-weight:700;color:#8A94A6;line-height:1.6;word-break:keep-all}
+/* ---------- 관리 탭: 생활비 (비공개) · 2027-01-01 ---------- */
+.le-card .section-title em{font-style:normal;font-size:12.5px;font-weight:800;color:#8A94A6;letter-spacing:0}
+.le-sums{display:flex;flex-wrap:wrap;gap:5px 6px;margin:2px 0 10px}
+.le-sums span{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 9px;border-radius:9px;background:var(--warm);border:1px solid var(--line2);font-size:11.5px;font-weight:800;color:var(--text2);white-space:nowrap}
+.le-sums span b{font-weight:900;color:var(--text)}
+.le-head,.le-row{display:grid;grid-template-columns:88px 96px 140px minmax(0,2fr) 116px;gap:8px;align-items:center}
+.le-head{padding:0 2px 5px;font-size:11px;font-weight:800;color:#8A94A6}
+.le-head span:nth-child(3){text-align:right}
+.le-row{padding:9px 2px;border-top:1px solid #F1F0EC}
+.le-row.is-del{background:#FFF7F6}
+.le-row.is-edit{background:#FFFDF8}
+.le-month{font-size:13px;font-weight:900;color:#202633;font-variant-numeric:tabular-nums;white-space:nowrap}
+.le-badge{display:inline-flex;align-items:center;justify-content:center;justify-self:start;height:22px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:900;white-space:nowrap}
+.le-badge.t0{background:#EEF3FB;color:#2C4A7C}
+.le-badge.t1{background:#FFF3E8;color:#B45309}
+.le-badge.t2{background:#F1F3F8;color:#5B6478}
+.le-badge.t9{background:#F1F3F8;color:#5B6478}
+.le-amt{text-align:right;font-size:13.5px;font-weight:900;color:#202633;font-variant-numeric:tabular-nums;white-space:nowrap}
+.le-memo{font-size:12px;font-weight:700;color:#7B8491;min-width:0;overflow-wrap:anywhere}
+.le-acts{display:flex;gap:4px;justify-content:flex-end}
+.le-act{flex:none;height:30px;padding:0 9px;border:1px solid #E3E7F0;border-radius:9px;background:#fff;color:#454B5C;font:inherit;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+.le-act:disabled{opacity:.5;cursor:default}
+.le-act.del{color:#B42318;border-color:#F1D5D2}
+.le-act.danger{background:#B42318;border-color:#B42318;color:#fff}
+.le-form{margin-top:12px;padding-top:12px;border-top:1px solid #ECE9E3}
+.le-form-title{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12.5px;font-weight:900;color:#374151;margin-bottom:8px}
+.le-form-title small{font-size:11px;font-weight:700;color:#8A94A6}
+.le-form-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.le-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.le-field.wide{grid-column:1 / -1}
+.le-field>span{font-size:11px;font-weight:800;color:#8A94A6}
+.le-field input,.le-field select{width:100%;min-width:0;height:42px;border:1px solid var(--line);border-radius:12px;padding:0 11px;font:inherit;font-size:14px;font-weight:800;color:var(--text);background:#fff}
+.le-field input::placeholder{color:var(--weak);font-weight:700}
+.le-field input:focus,.le-field select:focus{outline:none;border-color:#E8B48C;box-shadow:0 0 0 3px rgba(217,119,87,.13)}
+.le-field input:disabled,.le-field select:disabled{background:#F7F7F5;color:#9CA3AF}
+.le-form-actions{display:flex;gap:6px;margin-top:10px}
+.le-form-actions .mg-btn{flex:1 1 auto}
+@media (max-width:759px){
+  .le-head{display:none}
+  .le-row{grid-template-columns:auto auto 1fr;grid-template-areas:"month badge amount" "memo memo acts";row-gap:6px;column-gap:6px}
+  .le-month{grid-area:month}
+  .le-badge{grid-area:badge}
+  .le-amt{grid-area:amount}
+  .le-memo{grid-area:memo;padding-left:1px}
+  .le-acts{grid-area:acts}
+}
+@media (min-width:760px){
+  .safe > .le-card{grid-column:1 / -1}
+  .le-form-grid{grid-template-columns:140px 130px 180px minmax(0,1fr)}
+  .le-field.wide{grid-column:auto}
+  .le-form-actions .mg-btn{flex:0 0 160px}
+}
 .mv-close-tag{color:var(--expenseStrong)!important;font-weight:850}
 @media (min-width:760px){
   .safe > .mg-help{grid-column:1 / -1;margin:0}
