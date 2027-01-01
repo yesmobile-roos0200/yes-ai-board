@@ -373,6 +373,21 @@
       is_pinned: false, status: '완료', priority: null, owner: null, due_date: null,
       created_at: iso(-0.05), updated_at: iso(-0.05)
     },
+    /* 2027-01-01 #705: SNS 화면 페이스북·당근 탭 샘플 (저장값은 `블로그` 그대로) */
+    {
+      id: 91, category: '블로그', author: '매장비서',
+      title: '[페이스북] 주말 입고폰 3대 모델·가격 안내 초안 (가상 샘플)',
+      content: L('페이스북 페이지에 올릴 주말 입고폰 초안입니다. (가상 샘플)', '', '- 문의 건수·주제만 기록, 고객 개인정보는 안 씀'),
+      is_pinned: false, status: '진행', priority: null, owner: null, due_date: null,
+      created_at: iso(-0.03), updated_at: iso(-0.03)
+    },
+    {
+      id: 92, category: '블로그', author: '견적비서',
+      title: '[당근] 동네 손님용 중고폰 홍보 초안 (가상 샘플)',
+      content: L('당근 비즈프로필에 올릴 초안입니다. (가상 샘플)'),
+      is_pinned: false, status: '검수대기', priority: null, owner: null, due_date: null,
+      created_at: iso(-0.02), updated_at: iso(-0.02)
+    },
     {
       id: 21, category: '리포트', author: 'Claude',
       title: '[리포트] 본문 차트 이미지 보기 예시 (가상 샘플)',

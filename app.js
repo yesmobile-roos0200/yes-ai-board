@@ -21,9 +21,15 @@
   /* 2026-12-08 종훈 님 1안 확정: 블로그 3곳(xnara·꽃송이·예스통신)을 다루는 `블로그` 말머리 추가(12종).
      그리드에서는 `정책` 타일 자리로 올리고(`정책`은 최근 글이 1건뿐이라 탭 옆 말머리 선택으로 내림),
      `#/c/블로그` 화면에 소제목 탭(전체 / xnara / 꽃송이 / 예스통신 / 규칙)을 둔다. */
-  const CATEGORIES = ['업무', '고객예약', '개발', '세무', '개인', '일일보고', '뉴스', '사입', '정책', '견적서', '리포트', '블로그'];
+  /* 2027-01-01 뮤즈 #705, 종훈 'SNS로 바꿔': 말머리 `블로그` → `SNS`(블로그+페이스북+당근).
+     화면 이름만 SNS — DB·board-api 저장값은 `블로그` 그대로 둔다(다른 AI·API 호환, 기존 글 56건 무수정).
+     옛 이름은 CATEGORY_RENAMES로 SNS로 읽고, 저장할 때만 CATEGORY_DB_NAMES로 `블로그`로 되돌린다. */
+  const CATEGORIES = ['업무', '고객예약', '개발', '세무', '개인', '일일보고', '뉴스', '사입', '정책', '견적서', '리포트', 'SNS'];
   /* 옛 말머리로 저장된 글(마이그레이션 전·다른 AI가 옛 이름으로 쓴 글)도 새 말머리로 읽어 준다. */
-  const CATEGORY_RENAMES = { '개발·앱': '개발', '세무·정산': '세무', '결산·자료': '일일보고', '결산': '일일보고', '사입·택배': '사입' };
+  const CATEGORY_RENAMES = { '개발·앱': '개발', '세무·정산': '세무', '결산·자료': '일일보고', '결산': '일일보고', '사입·택배': '사입', '블로그': 'SNS' };
+  /* 화면 말머리 → DB 저장값 (지금은 SNS → 블로그 하나) */
+  const CATEGORY_DB_NAMES = { 'SNS': '블로그' };
+  const dbCategory = (c) => CATEGORY_DB_NAMES[c] || c;
   const canonicalCategory = (c) => CATEGORY_RENAMES[c] || c;
   /* 지금 이름 → 옛 이름 목록. DB에 옛 말머리 글이 남아 있는 동안 목록·검색에서 함께 보여 준다. */
   const CATEGORY_ALIASES = {};
@@ -222,10 +228,14 @@
     /* 2026-12-08 종훈 님 1안 확정: 블로그 3곳을 다루는 독립 화면의 소제목.
        블로그 이름이 제목에 있으면 그 탭으로 가고, 규칙·가이드 글은 `solo`라 `규칙` 한 곳에만 모인다
        (규칙 글은 제목에 블로그 이름이 함께 있어도 세 탭에 겹쳐 뜨지 않게). */
-    '블로그': [
+    /* 2027-01-01 #705: `SNS` 화면 — 블로그 3곳 탭은 그대로 두고(블로그별 고정 목록·칩 유지) 페이스북·당근 탭을 붙인다.
+       제목 앞 `[페이스북]`·`[당근]` 표가 있으면 그 탭으로 확정(예스통신 탭에 겹치지 않음). 당근은 채소 글감과 안 섞이게 표나 `당근마켓`만. */
+    'SNS': [
       { label: 'xnara', re: /xnara|x\s*나라|엑스나라/i },
       { label: '꽃송이', re: /꽃송이/ },
       { label: '예스통신', re: /예스통신|yesmobile|매장\s*블로그/i },
+      { label: '페이스북', re: /페이스북|facebook|페북/i },
+      { label: '당근', re: /당근\s*마켓/ },
       { label: '규칙', re: /규칙|가이드|운영\s*기준|공통\s*규칙|체크리스트|템플릿/, solo: true }
     ]
   };
@@ -243,7 +253,7 @@
     '고객예약': { cats: ['고객예약', '견적서'], titleRe: null },
     /* 2026-12-08: `블로그` 화면은 새 말머리 블로그 글 + 제목에 `블로그`가 든 기존 글(지금 `업무` 말머리로
        올라와 있는 #184·#23 등)을 함께 모은다 — 말머리 이전 전에도 화면이 비지 않는다. */
-    '블로그': { cats: ['블로그'], titleRe: /블로그/ }
+    'SNS': { cats: ['SNS'], titleRe: /블로그|페이스북|당근\s*마켓/ }
   };
   /* 제목으로 끌어오는 글에서 빼는 알림 글 — `[공지] … 뉴스 개편 안내` 같은 글이 뉴스 목록에 섞이지 않게 */
   const MERGE_SKIP_TITLE_RE = /^\s*\[(공지|업데이트|배포|배포\s*공유|확정\s*규칙)\]/;
@@ -1492,7 +1502,7 @@
     { key: '일일보고', label: '일일보고', icon: 'receipt' },
     /* 2026-12-08 종훈 님 1안 확정: 최근 글이 1건뿐인 `정책` 타일을 탭 옆 말머리 선택으로 내리고
        그 자리에 `블로그` 독립 섹션을 놓았다(그리드는 5×2 그대로). `정책` 화면(#/c/정책)은 그대로 열린다. */
-    { key: '블로그', label: '블로그', icon: 'blog' },
+    { key: 'SNS', label: 'SNS', icon: 'blog' },
     { key: '리포트', label: '리포트', icon: 'report' }
   ];
 
@@ -1552,12 +1562,12 @@
     let hint = $('#subcat-hint');
     /* 2026-12-28 뮤즈 #593: 리포트도 같은 까닭(제목에 세금·정산 낱말이 함께 든 글이 두 탭에 세짐 — 4+16+9+1+6=36 vs 전체 32)이라 같은 한 줄을 띄운다 */
     const cat = canonicalCategory(state.category);
-    const blog = cat === '블로그';
+    const blog = cat === 'SNS';
     const hinted = blog || cat === '리포트';
     const multi = counts && counts._multi ? counts._multi : 0;
     const f = state.listFilter && state.listFilter !== 'all' ? LIST_FILTERS.find((x) => x.key === state.listFilter) : null;
     const parts = [];
-    if (hinted && multi) parts.push(`${blog ? '여러 블로그' : '두 탭'}에 걸친 글 ${multi}건은 탭마다 한 번씩 세서, 탭 숫자를 더하면 전체보다 많아`);
+    if (hinted && multi) parts.push(`${blog ? '여러 곳' : '두 탭'}에 걸친 글 ${multi}건은 탭마다 한 번씩 세서, 탭 숫자를 더하면 전체보다 많아`);
     if (hinted && f) parts.push(`지금 숫자는 '${f.label}' 필터 기준이야`);
     if (!parts.length) { if (hint) hint.hidden = true; return; }
     if (!hint) {
@@ -1648,7 +1658,7 @@
     '업무': (p) => canonicalCategory(p.category) === '업무',
     '뉴스': (p) => canonicalCategory(p.category) === '뉴스',
     '일일보고': (p) => ['일일보고', '사입'].includes(canonicalCategory(p.category)),
-    '블로그': (p) => canonicalCategory(p.category) === '블로그',
+    'SNS': (p) => canonicalCategory(p.category) === 'SNS',
     '리포트': (p) => canonicalCategory(p.category) === '리포트',
     '자료실': (p) => isArchivePost(p),
     '고객예약': (p) => canonicalCategory(p.category) === '고객예약'
@@ -1954,7 +1964,7 @@
      · xnara·꽃송이·예스통신 탭 — 제목에 그 블로그 이름이 든 고정 글만 그 탭 맨 위에
      · 전체 탭 — 어느 블로그 탭에도 안 걸리는 고정 글(이번 달 발행 목록)만 맨 위에
      블로그별 고정 글은 전체 탭에선 일반 글 줄로 내려간다. */
-  const SCOPED_PIN_CATS = ['블로그'];
+  const SCOPED_PIN_CATS = ['SNS'];
   function inPinScope(p) {
     if (state.category === ALL || !SCOPED_PIN_CATS.includes(canonicalCategory(state.category))) return true;
     const subs = (p && (p._subs || postSubLabels(p, state.category))) || [];
@@ -2017,8 +2027,8 @@
   /* 2026-12-28 뮤즈 #593, 종훈 '둘 다 해 줘': `리포트` 화면도 같은 카드(오늘/어제·오늘 점·요약 한 줄).
      칩은 소제목(세금·정산·중고·통신 — 탭과 같은 기준, 두 탭에 걸치면 둘 다) + 제목 앞 종류표([주간]·[분석]·[카드분석] 등)를 회색 칩으로.
      행마다 반복되던 [리포트]·완료는 빠진다(완료가 아닌 글만 상태 칩). 상태 필터 줄은 그대로. */
-  const FEED_VIEW_CATS = ['뉴스', '일일보고', '블로그', '리포트'];
-  const BLOG_NAMES = ['xnara', '꽃송이', '예스통신'];
+  const FEED_VIEW_CATS = ['뉴스', '일일보고', 'SNS', '리포트'];
+  const BLOG_NAMES = ['xnara', '꽃송이', '예스통신', '페이스북', '당근'];
   function feedViewCat() { const c = canonicalCategory(state.category); return FEED_VIEW_CATS.includes(c) ? c : null; }
   /* 오늘·어제는 한국 날짜 기준 — 기기 시간대가 달라도 같게 */
   function dayDiff(iso) {
@@ -2072,7 +2082,7 @@
   /* 뉴스·일일보고 카드 제목 — 앞 `[소제목]`을 칩으로, 없으면 분류된 소제목(통신뉴스·시세 / 결산·브리핑·사입)을 칩으로.
      일일보고의 `[결산]`·`[사입]`은 말머리 이름이라 splitTitle이 먼저 떼어 내므로 소제목 분류에서 칩 이름을 얻는다. */
   function newsTitleParts(p, viewCat) {
-    if (viewCat === '블로그') return blogTitleParts(p);
+    if (viewCat === 'SNS') return blogTitleParts(p);
     if (viewCat === '리포트') return reportTitleParts(p);
     const t = splitTitle(p.title);
     const m = t.match(/^\s*\[([^\]\n]{1,12})\]\s*/);
@@ -2108,7 +2118,7 @@
      제목 앞 `[xnara]`처럼 칩과 같은 표는 떼고, 규칙 글은 `규칙` 칩, 어느 블로그에도 안 걸리면 칩 없음. */
   function blogTitleParts(p) {
     let t = splitTitle(p.title);
-    const subs = (p._subs || postSubLabels(p, '블로그') || []).filter((x) => x && x !== SUB_ETC);
+    const subs = (p._subs || postSubLabels(p, 'SNS') || []).filter((x) => x && x !== SUB_ETC);
     const names = subs.filter((x) => BLOG_NAMES.includes(x));
     const labels = names.length ? names : subs.slice(0, 1);
     for (let i = 0; i < 3; i++) {
@@ -6260,7 +6270,7 @@
         </button>`;
     } else {
       $('#detail-content').innerHTML = renderBody(data.content);
-      if (canonicalCategory(data.category) === '블로그') foldMonthLists($('#detail-content'));
+      if (canonicalCategory(data.category) === 'SNS') foldMonthLists($('#detail-content'));
     }
     $('#btn-edit').hidden = !mine;
     $('#btn-delete').hidden = !mine;
@@ -6573,7 +6583,7 @@
     const owner = $('#write-owner').value;
     const dueDate = $('#write-due').value;
     const payload = {
-      category, author, title, content, is_pinned: isPinned,
+      category: dbCategory(category), author, title, content, is_pinned: isPinned,
       status: STATUSES.includes(status) ? status : null,
       priority: ['1', '2', '3'].includes(priority) ? Number(priority) : null,
       owner: owner && isKnownAuthor(owner) ? owner : null,
@@ -7544,7 +7554,7 @@
       if (!window.YES_DEMO) {
         await new Promise((ok) => {
           const s = document.createElement('script');
-          s.src = 'demo.js?v=20261228-1';
+          s.src = 'demo.js?v=20270101-1';
           s.onload = s.onerror = ok;
           document.head.appendChild(s);
         });

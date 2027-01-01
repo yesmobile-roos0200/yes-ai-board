@@ -3521,6 +3521,9 @@ body.img-viewer-on{overflow:hidden}
 .feed-item.is-news .t-tag.t-chip.t-blog + .t-tag.t-chip.t-blog{margin-left:-2px}
 .feed-item.is-news .t-chip.t-blog[data-blog="꽃송이"]{background:#fdeef3;color:#a3264f}
 .feed-item.is-news .t-chip.t-blog[data-blog="예스통신"]{background:#eaf3ec;color:#1f6b35}
+/* 2027-01-01 #705 SNS: 페이스북·당근 칩 */
+.feed-item.is-news .t-chip.t-blog[data-blog="페이스북"]{background:#e9eefb;color:#2346a8;box-shadow:inset 0 0 0 1px #c7d3f3}
+.feed-item.is-news .t-chip.t-blog[data-blog="당근"]{background:#fff3e8;color:#b45309}
 .month-fold-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 6px;padding:8px 12px;border:1px solid #e4e8ed;border-radius:10px;background:#fafbfc;font-size:13px;color:#4b5563}
 .month-fold-bar .mf-all{height:36px;padding:0 14px;border:1px solid #d7dae0;border-radius:999px;background:#fff;font:inherit;font-size:13px;font-weight:700;color:#111318;cursor:pointer}
 .month-fold-bar .mf-all:hover{background:#f3f5f8}
