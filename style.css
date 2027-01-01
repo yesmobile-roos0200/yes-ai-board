@@ -3860,3 +3860,17 @@ body:not(.is-monthly-view):has(#view-issues:not([hidden])) #tabs.is-pp.has-subro
 /* 2026-12-30 뮤즈 #666 14:52, 종훈 '둘 다 고쳐': 방문·재연락 묶음 기준(15일 안) 표시 + 15일보다 먼 재연락 배지는 회색 */
 #reservations .list-group small{margin-left:4px;font-size:13px;font-weight:700;color:#4b5a70}
 #reservations .rc-direct.far{color:#5f6673;background:#f2f4f7;border-color:#e2e5ea}
+
+/* 2027-01-01 뮤즈 #707 1153, 종훈 '둘 다 반영' — 말머리 화면 소제목 탭(SNS·리포트·뉴스·일일보고 등 #nav-subcat-row)
+   ① 건수 설명 한 줄은 PC에서도 탭 줄 아래로(탭이 8개가 되면서 옆에 붙은 설명이 '기타' 숫자를 가렸다)
+   ② 탭 숫자 한 단계 크고 진하게(0도 보이게), 탭 세로 영역 PC 48→52·폰 44→48 */
+#tabs #nav-subcat-row{flex-wrap:wrap;row-gap:0}
+#tabs #nav-subcat-row #subcat-filters{flex:1 1 100%}
+#tabs #nav-subcat-row .subcat-hint{flex:1 1 100%;margin:2px 2px 8px}
+#tabs #nav-subcat-row .ln-filter{height:52px}
+#tabs #nav-subcat-row .ln-n{font-size:12.8px;font-weight:700;color:#4b5563}
+#tabs #nav-subcat-row .ln-filter.active .ln-n{color:#111318}
+@media (max-width:720px){
+  #tabs #nav-subcat-row .ln-filter{height:48px}
+  #tabs #nav-subcat-row .ln-n{font-size:12.4px}
+}
