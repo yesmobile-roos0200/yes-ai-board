@@ -2141,12 +2141,12 @@ a.used-hs-item:hover{background:rgba(51,67,120,.04)}
 .le-form-actions .mg-btn{flex:1 1 auto}
 @media (max-width:759px){
   .le-head{display:none}
-  .le-row{grid-template-columns:auto auto 1fr;grid-template-areas:"month badge amount" "memo memo acts";row-gap:6px;column-gap:6px}
-  .le-month{grid-area:month}
-  .le-badge{grid-area:badge}
-  .le-amt{grid-area:amount}
-  .le-memo{grid-area:memo;padding-left:1px}
-  .le-acts{grid-area:acts}
+  .le-row{grid-template-columns:auto auto 1fr;row-gap:6px;column-gap:6px}
+  .le-month{grid-column:1;grid-row:1}
+  .le-type{grid-column:2;grid-row:1;min-width:0}
+  .le-amt{grid-column:3;grid-row:1}
+  .le-memo{grid-column:1 / 3;grid-row:2;padding-left:1px}
+  .le-acts{grid-column:3;grid-row:2}
 }
 @media (min-width:760px){
   .safe > .le-card{grid-column:1 / -1}

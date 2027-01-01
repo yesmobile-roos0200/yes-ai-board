@@ -15,7 +15,7 @@
      `관리` 탭을 열어 월 마감(경고형 잠금: 마감=값 고정·입력 차단, 해제=사유 기록)을 붙였다. */
 (() => {
   'use strict';
-  const VER = '20270101-1';
+  const VER = '20270101-2';
   const SHEETS = ['월별요약_표준', '표준수정_수동입력', '월마감스냅샷', '중고앱연동', '저장로그'];
   const S = { db: null, host: null, root: null, css: null, data: null, at: 0, loading: null, month: '', tab: 'home', manual: false, lastDay: '', timer: null, navEl: null, statusEl: null, tabsEl: null, todayEl: null, calc: null, calcSig: '', close: null, calcApplied: false };
 
@@ -1608,7 +1608,7 @@
           const memo = String(x.memo || '').trim();
           return '<div class="le-row' + (isDel ? ' is-del' : '') + (editing ? ' is-edit' : '') + '" role="row">' +
             '<span class="le-month" role="cell">' + escapeHtml(x.month) + '</span>' +
-            '<span role="cell">' + leBadge_(x.item_type) + '</span>' +
+            '<span class="le-type" role="cell">' + leBadge_(x.item_type) + '</span>' +
             '<span class="le-amt" role="cell">' + formatWonClient_(x.amount) + '</span>' +
             '<span class="le-memo" role="cell">' + (memo ? escapeHtml(memo) : '—') + '</span>' +
             '<span class="le-acts" role="cell">' + acts + '</span></div>';
@@ -1621,7 +1621,7 @@
         '<div class="le-form-grid">' +
           '<label class="le-field"><span>월</span><input type="month" id="le-month" value="' + escapeAttr(f.month) + '" placeholder="2026-12" pattern="[0-9]{4}-[0-9]{2}"' + dis + '></label>' +
           '<label class="le-field"><span>항목</span><select id="le-item"' + dis + '>' + LE_TYPES.map(t => '<option value="' + escapeAttr(t) + '"' + (f.item_type === t ? ' selected' : '') + '>' + escapeHtml(t) + '</option>').join('') + '</select></label>' +
-          '<label class="le-field"><span>금액 (원)</span><input type="text" id="le-amount" inputmode="numeric" autocomplete="off" placeholder="0" value="' + escapeAttr(amountShown) + '"' + dis + '></label>' +
+          '<label class="le-field wide"><span>금액 (원)</span><input type="text" id="le-amount" inputmode="numeric" autocomplete="off" placeholder="0" value="' + escapeAttr(amountShown) + '"' + dis + '></label>' +
           '<label class="le-field wide"><span>메모</span><input type="text" id="le-memo" maxlength="80" autocomplete="off" placeholder="메모 (안 써도 돼)" value="' + escapeAttr(f.memo) + '"' + dis + '></label>' +
         '</div>' +
         '<div class="le-form-actions">' +
