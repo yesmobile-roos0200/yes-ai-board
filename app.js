@@ -1637,6 +1637,9 @@
       if (!badge) return;
       badge.hidden = !(count > 0);
       badge.textContent = count > 99 ? '99+' : count > 0 ? String(count) : '';
+      /* 2027-01-01 뮤즈 #708-1: 고객예약 숫자는 '오늘 방문'이라고 글자로 붙여, 새 글 점(숫자 없는 점)과 헷갈리지 않게 */
+      badge.classList.toggle('is-visit', key === '고객예약' && count > 0);
+      if (key === '고객예약' && count > 0) badge.textContent = '방문 ' + badge.textContent;
       const hint = tileHints[key] + (count == null ? ' · 집계 전' : ' ' + count + '건');
       button.title = hint;
       button.setAttribute('aria-label', key === 'issues' ? hint : key + ' · ' + hint);

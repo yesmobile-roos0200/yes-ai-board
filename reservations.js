@@ -204,7 +204,9 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
   const preMatches=(i,k)=>['진행중','전체','고객'].includes(k) ||
     (k==='재연락 기한' && contactDue(i)) || (k==='방문 예정' && visitSoon(i)) || (k==='오늘 방문' && visit(i)) || (k==='재연락' && !!i.callback);
   const count=k=>rows.filter(checks[k]).length+pre.filter(i=>preMatches(i,k)).length;
-  const tab=(k,label=k)=>`<button class="${count(k)?'':'rc-zero'}" data-mode="${k}" aria-pressed="${!query.trim()&&k===mode}">${label} <b>${count(k)}</b></button>`;
+  const tab=(k,label=k,cls='')=>`<button class="${[count(k)?'':'rc-zero',cls].filter(Boolean).join(' ')}" data-mode="${k}" aria-pressed="${!query.trim()&&k===mode}">${label} <b>${count(k)}</b></button>`;
+  // 2027-01-01 뮤즈 #708-2, 종훈 '둘 다 반영': 견적서는 상태가 아니라 문서 묶음이라 상태 탭(진행중·조건대기·개통완료·보류)과 떼어 오른쪽 문서 칩으로 둔다.
+  const docIcon='<svg class="rc-doc-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>';
   const mainModes=['진행중','조건대기','개통완료','보류','견적서'];
   // 제목 앞 [개통·상담] 같은 분류 말머리는 목록에서만 숨겨 고객 이름부터 보이게 한다. 원래 제목은 상세에 그대로.
   const headless=t=>t.replace(/^(?:\s*\[(?:고객|예약|개통|상담|방문|견적서?|문의|중고|기변|신규|번호이동|수리|A\/S|AS|[·\/\s])+\])+\s*/,'')||t;
@@ -227,7 +229,17 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     rest.textContent=showRest?'추천만 보기':'나머지 '+more+'건 더 보기';
     rest.setAttribute('aria-expanded',String(showRest));
     // 2026-12-29 종훈 '더 심플하게, 컨텐츠가 주': 탭 셋만 두고 상담중·중요·추천 등은 ⋯ 안으로. 진행중 목록은 구분 제목으로 나눈다.
-    $('#rc-modes').innerHTML=mainModes.map(k=>tab(k)).join('');
+    $('#rc-modes').innerHTML=mainModes.map(k=>k==='견적서'?tab(k,docIcon+'견적서','rc-doc'):tab(k)).join('');
+    // 2027-01-01 뮤즈 #708-1: 오늘 방문이 있으면 검색칸 위에 한 줄로 꺼낸다(⋯ 안에 숨지 않게). 없으면 줄 자체를 안 띄운다.
+    const todayVisits=rows.filter(visit).concat(pre.filter(i=>visit(i)))
+      .sort((a,b)=>(a.visit?.sortTime||'99').localeCompare(b.visit?.sortTime||'99'));
+    const vbar=$('#rc-visit');
+    vbar.hidden=!!q||!todayVisits.length;
+    if(!vbar.hidden){
+      const on=mode==='오늘 방문';
+      const who=todayVisits.slice(0,3).map(r=>`<span>${e(r.visit.time||'시간 미정')} ${e(r.customer||short(r)||r.title||'')}</span>`).join('');
+      vbar.innerHTML=`<button type="button" data-mode="${on?'진행중':'오늘 방문'}" aria-pressed="${on}"><strong>오늘 방문 <b>${todayVisits.length}</b>건</strong><span class="rc-visit-who">${who}${todayVisits.length>3?'<span>외 '+(todayVisits.length-3)+'건</span>':''}</span><i aria-hidden="true">${on?'전체 보기':'›'}</i></button>`;
+    } else vbar.innerHTML='';
     // 2026-12-28 종훈: '오늘 추천' 버튼을 '중요' 바로 옆으로 옮기고 이름을 '추천'으로.
     $('#rc-review').innerHTML=tab('상담중')+tab('중요')+
       (autoRows.length||mode==='오늘 추천'?`<button type="button" data-mode="오늘 추천" aria-pressed="${!q&&mode==='오늘 추천'}">${picks.size?'추천 <b>'+picks.size+'</b>':'추천 확인 끝'}</button>`:'');
@@ -326,6 +338,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     if(!q && mode==='오늘 추천'&&!list.length) $('#rc-list').innerHTML='<p class="rc-empty">추천한 상담을 모두 확인했어요.</p>';
     $('#rc-side').innerHTML=wide.matches&&selected?detail(list.find(r=>r.key===selected)):'';
     $('#rc-side').scrollTop=0;
+    fitSoon();
   }
   // 제목이나 본문에 명시된 견적만 분리한다. 금액은 임의로 계산하지 않는다.
   function splitDetail(r) {
@@ -463,7 +476,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
       <button type="button" data-again="seen" data-key="${r.key}">확인했음</button>
       ${[['내일',1],['3일 뒤',3],['1주 뒤',7],['1달 뒤','m']].map(([t,n])=>`<button type="button" data-again="${n}" data-key="${r.key}" aria-pressed="${r.callback===after(n)}">${t}</button>`).join('')}</div>`:''}
       <input name="note" value="${e(draft)}" maxlength="200" aria-label="상담 메모" placeholder="메모 (선택) · 상태와 함께 저장">
-      ${r.stage?'<button>메모 저장</button>':''}
+      ${r.stage?'<button class="rc-note-save">메모 저장</button>':''}
       <small class="rc-unsaved" role="status" ${draft?'':'hidden'}>● 미저장 (화면 내 임시 보관) · ${r.stage?'메모 저장이나 ':''}아래 상태 버튼을 누르면 저장돼</small>
     </form>
       <div class="rc-quick">${btn('상담중','q-hold')}${btn('조건대기','q-check')}${btn('보류','q-park')}${btn('완료','q-done')}</div>`;
@@ -693,7 +706,8 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
   root.innerHTML=`
     <div class="tabline"><div id="rc-modes" role="group" aria-label="고객예약 보기"></div></div>
     <div id="rc-warn" role="alert" hidden></div>
-    <div class="rc-tools"><input id="rc-q" type="search" aria-label="전체 고객 검색" placeholder="고객 · 번호 · 견적 · 일정 · 댓글 검색"><button type="button" id="rc-menu" class="dots-btn" aria-label="필터와 더보기" aria-controls="rc-details" aria-expanded="false">⋯</button></div>
+    <div id="rc-visit" hidden></div>
+    <div class="rc-tools"><input id="rc-q" type="search" aria-label="전체 고객 검색" placeholder="고객 · 번호 · 견적 · 일정 · 댓글 검색"><button type="button" id="rc-menu" class="dots-btn rc-menu-lab" aria-label="필터와 더보기" aria-controls="rc-details" aria-expanded="false"><span aria-hidden="true">더보기</span><i aria-hidden="true">⋯</i></button></div>
     <details id="rc-details"><summary hidden>더보기</summary>
     <div class="rc-pick"><div id="rc-review"></div><div id="rc-today" hidden></div></div>
     <form id="rc-conditions" hidden autocomplete="off">
@@ -713,6 +727,15 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     <p id="rc-sort" class="rc-sort"></p>
     <div class="rc-work"><div class="rc-results"><div id="rc-list"></div><button type="button" id="rc-rest" hidden></button></div><aside id="rc-side"></aside></div><dialog aria-label="상담 정보 관리"></dialog>`;
   const measure=()=>root.style.setProperty('--rc-top',document.querySelector('.topbar').offsetHeight+'px');
+  // 2027-01-01 뮤즈 #708-3: PC 옆 상세는 처음 화면에서 아래가 잘려 맨 아래 상태 버튼 4개가 스크롤해야 보였다.
+  // 상세 칸 높이를 지금 보이는 화면 안으로 맞춰, 아래 고정된 상태 버튼이 늘 화면 안에 있게 한다.
+  let fitting=0;
+  const fitSide=()=>{fitting=0;const s=$('#rc-side');if(!s||!wide.matches||!root.offsetWidth)return;
+    const bar=document.querySelector('.topbar')?.offsetHeight||0, top=Math.max(s.getBoundingClientRect().top,bar+68);
+    root.style.setProperty('--rc-side-h',Math.max(320,Math.round(innerHeight-top-16))+'px');};
+  const fitSoon=()=>{if(!fitting)fitting=requestAnimationFrame(fitSide);};
+  addEventListener('scroll',fitSoon,{passive:true});
+  addEventListener('resize',fitSoon);
   const observer=new ResizeObserver(measure); observer.observe(document.querySelector('.topbar'));
   measure();
   $('dialog').oncancel=ev=>{if(saving)ev.preventDefault();};
@@ -793,6 +816,7 @@ window.createReservations = function ({root, db, demo, uid, esc:e, renderBody, t
     fromAgenda:()=>back?.to===location.hash && location.hash.startsWith('#/issues?open='),
     destroy(){
       request++;observer.disconnect();wide.removeEventListener('change',refreshDates);
+      removeEventListener('scroll',fitSoon);removeEventListener('resize',fitSoon);if(fitting)cancelAnimationFrame(fitting);
       clearInterval(timer);document.removeEventListener('visibilitychange',refreshDates);
     }
   };

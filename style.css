@@ -3874,3 +3874,46 @@ body:not(.is-monthly-view):has(#view-issues:not([hidden])) #tabs.is-pp.has-subro
   #tabs #nav-subcat-row .ln-filter{height:48px}
   #tabs #nav-subcat-row .ln-n{font-size:12.4px}
 }
+/* 2027-01-01 뮤즈 #708, 종훈 '둘 다 반영' — 고객예약 점검 3개 */
+/* 1) 오늘 방문: 홈 타일 숫자에 '방문' 글자, 고객예약 안에서는 검색칸 위 한 줄 */
+.pp-count.is-visit:not([hidden]){padding:0 6px;font-size:10.5px;letter-spacing:-.2px;white-space:nowrap}
+@media(max-width:470px){.pp-count.is-visit:not([hidden]){padding:0 5px;font-size:9.5px}}
+#rc-visit{margin:10px 0 0}
+#rc-visit[hidden]{display:none}
+#reservations #rc-visit>button{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:8px 14px;border:1px solid #bfdcf2;border-radius:11px;background:#eef7fd;color:#01113c;font:inherit;text-align:left;cursor:pointer}
+#reservations #rc-visit>button[aria-pressed=true]{border-color:#0086db;box-shadow:inset 0 0 0 1px #0086db}
+#rc-visit strong{flex:none;font-size:15px;font-weight:800}
+#rc-visit strong b{color:#0086db;font-size:17px;font-variant-numeric:tabular-nums}
+.rc-visit-who{flex:1;min-width:0;display:flex;gap:4px 12px;overflow:hidden;white-space:nowrap;font-size:14px;font-weight:650;color:#285577}
+.rc-visit-who span{flex:none}
+#rc-visit i{flex:none;font-style:normal;font-size:13px;font-weight:700;color:#0067ad}
+@media(max-width:600px){
+  #reservations #rc-visit>button{flex-wrap:wrap;gap:2px 10px;padding:8px 12px}
+  .rc-visit-who{order:3;flex-basis:100%;flex-wrap:wrap;font-size:13.5px}
+  #rc-visit i{margin-left:auto}
+}
+#reservations .rc-menu-lab{width:auto;display:inline-flex;align-items:center;gap:5px;padding:0 12px;font-size:14px;font-weight:700}
+#reservations .rc-menu-lab i{font-style:normal;font-size:16px;line-height:1;letter-spacing:-1px}
+@media(max-width:430px){#reservations .rc-menu-lab{padding:0 9px;font-size:13.5px;gap:3px}}
+/* 2) 견적서: 상태 탭과 떼어 오른쪽 둥근 문서 칩 */
+#reservations #rc-modes>button.rc-doc{margin:auto 0 auto auto;height:34px;padding:0 13px;border:1px solid #d5dde7;border-radius:17px;background:#fff;color:#4a5160;display:inline-flex;align-items:center;gap:5px}
+#reservations #rc-modes>button.rc-doc::before{display:none}
+#reservations #rc-modes>button.rc-doc[aria-pressed=true]{border-color:#0086db;background:#eaf5ff;color:#01113c}
+#reservations #rc-modes>button.rc-doc[aria-pressed=true]::after{display:none}
+#reservations #rc-modes>button.rc-doc b{margin-left:0}
+.rc-doc-ico{flex:none;display:block}
+@media(max-width:640px){#reservations #rc-modes>button.rc-doc{height:32px;padding:0 10px}}
+@media(max-width:430px){#reservations #rc-modes>button.rc-doc{padding:0 9px}.rc-doc-ico{display:none}#reservations #rc-modes>button:not(.rc-doc){padding:0 4.5px}}
+@media(max-width:370px){#reservations #rc-modes>button.rc-doc{padding:0 7px}#reservations #rc-modes>button:not(.rc-doc){padding:0 3.5px}}
+/* 3) 상세: 빠른 칩·메모 저장 크게, PC 옆 상세는 화면 안에 맞춰 상태 버튼이 늘 보이게 */
+#rc-side{max-height:var(--rc-side-h,calc(100dvh - var(--rc-top) - 85px))}
+#reservations .rc-again{gap:8px}
+#reservations .rc-again span{font-size:14px}
+#reservations .rc-again button{height:48px;min-width:64px;padding:0 16px;border-radius:24px;font-size:15px;font-weight:700}
+#reservations .rc-again button[data-again=seen]{border-color:#9cc7e8;color:#01113c}
+#reservations .rc-done input{height:50px}
+#reservations .rc-done .rc-note-save{height:50px;padding:0 18px;border:0;border-radius:10px;background:#01113c;color:#fff;font-size:15px;font-weight:750}
+@media(max-width:600px){
+  #reservations .rc-again button{flex:1 1 0;min-width:0;padding:0 6px;font-size:14.5px}
+  #reservations .rc-again button[data-again=seen]{flex-basis:100%}
+}
