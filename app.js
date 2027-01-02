@@ -5100,6 +5100,12 @@
     selectedIssue = current?.dataset.issCard || '';
     side.hidden = !wideIssues.matches || !current;
     $('#fu-work').classList.toggle('split',!side.hidden);
+    /* 2027-01-02 뮤즈 #727 1162, 종훈 '고쳐': PC에서 필터 패널을 열면 옆 상세 칸이 패널 높이만큼 밀려 내려가 짧아지고,
+       칩 줄이 아래 고정한 버튼 줄에 가려 잘려 보였다. 옆 상세가 있을 때는 필터 패널을 왼쪽 목록 칸 맨 위로 옮겨
+       상세 칸이 목록과 같은 높이에서 시작하게 한다. 옆 상세가 없으면(폰·빈 목록) 원래 자리(검색줄 아래)로 돌린다. */
+    const tools = $('#iss-tools'), rows = $('#fu-rows');
+    if (!side.hidden) { if (tools.parentElement !== rows) rows.prepend(tools); }
+    else if (tools.parentElement === rows) $('#iss-monthnav').before(tools);
     side.innerHTML = '';
     for (const c of cards) {
       const on = c===current;

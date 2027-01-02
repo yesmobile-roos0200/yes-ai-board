@@ -3950,3 +3950,7 @@ body:not(.is-monthly-view):has(#view-issues:not([hidden])) #tabs.is-pp.has-subro
 #fu-side{max-height:var(--fu-side-h,calc(100dvh - var(--bar) - 90px))}
 #fu-side .iss-detail-actions{position:sticky;bottom:-20px;z-index:1;margin:16px -20px -20px;padding:12px 20px 16px;background:#fff;border-top:1px solid #e6ecf3;box-shadow:0 -6px 12px -8px #12306122}
 #view-issues #fu-work .iss-chips .ic-chip{font-size:13px}
+/* 2027-01-02 뮤즈 #727 1162: PC에서 필터 패널이 왼쪽 목록 칸(#fu-rows) 안으로 들어가도 칩·버튼 모양은 그대로 */
+#fu-work #iss-tools .ln-btn{display:inline-flex;flex:none;min-height:0;align-items:center;white-space:nowrap}
+#fu-work #iss-tools .fu-notes :is(.iss-preopen,#iss-undated){flex:none}
+#fu-rows>#iss-tools{margin:0 0 10px}
