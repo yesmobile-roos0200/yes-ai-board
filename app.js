@@ -5114,7 +5114,24 @@
     }
     side.scrollTop=0;
     $$('#view-issues [data-fu-memo-text]').forEach((t)=>{ t.value = issueMemoDrafts[t.dataset.fuMemoText] || ''; });
+    fitIssueSideSoon();
   }
+  /* 2027-01-02 뮤즈 #726-2, 종훈 '3개 다 반영': PC 옆 상세가 첫 화면 아래로 길게 잘려 완료 버튼이 스크롤해야 보였다.
+     고객예약(#708-3)처럼 상세 칸 높이를 지금 보이는 화면 안으로 맞추고, 날짜 변경·수정·완료 줄은 칸 맨 아래에 붙여 둔다(CSS). */
+  let fuFitting = 0;
+  function fitIssueSide() {
+    fuFitting = 0;
+    const side = $('#fu-side'), v = $('#view-issues');
+    if (!side || !v || v.hidden || side.hidden || !wideIssues.matches) return;
+    const stick = parseFloat(getComputedStyle(side).top) || 0;
+    const top = Math.max(side.getBoundingClientRect().top, stick);
+    v.style.setProperty('--fu-side-h', Math.max(240, Math.round(innerHeight - top - 16)) + 'px');
+  }
+  function fitIssueSideSoon() { if (!fuFitting) fuFitting = requestAnimationFrame(fitIssueSide); }
+  addEventListener('scroll', fitIssueSideSoon, { passive: true });
+  addEventListener('resize', fitIssueSideSoon);
+  // 필터 패널을 열고 닫거나 목록 높이가 바뀌면 상세 칸 위치가 달라지므로 다시 맞춘다.
+  if (window.ResizeObserver) { const ro = new ResizeObserver(fitIssueSideSoon); ['#iss-tools', '#fu-work'].forEach((sel) => { const el = document.querySelector(sel); if (el) ro.observe(el); }); }
   /* 2026-12-29 종훈 '후속관리에 메모할 수 있는 칸': 상세에서 바로 적으면 날짜를 붙여 result_note 맨 아래에 한 줄씩 쌓는다.
      쓰다 만 글은 다른 건을 눌러도 남고, 저장 직전에 최신 값을 다시 읽어 다른 사람이 적은 메모를 덮어쓰지 않는다. */
   const issueMemoDrafts = {};
@@ -5381,6 +5398,9 @@
       const pick = $('#iss-month-pick');
       if (pick && /^\d{4}-\d{2}$/.test(cur) && pick.value !== cur) pick.value = cur;
     }
+    /* 2027-01-02 뮤즈 #726-1: 필터 패널 두 줄에 그룹 제목 — 매장업무에서는 분류 칩이 같이 나오므로 '상태·분류' */
+    const fk = $('#iss-filters-k');
+    if (fk) fk.textContent = state.issuesScope === '매장업무' ? '상태·분류' : '상태';
     $$('#iss-filters .ln-filter').forEach((b) => {
       const key = b.dataset.issFilter;
       b.hidden=ISSUE_CATEGORIES.includes(key) &&

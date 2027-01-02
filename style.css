@@ -3917,3 +3917,39 @@ body:not(.is-monthly-view):has(#view-issues:not([hidden])) #tabs.is-pp.has-subro
   #reservations .rc-again button{flex:1 1 0;min-width:0;padding:0 6px;font-size:14.5px}
   #reservations .rc-again button[data-again=seen]{flex-basis:100%}
 }
+/* 2027-01-02 뮤즈 #726, 종훈 '3개 다 반영' — 후속관리 2차 점검 (범위: 후속관리 화면만) */
+/* 1) ⋯ 버튼에 '필터' 글자, 패널 두 줄에 기간·상태 그룹 제목 */
+#view-issues .fu-opt-lab{width:auto;display:inline-flex;align-items:center;gap:5px;padding:0 12px;font-size:14px;font-weight:700}
+#view-issues .fu-opt-lab i{font-style:normal;font-size:16px;line-height:1;letter-spacing:-1px}
+#view-issues .fu-opt-lab.is-on span::after{content:'';display:inline-block;width:6px;height:6px;margin:0 0 2px 4px;border-radius:50%;background:#0086db;vertical-align:middle}
+@media(max-width:430px){#view-issues .fu-opt-lab{padding:0 9px;font-size:13.5px;gap:3px}}
+#view-issues #iss-tools .iss-monthbar,#view-issues #iss-tools .iss-grp,#view-issues #iss-tools .iss-quick{display:flex;align-items:flex-start;gap:6px 10px;margin:0 0 8px;flex-wrap:nowrap}
+#view-issues #iss-tools .iss-monthbar:has(#iss-months[hidden]){display:none}
+#view-issues #iss-tools :is(.iss-grp-k,.iss-quick-k){display:block;flex:none;width:68px;margin:0;padding-top:10px;font-size:13.5px;font-weight:750;line-height:1.5;color:#01113c;letter-spacing:-.2px;white-space:nowrap}
+#view-issues #iss-tools .iss-grp>.ln-filters,#view-issues #iss-tools #iss-months{flex:1 1 auto;min-width:0}
+#view-issues #iss-tools .iss-quick{flex-wrap:wrap}
+/* 3) 칩은 40px 안팎, 건수·날짜 글자는 13px 진한 회색 */
+#view-issues #iss-tools .ln-filter{height:40px;padding:0 15px;font-size:14px;gap:6px}
+#view-issues #iss-tools .ln-n{font-size:13px;color:#4b5563}
+#view-issues #iss-tools .ln-filter.active .ln-n{color:#007bc7}
+#view-issues #iss-tools .iss-month-pick{height:40px;padding:0 8px;font-size:14px;border-radius:9px}
+#view-issues #iss-tools .iss-quick .ln-btn{height:38px;padding:0 13px;font-size:13.5px;border-radius:9px}
+#view-issues .fu-notes :is(.iss-preopen,#iss-undated):not([hidden]){min-height:40px;font-size:14px}
+#view-issues #iss-scope b{font-size:13px;color:#4b5563}
+#view-issues #fu-work .ln-list>.list-group{font-size:14px;color:#1f2a3c}
+#view-issues #fu-work .list-group b{font-size:14px;color:#1f2a3c}
+#view-issues #fu-work .iss-when,#view-issues #fu-work .iss-due{font-size:13px;color:#3f4a5c}
+#view-issues #fu-work .iss-task{font-size:13px}
+#view-issues #fu-work .iss-detail-row :is(.iss-st,.iss-pr,.iss-imp,.ic-chip){font-size:13px;padding:4px 9px}
+#view-issues .fu-date{font-size:14px;color:#3f4a5c}
+@media(max-width:600px){
+  #view-issues #iss-tools .iss-monthbar,#view-issues #iss-tools .iss-grp,#view-issues #iss-tools .iss-quick{flex-wrap:wrap}
+  #view-issues #iss-tools :is(.iss-grp-k,.iss-quick-k){flex-basis:100%;width:auto;padding-top:0;font-size:13px}
+  #view-issues #iss-tools .ln-filter{height:40px;padding:0 13px;font-size:14px}
+  #view-issues #iss-tools .iss-quick .ln-btn{flex:none;height:38px;padding:0 12px;font-size:13.5px}
+  #view-issues #iss-scope b{font-size:12.5px}
+}
+/* 2) PC 옆 상세: 칸 높이를 지금 화면 안으로(app.js fitIssueSide), 날짜 변경·수정·완료 줄은 칸 맨 아래 고정 */
+#fu-side{max-height:var(--fu-side-h,calc(100dvh - var(--bar) - 90px))}
+#fu-side .iss-detail-actions{position:sticky;bottom:-20px;z-index:1;margin:16px -20px -20px;padding:12px 20px 16px;background:#fff;border-top:1px solid #e6ecf3;box-shadow:0 -6px 12px -8px #12306122}
+#view-issues #fu-work .iss-chips .ic-chip{font-size:13px}

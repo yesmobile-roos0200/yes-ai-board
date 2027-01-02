@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="assets/yes-icon-180.png?v=20261215-6">
 <link rel="manifest" href="manifest.webmanifest?v=20261215-6">
 <meta name="apple-mobile-web-app-title" content="YES CORE">
-<link rel="stylesheet" href="style.css?v=20270101-3">
+<link rel="stylesheet" href="style.css?v=20270102-1">
 <link rel="stylesheet" href="customers.css?v=20270101-1">
 <!-- 2026-12-19 최적화: 스크립트 CDN·게시판 DB 서버와 미리 연결해 둔다 (월간 스크립트는 월간 열 때만 받음) -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
@@ -396,14 +396,17 @@
       <div class="iss-search-row iss-search-top">
         <input type="search" id="iss-q" class="iss-q" autocomplete="off" placeholder="전체 기간 · 고객, 할 일, 번호 뒷자리" aria-label="후속관리 검색">
         <button id="fu-clear" class="ln-btn" type="button" hidden>검색 종료</button>
-        <button id="iss-options" class="dots-btn" type="button" aria-label="필터와 더보기" aria-controls="iss-tools" aria-expanded="false">⋯</button>
+        <button id="iss-options" class="dots-btn fu-opt-lab" type="button" aria-label="필터와 빠른 등록" aria-controls="iss-tools" aria-expanded="false"><span aria-hidden="true">필터</span><i aria-hidden="true">⋯</i></button>
       </div>
       <div class="iss-tools" id="iss-tools" hidden>
         <div class="iss-monthbar">
+          <span class="iss-grp-k">기간</span>
           <div class="ln-filters" id="iss-months" role="group" aria-label="월별 필터"></div>
           <input type="month" id="iss-month-pick" class="iss-month-pick" aria-label="달 고르기">
         </div>
-        <div class="ln-filters iss-filters" id="iss-filters" role="group" aria-label="후속관리 필터">
+        <div class="iss-grp">
+        <span class="iss-grp-k" id="iss-filters-k">상태</span>
+        <div class="ln-filters iss-filters" id="iss-filters" role="group" aria-label="후속관리 상태 필터">
           <button type="button" class="ln-filter active" data-iss-filter="전체" aria-pressed="true">전체 <span class="ln-n">0</span></button>
           <button type="button" class="ln-filter" data-fu="over" aria-pressed="false">기한 초과 <b class="ln-n" id="iss-sum-over">0</b></button>
           <button type="button" class="ln-filter" data-iss-filter="오늘" aria-pressed="false">오늘 <span class="ln-n">0</span></button>
@@ -416,6 +419,7 @@
           <button type="button" class="ln-filter" data-iss-filter="재고" aria-pressed="false">재고 <span class="ln-n">0</span></button>
           <button type="button" class="ln-filter" data-iss-filter="물류" aria-pressed="false">물류 <span class="ln-n">0</span></button>
           <button type="button" class="ln-filter" data-iss-filter="기타" aria-pressed="false">기타 <span class="ln-n">0</span></button>
+        </div>
         </div>
         <div class="iss-quick">
           <span class="iss-quick-k">빠른 등록</span>
@@ -941,7 +945,7 @@
 <script src="reservations.js?v=20270101-1"></script>
 <script src="customer-balance.js?v=20261230-13"></script>
 <script src="customers.js?v=20270101-1"></script>
-<script src="app.js?v=20270101-5"></script>
+<script src="app.js?v=20270102-1"></script>
 <script>
   /* 2026-11-29: 글쓰기·회선·일정 입력칸에 브라우저 자동완성/추천 팝업이 뜨지 않게 (로그인 폼은 제외) */
   document.querySelectorAll('form:not(#login-form) input:not([type="hidden"]), form:not(#login-form) textarea')
