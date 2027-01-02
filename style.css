@@ -3785,10 +3785,7 @@ body:not(.is-monthly-view):has(#view-issues:not([hidden])) #tabs.is-pp.has-subro
 #view-issues:not(.is-listview) #fu-work .ln-btn,
 #view-issues:not(.is-listview) #fu-clear{min-height:44px;min-width:44px}
 @media(min-width:960px){
-  /* 5열과 표시 순서는 그대로 두고 월별에서만 아이콘과 이름을 한 줄에 놓는다. */
-  body:has(#view-issues:not([hidden]) #iss-scope [data-scope="월별"][aria-pressed=true]) #nav-grid{gap:6px 8px;margin:6px 0 12px}
-  body:has(#view-issues:not([hidden]) #iss-scope [data-scope="월별"][aria-pressed=true]) .pp-tile{height:44px;flex-direction:row;gap:7px}
-  body:has(#view-issues:not([hidden]) #iss-scope [data-scope="월별"][aria-pressed=true]) .pp-tile-ico svg{width:20px;height:20px}
+  /* 2027-01-02 종훈 '원래 모양으로': 월별에서 메뉴 타일을 납작하게 만들던 3줄을 뺐다 — 월별도 목록 화면과 같은 5×2 타일. */
   #view-issues:not(.is-listview) .iss-search-top{padding:4px 0}
   #iss-monthnav{padding:8px 10px;margin-bottom:10px}
   .im-top{margin-bottom:7px}
